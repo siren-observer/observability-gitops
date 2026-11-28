@@ -38,10 +38,16 @@ jobs:
           export SOPS_AGE_KEY="$OLD_SOPS_AGE_KEY"$'\n'"$NEXT_SOPS_AGE_KEY"
           parts="$RUNNER_TEMP/sops-documents"
           install -d -m 0700 "$parts"
+          cat > "$RUNNER_TEMP/rotation.sops.yaml" <<EOF
+          creation_rules:
+            - path_regex: .*
+              encrypted_regex: ^(data|stringData)$
+              age: $NEXT_RECIPIENT
+          EOF
           csplit -s -f "$parts/document-" -b '%04d.yaml' clusters/re8ch/resources.yaml '/^---$/' '{*}'
           for document in "$parts"/*.yaml; do
             if grep -q '^sops:' "$document"; then
-              sops --filename-override clusters/re8ch/resources.yaml updatekeys -y "$document"
+              sops --config "$RUNNER_TEMP/rotation.sops.yaml" updatekeys -y "$document"
             fi
           done
           export SOPS_AGE_KEY="$NEXT_SOPS_AGE_KEY"
