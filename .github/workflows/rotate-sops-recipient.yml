@@ -41,13 +41,17 @@ jobs:
           csplit -s -f "$parts/document-" -b '%04d.yaml' clusters/re8ch/resources.yaml '/^---$/' '{*}'
           for document in "$parts"/*.yaml; do
             if grep -q '^sops:' "$document"; then
-              sops updatekeys -y "$document"
+              sops --filename-override clusters/re8ch/resources.yaml updatekeys -y "$document"
+            fi
+          done
+          export SOPS_AGE_KEY="$NEXT_SOPS_AGE_KEY"
+          for document in "$parts"/*.yaml; do
+            if grep -q '^sops:' "$document"; then
+              sops --decrypt "$document" >/dev/null
             fi
           done
           cat "$parts"/*.yaml > clusters/re8ch/resources.yaml
           grep -Fq "$NEXT_RECIPIENT" clusters/re8ch/resources.yaml
-          export SOPS_AGE_KEY="$NEXT_SOPS_AGE_KEY"
-          sops --decrypt clusters/re8ch/resources.yaml >/dev/null
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v4
         with:
           name: observability-sops-rotation-${{ github.run_id }}
