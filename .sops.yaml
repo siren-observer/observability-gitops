@@ -1,0 +1,4 @@
+creation_rules:
+  - path_regex: ^clusters/re8ch/resources\.yaml$
+    encrypted_regex: ^(data|stringData)$
+    age: age15qlwwptuc80l8kmaw8ljjr77hj8k0wuxgvfyqxxf2lw28ccmpq3qyyd088

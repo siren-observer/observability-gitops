@@ -1,0 +1,48 @@
+name: rotate-sops-recipient
+
+on:
+  push:
+    branches:
+      - security/120-encrypted-tenant-bindings
+
+permissions:
+  contents: read
+
+concurrency:
+  group: observability-sops-recipient-rotation
+  cancel-in-progress: false
+
+jobs:
+  rotate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release-reconciler-observability-metering
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install pinned SOPS
+        run: |
+          curl -fsSL --retry 4 https://github.com/getsops/sops/releases/download/v3.13.1/sops-v3.13.1.linux.amd64 -o "$RUNNER_TEMP/sops"
+          echo "620a9d7e3352ababeca6908cea24a6e8b14ce89a448ddbd3f94f1ef3398f470a  $RUNNER_TEMP/sops" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/sops"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Rewrap data keys for the repository recipient
+        env:
+          OLD_SOPS_AGE_KEY: '${{ secrets.SOPS_AGE_KEY }}'
+          NEXT_SOPS_AGE_KEY: '${{ secrets.SOPS_AGE_KEY_NEXT }}'
+          NEXT_RECIPIENT: '${{ vars.SOPS_AGE_RECIPIENT_NEXT }}'
+        run: |
+          set -euo pipefail
+          test -n "$OLD_SOPS_AGE_KEY"
+          test -n "$NEXT_SOPS_AGE_KEY"
+          test -n "$NEXT_RECIPIENT"
+          export SOPS_AGE_KEY="$OLD_SOPS_AGE_KEY"$'\n'"$NEXT_SOPS_AGE_KEY"
+          sops updatekeys -y clusters/re8ch/resources.yaml
+          grep -Fq "$NEXT_RECIPIENT" clusters/re8ch/resources.yaml
+          export SOPS_AGE_KEY="$NEXT_SOPS_AGE_KEY"
+          sops --decrypt clusters/re8ch/resources.yaml >/dev/null
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v4
+        with:
+          name: observability-sops-rotation-${{ github.run_id }}
+          path: clusters/re8ch/resources.yaml
+          retention-days: 1
+          if-no-files-found: error
