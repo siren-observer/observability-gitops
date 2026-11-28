@@ -15,7 +15,6 @@ and metering. Siren product source remains product-owned.
 
 - `clusters/re8ch` is the production root.
 - GitHub Actions and the bounded cloud SSA executor are the only delivery path.
-- Local Flux writers are permanently retired and forbidden, including recovery.
 - Secret values, tenant/resource mappings and raw telemetry do not belong in
   Git, public Issues, Discussions, Wiki, Pages or Actions artifacts.
 
