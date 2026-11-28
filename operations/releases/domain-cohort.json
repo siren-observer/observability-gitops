@@ -1,6 +1,6 @@
 {
   "domain": "observability-metering",
-  "sourceObjects": 122,
+  "sourceObjects": 113,
   "releases": [
     {
       "name": "observability-domain-flux-system",
@@ -92,42 +92,6 @@
     {
       "identity": "batch/Job/supabase-pg-re8ch/incidentrelay-database-bootstrap-v7",
       "reason": "one-shot-job-platform-owned"
-    },
-    {
-      "identity": "core/Secret/globalping-system/globalping-adoption",
-      "reason": "secret-provisioning"
-    },
-    {
-      "identity": "core/Secret/incidentrelay/incidentrelay-bootstrap-admin",
-      "reason": "secret-provisioning"
-    },
-    {
-      "identity": "core/Secret/incidentrelay/incidentrelay-config",
-      "reason": "secret-provisioning"
-    },
-    {
-      "identity": "core/Secret/observability-system/incidentrelay-alertmanager-tokens",
-      "reason": "secret-provisioning"
-    },
-    {
-      "identity": "core/Secret/observability-system/re8ch-alertmanager-base",
-      "reason": "secret-provisioning"
-    },
-    {
-      "identity": "core/Secret/observability-system/re8ch-grafana-admin",
-      "reason": "secret-provisioning"
-    },
-    {
-      "identity": "core/Secret/observability-system/re8ch-grafana-database",
-      "reason": "secret-provisioning"
-    },
-    {
-      "identity": "core/Secret/observability-system/re8ch-grafana-renderer-auth",
-      "reason": "secret-provisioning"
-    },
-    {
-      "identity": "core/Secret/supabase-pg-re8ch/incidentrelay-db-bootstrap",
-      "reason": "secret-provisioning"
     },
     {
       "identity": "helm.toolkit.fluxcd.io/HelmRelease/flux-observability-system/birfucate-metering",
