@@ -9,13 +9,13 @@ spec:
   namespace: toolhive-system
   releaseNamespace: observability-ai
   values: values.yaml
-  valuesDigest: sha256:8118148ae0b05159f9c5cc29b97ac5cdcfdfaa99880c9cebef0569dc1a9a4861
+  valuesDigest: sha256:11743b98d65c9b885f9f71170b43285ea4149735c537aab8bccfc4e29bb841b9
   renderedResources: resources.yaml
   renderedResourcesDigest: sha256:5789ad0ec3a6067edce72016eb0e0b8bdafa3cedac38bc75bdb7c124ca3c7af8
   helmRelease:
     namespace: flux-observability-system
     name: birfucate-metering
-  helmDeclarationDigest: sha256:62f9bf7a15976a8b74110a9744c458a402a9d4af2d3078456f17a00b8963cc05
+  helmDeclarationDigest: sha256:e4c424dab3dbe2ded02c7cf66e129e13af210ccc8682c17d97a81fbf8cb72dec
   imagePins:
     registry.k8s.io/pause:3.10.1: registry.k8s.io/pause@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
     ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.153.0: ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator@sha256:71c80734e698e0a38039aeb5a6fad7129ca68eaa31eb262752c1e5015b319a24
@@ -60,6 +60,9 @@ spec:
   - kind: Namespace
     name: stalwart-credentials
     reason: platform-bootstrap
+  - kind: Secret
+    name: mcp-catalog-database
+    reason: secret-provisioning
   - kind: ClusterRole
     name: birfucate-metering-discovery
     reason: platform-owned-rbac
@@ -70,6 +73,9 @@ spec:
     name: tenant-resource-provisioner
     reason: platform-owned-rbac
   - kind: ClusterRole
+    name: postgresql-provider
+    reason: platform-owned-rbac
+  - kind: ClusterRole
     name: tenant-provider-reconciler
     reason: platform-owned-rbac
   - kind: ClusterRole
@@ -82,6 +88,9 @@ spec:
     name: tenant-control-controller
     reason: platform-owned-rbac
   - kind: ClusterRoleBinding
+    name: postgresql-provider
+    reason: platform-owned-rbac
+  - kind: ClusterRoleBinding
     name: tenant-provider-reconciler
     reason: platform-owned-rbac
   - kind: ClusterRoleBinding
@@ -89,6 +98,21 @@ spec:
     reason: platform-owned-rbac
   - kind: Role
     name: tenant-api-stalwart-credentials
+    reason: platform-owned-rbac
+  - kind: Role
+    name: postgresql-provider-admin-credential
+    reason: platform-owned-rbac
+  - kind: Role
+    name: postgresql-provider-credential-broker
+    reason: platform-owned-rbac
+  - kind: Role
+    name: postgresql-provider-catalog-broker-patch
+    reason: platform-owned-rbac
+  - kind: Role
+    name: postgresql-provider-catalog-projection
+    reason: platform-owned-rbac
+  - kind: Role
+    name: postgresql-provider-re8ch-binding-state
     reason: platform-owned-rbac
   - kind: Role
     name: tenant-provider-database-metrics-anysite
@@ -116,6 +140,21 @@ spec:
     reason: platform-owned-rbac
   - kind: RoleBinding
     name: tenant-api-stalwart-credentials
+    reason: platform-owned-rbac
+  - kind: RoleBinding
+    name: postgresql-provider-admin-credential
+    reason: platform-owned-rbac
+  - kind: RoleBinding
+    name: postgresql-provider-credential-broker
+    reason: platform-owned-rbac
+  - kind: RoleBinding
+    name: postgresql-provider-catalog-broker-patch
+    reason: platform-owned-rbac
+  - kind: RoleBinding
+    name: postgresql-provider-catalog-projection
+    reason: platform-owned-rbac
+  - kind: RoleBinding
+    name: postgresql-provider-re8ch-binding-state
     reason: platform-owned-rbac
   - kind: RoleBinding
     name: tenant-provider-database-metrics-anysite
@@ -318,7 +357,19 @@ spec:
   - kind: TenantServiceInstance
     name: github-enterprise-governance
     reason: platform-bootstrap
-  chartDigest: sha256:fbfbaf706fbff0413a719fdfc49db1f1fa506910f5c385b06db8597331bf3d3f
+  - kind: TenantServiceInstance
+    name: pg-re8ch
+    reason: platform-bootstrap
+  - kind: TenantServiceInstance
+    name: pg-identity
+    reason: platform-bootstrap
+  - kind: TenantServiceInstance
+    name: pg-billing
+    reason: platform-bootstrap
+  - kind: TenantServiceInstance
+    name: mcp-catalog-runtime
+    reason: platform-bootstrap
+  chartDigest: sha256:b67052e1de5ca0ac979ad1c1a1f8e313ccbd53ea15b527225ff7f50602f67f40
   valuesFromEvidence:
     configMap: flux-observability-system/tenant-mcp-image
     key: image

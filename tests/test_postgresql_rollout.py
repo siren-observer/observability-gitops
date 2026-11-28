@@ -1,0 +1,63 @@
+import subprocess
+from pathlib import Path
+
+import yaml
+
+
+ROOT = Path(__file__).resolve().parents[1]
+AI_IMAGE = "registry.re8ch.com/image/re8ch-ai-operations@sha256:93fb60757de8f79ed503c46751d7a1074ec5688853b1c787e3cb1682265d6248"
+POSTGRESQL_IMAGE = "registry.re8ch.com/image/re8ch-postgresql-provider@sha256:9a07ba54c4762970abe3b3c2b235e4dddc0cb2315c2bf37a6c3e94b404d1528c"
+
+
+def production_values():
+    documents = [item for item in yaml.safe_load_all((ROOT / "clusters/re8ch/resources.yaml").read_text()) if item]
+    release = next(item for item in documents if item.get("kind") == "HelmRelease"
+                   and item["metadata"]["name"] == "birfucate-metering")
+    return release["spec"]["values"]
+
+
+def test_production_promotes_exact_verified_provider_images():
+    platform = production_values()["tenantPlatform"]
+    assert platform["image"] == AI_IMAGE
+    assert platform["provider"]["image"] == AI_IMAGE
+    assert platform["postgresqlProvider"] == {
+        "enabled": True,
+        "image": POSTGRESQL_IMAGE,
+        "primaryHost": "pg-re8ch-primary.pigsty-external.svc.cluster.local",
+    }
+
+
+def test_chart_preserves_postgresql_authority_ownership(tmp_path):
+    values = production_values()
+    values["tenantPlatform"]["tenantAPI"]["image"] = (
+        "ghcr.io/re8ch/service-backend-tenant-mcp@sha256:"
+        "76b83c4fe55e94870f61df42acd42539d67947e91dae2f43287abccaa7564a8b"
+    )
+    values_path = tmp_path / "values.yaml"
+    values_path.write_text(yaml.safe_dump(values, sort_keys=False))
+    rendered = subprocess.check_output([
+        "helm", "template", "birfucate-metering",
+        str(ROOT / "clusters/re8ch/charts/birfucate-metering"),
+        "--namespace", "observability-ai", "--include-crds", "-f", str(values_path),
+    ], text=True)
+    documents = [item for item in yaml.safe_load_all(rendered) if item]
+    instances = {
+        (item["spec"]["tenantRef"], item["metadata"]["name"], item["metadata"]["namespace"])
+        for item in documents
+        if item.get("kind") == "TenantServiceInstance"
+        and item.get("spec", {}).get("serviceClass") == "database.postgresql.shared.v1"
+        and item["metadata"]["name"] != "mcp-catalog-runtime"
+    }
+    assert instances == {
+        ("re8ch", "pg-re8ch", "re8ch-default"),
+        ("admin", "pg-identity", "tenant-infrastructure"),
+        ("admin", "pg-billing", "tenant-infrastructure"),
+    }
+    deployment = next(item for item in documents if item.get("kind") == "Deployment"
+                      and item["metadata"]["name"] == "postgresql-provider")
+    assert deployment["spec"]["template"]["spec"]["containers"][0]["image"] == POSTGRESQL_IMAGE
+    state_role = next(item for item in documents if item.get("kind") == "Role"
+                      and item["metadata"]["name"] == "postgresql-provider-re8ch-binding-state")
+    assert state_role["metadata"]["namespace"] == "re8ch-default"
+    assert state_role["rules"] == [{"apiGroups": [""], "resources": ["secrets"],
+                                    "resourceNames": ["re8ch-commerce-db-credentials"], "verbs": ["patch"]}]

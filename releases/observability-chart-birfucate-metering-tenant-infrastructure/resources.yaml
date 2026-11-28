@@ -27,7 +27,7 @@ spec:
       automountServiceAccountToken: false
       initContainers:
       - name: pull
-        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:efc3344c17f82b49c6d5c65376e51c02160acd9ea6aeac2b02c7c22d208b3fcd
+        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:93fb60757de8f79ed503c46751d7a1074ec5688853b1c787e3cb1682265d6248
         imagePullPolicy: IfNotPresent
         command:
         - sh
@@ -112,7 +112,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: runtime
-        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:efc3344c17f82b49c6d5c65376e51c02160acd9ea6aeac2b02c7c22d208b3fcd
+        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:93fb60757de8f79ed503c46751d7a1074ec5688853b1c787e3cb1682265d6248
         imagePullPolicy: IfNotPresent
         env:
         - name: RE8CH_TOOL_PROFILE
@@ -190,6 +190,82 @@ spec:
       - name: runtime-state
         persistentVolumeClaim:
           claimName: tenant-platform-state
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgresql-provider
+  namespace: tenant-infrastructure
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: postgresql-provider
+  template:
+    metadata:
+      labels:
+        app: postgresql-provider
+        saas.re8ch.com/tenant: platform
+    spec:
+      serviceAccountName: postgresql-provider
+      imagePullSecrets:
+      - name: harbor-registry-pull
+      tolerations:
+      - operator: Exists
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values:
+                - r640
+      containers:
+      - name: provider
+        image: registry.re8ch.com/image/re8ch-postgresql-provider@sha256:9a07ba54c4762970abe3b3c2b235e4dddc0cb2315c2bf37a6c3e94b404d1528c
+        envFrom:
+        - secretRef:
+            name: tenant-claim-internal-auth
+            optional: false
+        env:
+        - name: LISTEN_PORT
+          value: '8080'
+        - name: PIGSTY_PRIMARY_HOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        ports:
+        - name: health
+          containerPort: 8080
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: health
+          periodSeconds: 5
+          timeoutSeconds: 3
+        livenessProbe:
+          httpGet:
+            path: /livez
+            port: health
+          periodSeconds: 15
+          timeoutSeconds: 3
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            cpu: 500m
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -524,7 +600,7 @@ spec:
       - name: harbor-registry-pull
       containers:
       - name: controller
-        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:efc3344c17f82b49c6d5c65376e51c02160acd9ea6aeac2b02c7c22d208b3fcd
+        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:93fb60757de8f79ed503c46751d7a1074ec5688853b1c787e3cb1682265d6248
         command:
         - python
         - /app/tenant_control_controller.py
@@ -642,7 +718,7 @@ spec:
                 - r640
       containers:
       - name: reconciler
-        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:efc3344c17f82b49c6d5c65376e51c02160acd9ea6aeac2b02c7c22d208b3fcd
+        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:93fb60757de8f79ed503c46751d7a1074ec5688853b1c787e3cb1682265d6248
         command:
         - python
         - /app/tenant_provider_reconciler.py
@@ -679,6 +755,37 @@ spec:
           capabilities:
             drop:
             - ALL
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: postgresql-provider
+  namespace: tenant-infrastructure
+spec:
+  endpointSelector:
+    matchLabels:
+      app: postgresql-provider
+  egress:
+  - toEntities:
+    - kube-apiserver
+  - toServices:
+    - k8sService:
+        serviceName: pg-re8ch-primary
+        namespace: pigsty-external
+    toPorts:
+    - ports:
+      - port: '5432'
+        protocol: TCP
+  - toEndpoints:
+    - matchLabels:
+        k8s:io.kubernetes.pod.namespace: kube-system
+        k8s:k8s-app: kube-dns
+    toPorts:
+    - ports:
+      - port: '53'
+        protocol: UDP
+      - port: '53'
+        protocol: TCP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -1109,6 +1216,12 @@ metadata:
   name: admin-api
   namespace: tenant-infrastructure
 automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: postgresql-provider
+  namespace: tenant-infrastructure
 ---
 apiVersion: v1
 kind: ServiceAccount

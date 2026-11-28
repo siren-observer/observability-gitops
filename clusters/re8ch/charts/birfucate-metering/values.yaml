@@ -57,6 +57,10 @@ tenantPlatform:
     databaseBindings: []
     githubEnterpriseGovernance:
       enabled: false
+  postgresqlProvider:
+    enabled: false
+    image: registry.re8ch.com/image/re8ch-postgresql-provider@sha256:IMAGE_REQUIRES_VERIFIED_DIGEST
+    primaryHost: pg-re8ch-primary.pigsty-external.svc.cluster.local
   tenantReadinessPath: /readyz
   placement:
     nodeNames: [a1-wsl-zt, b1-wsl-zt]
