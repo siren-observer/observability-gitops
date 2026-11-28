@@ -36,7 +36,15 @@ jobs:
           test -n "$NEXT_SOPS_AGE_KEY"
           test -n "$NEXT_RECIPIENT"
           export SOPS_AGE_KEY="$OLD_SOPS_AGE_KEY"$'\n'"$NEXT_SOPS_AGE_KEY"
-          sops updatekeys -y clusters/re8ch/resources.yaml
+          parts="$RUNNER_TEMP/sops-documents"
+          install -d -m 0700 "$parts"
+          csplit -s -f "$parts/document-" -b '%04d.yaml' clusters/re8ch/resources.yaml '/^---$/' '{*}'
+          for document in "$parts"/*.yaml; do
+            if grep -q '^sops:' "$document"; then
+              sops updatekeys -y "$document"
+            fi
+          done
+          cat "$parts"/*.yaml > clusters/re8ch/resources.yaml
           grep -Fq "$NEXT_RECIPIENT" clusters/re8ch/resources.yaml
           export SOPS_AGE_KEY="$NEXT_SOPS_AGE_KEY"
           sops --decrypt clusters/re8ch/resources.yaml >/dev/null
