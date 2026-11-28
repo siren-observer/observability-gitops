@@ -45,6 +45,14 @@ jobs:
               age: $NEXT_RECIPIENT
           EOF
           csplit -s -f "$parts/document-" -b '%04d.yaml' clusters/re8ch/resources.yaml '/^---$/' '{*}'
+          export SOPS_AGE_KEY="$OLD_SOPS_AGE_KEY"
+          for document in "$parts"/*.yaml; do
+            if grep -q '^sops:' "$document"; then
+              echo "validating legacy $(basename "$document")"
+              sops --decrypt "$document" >/dev/null
+            fi
+          done
+          export SOPS_AGE_KEY="$OLD_SOPS_AGE_KEY"$'\n'"$NEXT_SOPS_AGE_KEY"
           for document in "$parts"/*.yaml; do
             if grep -q '^sops:' "$document"; then
               sops --config "$RUNNER_TEMP/rotation.sops.yaml" updatekeys -y "$document"
