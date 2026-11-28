@@ -9,14 +9,14 @@ spec:
     namespace: observability-ai
   source:
     renderer: kustomize
-    revision: git-chart@sha256:fbfbaf706fbff0413a719fdfc49db1f1fa506910f5c385b06db8597331bf3d3f
+    revision: git-chart@sha256:b67052e1de5ca0ac979ad1c1a1f8e313ccbd53ea15b527225ff7f50602f67f40
     repository: siren-observer/observability-gitops
     path: releases/observability-chart-birfucate-metering
     values:
     - path: releases/observability-chart-birfucate-metering/values.yaml
-      digest: sha256:8118148ae0b05159f9c5cc29b97ac5cdcfdfaa99880c9cebef0569dc1a9a4861
+      digest: sha256:11743b98d65c9b885f9f71170b43285ea4149735c537aab8bccfc4e29bb841b9
     chart: clusters/re8ch/charts/birfucate-metering
-    chartDigest: sha256:fbfbaf706fbff0413a719fdfc49db1f1fa506910f5c385b06db8597331bf3d3f
+    chartDigest: sha256:b67052e1de5ca0ac979ad1c1a1f8e313ccbd53ea15b527225ff7f50602f67f40
   provenance:
     repository: siren-observer/observability-gitops
     workflow: .github/workflows/static-release.yml

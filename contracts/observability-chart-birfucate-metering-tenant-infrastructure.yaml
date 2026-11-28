@@ -9,14 +9,14 @@ spec:
     namespace: tenant-infrastructure
   source:
     renderer: kustomize
-    revision: git-chart@sha256:fbfbaf706fbff0413a719fdfc49db1f1fa506910f5c385b06db8597331bf3d3f
+    revision: git-chart@sha256:b67052e1de5ca0ac979ad1c1a1f8e313ccbd53ea15b527225ff7f50602f67f40
     repository: siren-observer/observability-gitops
     path: releases/observability-chart-birfucate-metering-tenant-infrastructure
     values:
     - path: releases/observability-chart-birfucate-metering-tenant-infrastructure/values.yaml
-      digest: sha256:8118148ae0b05159f9c5cc29b97ac5cdcfdfaa99880c9cebef0569dc1a9a4861
+      digest: sha256:11743b98d65c9b885f9f71170b43285ea4149735c537aab8bccfc4e29bb841b9
     chart: clusters/re8ch/charts/birfucate-metering
-    chartDigest: sha256:fbfbaf706fbff0413a719fdfc49db1f1fa506910f5c385b06db8597331bf3d3f
+    chartDigest: sha256:b67052e1de5ca0ac979ad1c1a1f8e313ccbd53ea15b527225ff7f50602f67f40
   provenance:
     repository: siren-observer/observability-gitops
     workflow: .github/workflows/static-release.yml
@@ -40,6 +40,7 @@ spec:
     - policy/PodDisruptionBudget
     objectNames:
     - admin-api
+    - postgresql-provider
     - tenant-api
     - tenant-api-gateway
     - tenant-billing-auth-center
@@ -58,9 +59,11 @@ spec:
     forceConflictObjects:
     - apps/DaemonSet/tenant-infrastructure/tenant-runtime-image-cache
     - apps/Deployment/tenant-infrastructure/admin-api
+    - apps/Deployment/tenant-infrastructure/postgresql-provider
     - apps/Deployment/tenant-infrastructure/tenant-api
     - apps/Deployment/tenant-infrastructure/tenant-control-controller
     - apps/Deployment/tenant-infrastructure/tenant-provider-reconciler
+    - cilium.io/CiliumNetworkPolicy/tenant-infrastructure/postgresql-provider
     - cilium.io/CiliumNetworkPolicy/tenant-infrastructure/tenant-api-gateway
     - core/ConfigMap/tenant-infrastructure/tenant-platform-modules
     - core/Service/tenant-infrastructure/admin-api
@@ -68,6 +71,7 @@ spec:
     - core/Service/tenant-infrastructure/tenant-control-controller
     - core/Service/tenant-infrastructure/tenant-infrastructure
     - core/ServiceAccount/tenant-infrastructure/admin-api
+    - core/ServiceAccount/tenant-infrastructure/postgresql-provider
     - core/ServiceAccount/tenant-infrastructure/tenant-api
     - core/ServiceAccount/tenant-infrastructure/tenant-control-controller
     - core/ServiceAccount/tenant-infrastructure/tenant-provider-reconciler
@@ -81,7 +85,7 @@ spec:
     - networking.k8s.io/NetworkPolicy/tenant-infrastructure/tenant-control-controller
     - policy/PodDisruptionBudget/tenant-infrastructure/tenant-control-controller
   inventory:
-    digest: sha256:134524e110c168e571af8474924081cbdd7d213ff5f915e1702eddba409420a9
+    digest: sha256:8b0a22ba20f746aa2db21859e096388fec86ce8fea22a35e9f778a6d03cc8c9d
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

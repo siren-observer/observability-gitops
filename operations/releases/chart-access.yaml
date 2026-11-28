@@ -130,6 +130,7 @@ rules:
   - deployments
   resourceNames:
   - admin-api
+  - postgresql-provider
   - tenant-api
   - tenant-control-controller
   - tenant-provider-reconciler
@@ -142,6 +143,7 @@ rules:
   resources:
   - ciliumnetworkpolicies
   resourceNames:
+  - postgresql-provider
   - tenant-api-gateway
   verbs:
   - get
@@ -174,6 +176,7 @@ rules:
   - serviceaccounts
   resourceNames:
   - admin-api
+  - postgresql-provider
   - tenant-api
   - tenant-control-controller
   - tenant-provider-reconciler

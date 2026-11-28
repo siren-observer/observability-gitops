@@ -15,7 +15,7 @@
     "release": "observability-chart-birfucate-metering-tenant-infrastructure",
     "contract": "contracts/observability-chart-birfucate-metering-tenant-infrastructure.yaml",
     "namespace": "tenant-infrastructure",
-    "objects": 25
+    "objects": 28
   },
   {
     "release": "observability-chart-birfucate-metering-toolhive-system",

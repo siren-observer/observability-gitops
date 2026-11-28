@@ -70,6 +70,11 @@
         "reason": "platform-bootstrap"
       },
       {
+        "kind": "Secret",
+        "name": "mcp-catalog-database",
+        "reason": "secret-provisioning"
+      },
+      {
         "kind": "ClusterRole",
         "name": "birfucate-metering-discovery",
         "reason": "platform-owned-rbac"
@@ -86,6 +91,11 @@
       },
       {
         "kind": "ClusterRole",
+        "name": "postgresql-provider",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "ClusterRole",
         "name": "tenant-provider-reconciler",
         "reason": "platform-owned-rbac"
       },
@@ -106,6 +116,11 @@
       },
       {
         "kind": "ClusterRoleBinding",
+        "name": "postgresql-provider",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "ClusterRoleBinding",
         "name": "tenant-provider-reconciler",
         "reason": "platform-owned-rbac"
       },
@@ -117,6 +132,31 @@
       {
         "kind": "Role",
         "name": "tenant-api-stalwart-credentials",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-admin-credential",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-credential-broker",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-catalog-broker-patch",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-catalog-projection",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-re8ch-binding-state",
         "reason": "platform-owned-rbac"
       },
       {
@@ -162,6 +202,31 @@
       {
         "kind": "RoleBinding",
         "name": "tenant-api-stalwart-credentials",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-admin-credential",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-credential-broker",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-catalog-broker-patch",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-catalog-projection",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-re8ch-binding-state",
         "reason": "platform-owned-rbac"
       },
       {
@@ -497,6 +562,26 @@
       {
         "kind": "TenantServiceInstance",
         "name": "github-enterprise-governance",
+        "reason": "platform-bootstrap"
+      },
+      {
+        "kind": "TenantServiceInstance",
+        "name": "pg-re8ch",
+        "reason": "platform-bootstrap"
+      },
+      {
+        "kind": "TenantServiceInstance",
+        "name": "pg-identity",
+        "reason": "platform-bootstrap"
+      },
+      {
+        "kind": "TenantServiceInstance",
+        "name": "pg-billing",
+        "reason": "platform-bootstrap"
+      },
+      {
+        "kind": "TenantServiceInstance",
+        "name": "mcp-catalog-runtime",
         "reason": "platform-bootstrap"
       }
     ]
@@ -572,6 +657,11 @@
         "reason": "platform-bootstrap"
       },
       {
+        "kind": "Secret",
+        "name": "mcp-catalog-database",
+        "reason": "secret-provisioning"
+      },
+      {
         "kind": "ClusterRole",
         "name": "birfucate-metering-discovery",
         "reason": "platform-owned-rbac"
@@ -588,6 +678,11 @@
       },
       {
         "kind": "ClusterRole",
+        "name": "postgresql-provider",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "ClusterRole",
         "name": "tenant-provider-reconciler",
         "reason": "platform-owned-rbac"
       },
@@ -608,6 +703,11 @@
       },
       {
         "kind": "ClusterRoleBinding",
+        "name": "postgresql-provider",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "ClusterRoleBinding",
         "name": "tenant-provider-reconciler",
         "reason": "platform-owned-rbac"
       },
@@ -619,6 +719,31 @@
       {
         "kind": "Role",
         "name": "tenant-api-stalwart-credentials",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-admin-credential",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-credential-broker",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-catalog-broker-patch",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-catalog-projection",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-re8ch-binding-state",
         "reason": "platform-owned-rbac"
       },
       {
@@ -664,6 +789,31 @@
       {
         "kind": "RoleBinding",
         "name": "tenant-api-stalwart-credentials",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-admin-credential",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-credential-broker",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-catalog-broker-patch",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-catalog-projection",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-re8ch-binding-state",
         "reason": "platform-owned-rbac"
       },
       {
@@ -999,6 +1149,26 @@
       {
         "kind": "TenantServiceInstance",
         "name": "github-enterprise-governance",
+        "reason": "platform-bootstrap"
+      },
+      {
+        "kind": "TenantServiceInstance",
+        "name": "pg-re8ch",
+        "reason": "platform-bootstrap"
+      },
+      {
+        "kind": "TenantServiceInstance",
+        "name": "pg-identity",
+        "reason": "platform-bootstrap"
+      },
+      {
+        "kind": "TenantServiceInstance",
+        "name": "pg-billing",
+        "reason": "platform-bootstrap"
+      },
+      {
+        "kind": "TenantServiceInstance",
+        "name": "mcp-catalog-runtime",
         "reason": "platform-bootstrap"
       }
     ]
@@ -1074,6 +1244,11 @@
         "reason": "platform-bootstrap"
       },
       {
+        "kind": "Secret",
+        "name": "mcp-catalog-database",
+        "reason": "secret-provisioning"
+      },
+      {
         "kind": "ClusterRole",
         "name": "birfucate-metering-discovery",
         "reason": "platform-owned-rbac"
@@ -1090,6 +1265,11 @@
       },
       {
         "kind": "ClusterRole",
+        "name": "postgresql-provider",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "ClusterRole",
         "name": "tenant-provider-reconciler",
         "reason": "platform-owned-rbac"
       },
@@ -1110,6 +1290,11 @@
       },
       {
         "kind": "ClusterRoleBinding",
+        "name": "postgresql-provider",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "ClusterRoleBinding",
         "name": "tenant-provider-reconciler",
         "reason": "platform-owned-rbac"
       },
@@ -1121,6 +1306,31 @@
       {
         "kind": "Role",
         "name": "tenant-api-stalwart-credentials",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-admin-credential",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-credential-broker",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-catalog-broker-patch",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-catalog-projection",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-re8ch-binding-state",
         "reason": "platform-owned-rbac"
       },
       {
@@ -1166,6 +1376,31 @@
       {
         "kind": "RoleBinding",
         "name": "tenant-api-stalwart-credentials",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-admin-credential",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-credential-broker",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-catalog-broker-patch",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-catalog-projection",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-re8ch-binding-state",
         "reason": "platform-owned-rbac"
       },
       {
@@ -1502,13 +1737,33 @@
         "kind": "TenantServiceInstance",
         "name": "github-enterprise-governance",
         "reason": "platform-bootstrap"
+      },
+      {
+        "kind": "TenantServiceInstance",
+        "name": "pg-re8ch",
+        "reason": "platform-bootstrap"
+      },
+      {
+        "kind": "TenantServiceInstance",
+        "name": "pg-identity",
+        "reason": "platform-bootstrap"
+      },
+      {
+        "kind": "TenantServiceInstance",
+        "name": "pg-billing",
+        "reason": "platform-bootstrap"
+      },
+      {
+        "kind": "TenantServiceInstance",
+        "name": "mcp-catalog-runtime",
+        "reason": "platform-bootstrap"
       }
     ]
   },
   {
     "release": "observability-chart-birfucate-metering-tenant-infrastructure",
     "helmRelease": "birfucate-metering",
-    "objects": 25,
+    "objects": 28,
     "deferred": [
       {
         "kind": "CustomResourceDefinition",
@@ -1576,6 +1831,11 @@
         "reason": "platform-bootstrap"
       },
       {
+        "kind": "Secret",
+        "name": "mcp-catalog-database",
+        "reason": "secret-provisioning"
+      },
+      {
         "kind": "ClusterRole",
         "name": "birfucate-metering-discovery",
         "reason": "platform-owned-rbac"
@@ -1592,6 +1852,11 @@
       },
       {
         "kind": "ClusterRole",
+        "name": "postgresql-provider",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "ClusterRole",
         "name": "tenant-provider-reconciler",
         "reason": "platform-owned-rbac"
       },
@@ -1612,6 +1877,11 @@
       },
       {
         "kind": "ClusterRoleBinding",
+        "name": "postgresql-provider",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "ClusterRoleBinding",
         "name": "tenant-provider-reconciler",
         "reason": "platform-owned-rbac"
       },
@@ -1623,6 +1893,31 @@
       {
         "kind": "Role",
         "name": "tenant-api-stalwart-credentials",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-admin-credential",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-credential-broker",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-catalog-broker-patch",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-catalog-projection",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-re8ch-binding-state",
         "reason": "platform-owned-rbac"
       },
       {
@@ -1668,6 +1963,31 @@
       {
         "kind": "RoleBinding",
         "name": "tenant-api-stalwart-credentials",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-admin-credential",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-credential-broker",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-catalog-broker-patch",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-catalog-projection",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-re8ch-binding-state",
         "reason": "platform-owned-rbac"
       },
       {
@@ -2003,6 +2323,26 @@
       {
         "kind": "TenantServiceInstance",
         "name": "github-enterprise-governance",
+        "reason": "platform-bootstrap"
+      },
+      {
+        "kind": "TenantServiceInstance",
+        "name": "pg-re8ch",
+        "reason": "platform-bootstrap"
+      },
+      {
+        "kind": "TenantServiceInstance",
+        "name": "pg-identity",
+        "reason": "platform-bootstrap"
+      },
+      {
+        "kind": "TenantServiceInstance",
+        "name": "pg-billing",
+        "reason": "platform-bootstrap"
+      },
+      {
+        "kind": "TenantServiceInstance",
+        "name": "mcp-catalog-runtime",
         "reason": "platform-bootstrap"
       }
     ]
@@ -2078,6 +2418,11 @@
         "reason": "platform-bootstrap"
       },
       {
+        "kind": "Secret",
+        "name": "mcp-catalog-database",
+        "reason": "secret-provisioning"
+      },
+      {
         "kind": "ClusterRole",
         "name": "birfucate-metering-discovery",
         "reason": "platform-owned-rbac"
@@ -2094,6 +2439,11 @@
       },
       {
         "kind": "ClusterRole",
+        "name": "postgresql-provider",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "ClusterRole",
         "name": "tenant-provider-reconciler",
         "reason": "platform-owned-rbac"
       },
@@ -2114,6 +2464,11 @@
       },
       {
         "kind": "ClusterRoleBinding",
+        "name": "postgresql-provider",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "ClusterRoleBinding",
         "name": "tenant-provider-reconciler",
         "reason": "platform-owned-rbac"
       },
@@ -2125,6 +2480,31 @@
       {
         "kind": "Role",
         "name": "tenant-api-stalwart-credentials",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-admin-credential",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-credential-broker",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-catalog-broker-patch",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-catalog-projection",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "Role",
+        "name": "postgresql-provider-re8ch-binding-state",
         "reason": "platform-owned-rbac"
       },
       {
@@ -2170,6 +2550,31 @@
       {
         "kind": "RoleBinding",
         "name": "tenant-api-stalwart-credentials",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-admin-credential",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-credential-broker",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-catalog-broker-patch",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-catalog-projection",
+        "reason": "platform-owned-rbac"
+      },
+      {
+        "kind": "RoleBinding",
+        "name": "postgresql-provider-re8ch-binding-state",
         "reason": "platform-owned-rbac"
       },
       {
@@ -2505,6 +2910,26 @@
       {
         "kind": "TenantServiceInstance",
         "name": "github-enterprise-governance",
+        "reason": "platform-bootstrap"
+      },
+      {
+        "kind": "TenantServiceInstance",
+        "name": "pg-re8ch",
+        "reason": "platform-bootstrap"
+      },
+      {
+        "kind": "TenantServiceInstance",
+        "name": "pg-identity",
+        "reason": "platform-bootstrap"
+      },
+      {
+        "kind": "TenantServiceInstance",
+        "name": "pg-billing",
+        "reason": "platform-bootstrap"
+      },
+      {
+        "kind": "TenantServiceInstance",
+        "name": "mcp-catalog-runtime",
         "reason": "platform-bootstrap"
       }
     ]
