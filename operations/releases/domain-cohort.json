@@ -1,6 +1,6 @@
 {
   "domain": "observability-metering",
-  "sourceObjects": 113,
+  "sourceObjects": 117,
   "releases": [
     {
       "name": "observability-domain-flux-system",
@@ -45,6 +45,12 @@
       "contract": "contracts/observability-domain-opencost.yaml"
     },
     {
+      "name": "observability-domain-qianwen-ops",
+      "namespace": "qianwen-ops",
+      "objects": 4,
+      "contract": "contracts/observability-domain-qianwen-ops.yaml"
+    },
+    {
       "name": "observability-domain-supabase-pg-re8ch",
       "namespace": "supabase-pg-re8ch",
       "objects": 1,
@@ -63,7 +69,7 @@
       "contract": "contracts/observability-domain-tenant-infrastructure.yaml"
     }
   ],
-  "publishableObjects": 93,
+  "publishableObjects": 97,
   "deferred": [
     {
       "identity": "apps/DaemonSet/observability-system/re8ch-node-storage-exporter",

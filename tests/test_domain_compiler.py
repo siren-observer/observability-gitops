@@ -31,6 +31,11 @@ def test_existing_release_remains_single_writer():
     assert compiler.classify(item,{ident})=='existing-release-contract'
     assert compiler.classify(item,set()) is None
 
+def test_selectorless_service_endpoints_are_publishable():
+    endpoints=obj('Endpoints', subsets=[{'addresses':[{'ip':'192.0.2.1'}], 'ports':[{'port':9630}]}])
+    assert compiler.classify(endpoints,set()) is None
+    assert compiler.PLURALS['Endpoints']=='endpoints'
+
 def test_long_namespace_names_do_not_collide():
     names=[compiler.release_name('a'*56+suffix) for suffix in ['-first','-other']]
     assert len(set(names))==2

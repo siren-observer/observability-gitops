@@ -1,0 +1,52 @@
+apiVersion: delivery.re8ch.com/v1alpha1
+kind: ReleaseContract
+metadata:
+  name: observability-domain-qianwen-ops
+spec:
+  authorityDomain: observability-metering
+  target:
+    cluster: re8ch
+    namespace: qianwen-ops
+  source:
+    renderer: kustomize
+    revision: github-main-reviewed
+    repository: siren-observer/observability-gitops
+    path: releases/observability-domain-qianwen-ops
+  provenance:
+    repository: siren-observer/observability-gitops
+    workflow: .github/workflows/static-release.yml
+    ref: refs/heads/main
+    environment: release-executor-observability-metering
+    audience: https://kube-api.re8ch.com/release-executor-observability-metering
+    signer: https://github.com/siren-observer/observability-gitops/.github/workflows/static-release.yml@refs/heads/main
+    issuer: https://token.actions.githubusercontent.com
+  authorization:
+    fieldManager: re8ch-release/observability-domain-qianwen-ops
+    resources:
+    - apps/Deployment
+    - core/ConfigMap
+    - core/Endpoints
+    - core/Service
+    objectNames:
+    - panel-pg-re8ch-primary-vmagent
+    - panel-pg-re8ch-primary-vmagent-config
+    - pigsty-pg-re8ch-exporters
+    allowClusterScoped: false
+    requireExisting: true
+    forceConflictObjects:
+    - apps/Deployment/qianwen-ops/panel-pg-re8ch-primary-vmagent
+    - core/ConfigMap/qianwen-ops/panel-pg-re8ch-primary-vmagent-config
+    - core/Endpoints/qianwen-ops/pigsty-pg-re8ch-exporters
+    - core/Service/qianwen-ops/pigsty-pg-re8ch-exporters
+  inventory:
+    digest: sha256:da14a8a3fb28d40f03bde6da06aba79e61688cc2e996f3ea6ab23e5b0a57e069
+  lifecycle:
+    prune: false
+    healthTimeoutSeconds: 300
+    protectedKinds:
+    - Namespace
+    - CustomResourceDefinition
+    - PersistentVolume
+    - PersistentVolumeClaim
+    - StorageClass
+    deletionAllowlist: []

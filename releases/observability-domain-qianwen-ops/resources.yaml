@@ -1,0 +1,144 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app.kubernetes.io/name: panel-pg-re8ch-primary-vmagent
+    app.kubernetes.io/part-of: re8ch-observability
+  name: panel-pg-re8ch-primary-vmagent
+  namespace: qianwen-ops
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: panel-pg-re8ch-primary-vmagent
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: panel-pg-re8ch-primary-vmagent
+        app.kubernetes.io/part-of: re8ch-observability
+    spec:
+      containers:
+      - args:
+        - -promscrape.config=/etc/vmagent/prometheus.yml
+        - -remoteWrite.url=http://panel-victoria-metrics.qianwen-ops.svc.cluster.local:8428/api/v1/write
+        - -httpListenAddr=:8430
+        - -promscrape.fileSDCheckInterval=30s
+        image: docker.io/victoriametrics/vmagent:v1.142.0@sha256:9ad6ef1341ecdf015abc817ce200c0605793fc0a232656cea8f38cad6f06ace0
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: http
+          initialDelaySeconds: 30
+          periodSeconds: 30
+        name: vmagent
+        ports:
+        - containerPort: 8430
+          name: http
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: http
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        resources:
+          limits:
+            cpu: 150m
+            memory: 192Mi
+          requests:
+            cpu: 10m
+            memory: 64Mi
+        volumeMounts:
+        - mountPath: /etc/vmagent
+          name: config
+          readOnly: true
+      dnsPolicy: ClusterFirstWithHostNet
+      hostNetwork: true
+      nodeSelector:
+        kubernetes.io/hostname: suxunji
+        kubernetes.io/os: linux
+      serviceAccountName: panel-victoria-metrics
+      tolerations:
+      - operator: Exists
+      volumes:
+      - configMap:
+          name: panel-pg-re8ch-primary-vmagent-config
+        name: config
+---
+apiVersion: v1
+data:
+  prometheus.yml: "global:\n  scrape_interval: 30s\n  scrape_timeout: 20s\n\nscrape_configs:\n\
+    \  - job_name: pigsty-pg-re8ch-exporters\n    static_configs:\n      - targets:\
+    \ [\"10.181.22.128:9630\"]\n        labels: &pg_re8ch_labels\n          ins: pg-re8ch-1\n\
+    \          ip: 10.181.22.128\n          source: pigsty\n          cls: pg-re8ch\n\
+    \          tenant: re8ch\n  - job_name: pigsty-pgbouncer-re8ch-exporters\n   \
+    \ static_configs:\n      - targets: [\"10.181.22.128:9631\"]\n        labels:\
+    \ *pg_re8ch_labels\n  - job_name: pigsty-patroni-re8ch-exporters\n    static_configs:\n\
+    \      - targets: [\"10.181.22.128:8008\"]\n        labels: *pg_re8ch_labels\n\
+    \  - job_name: pigsty-haproxy-re8ch-exporters\n    static_configs:\n      - targets:\
+    \ [\"10.181.22.128:9101\"]\n        labels: *pg_re8ch_labels\n  - job_name: pigsty-pgbackrest-re8ch-exporters\n\
+    \    static_configs:\n      - targets: [\"10.181.22.128:9854\"]\n        labels:\
+    \ *pg_re8ch_labels\n"
+kind: ConfigMap
+metadata:
+  labels:
+    app.kubernetes.io/name: panel-pg-re8ch-primary-vmagent
+    app.kubernetes.io/part-of: re8ch-observability
+  name: panel-pg-re8ch-primary-vmagent-config
+  namespace: qianwen-ops
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  labels:
+    app.kubernetes.io/name: pigsty-pg-re8ch-exporters
+    app.kubernetes.io/part-of: re8ch-observability
+  name: pigsty-pg-re8ch-exporters
+  namespace: qianwen-ops
+subsets:
+- addresses:
+  - hostname: pg-re8ch-1
+    ip: 10.181.22.128
+  ports:
+  - name: metrics-pg
+    port: 9630
+    protocol: TCP
+  - name: metrics-pgbouncer
+    port: 9631
+    protocol: TCP
+  - name: metrics-patroni
+    port: 8008
+    protocol: TCP
+  - name: metrics-haproxy
+    port: 9101
+    protocol: TCP
+  - name: metrics-pgbackrest
+    port: 9854
+    protocol: TCP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app.kubernetes.io/name: pigsty-pg-re8ch-exporters
+    app.kubernetes.io/part-of: re8ch-observability
+  name: pigsty-pg-re8ch-exporters
+  namespace: qianwen-ops
+spec:
+  ports:
+  - name: metrics-pg
+    port: 9630
+    targetPort: metrics-pg
+  - name: metrics-pgbouncer
+    port: 9631
+    targetPort: metrics-pgbouncer
+  - name: metrics-patroni
+    port: 8008
+    targetPort: metrics-patroni
+  - name: metrics-haproxy
+    port: 9101
+    targetPort: metrics-haproxy
+  - name: metrics-pgbackrest
+    port: 9854
+    targetPort: metrics-pgbackrest
