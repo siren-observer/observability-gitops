@@ -2624,7 +2624,7 @@ spec:
         image: registry.re8ch.com/image/re8ch-ai-operations@sha256:93fb60757de8f79ed503c46751d7a1074ec5688853b1c787e3cb1682265d6248
       postgresqlProvider:
         enabled: true
-        image: registry.re8ch.com/image/re8ch-postgresql-provider@sha256:9a07ba54c4762970abe3b3c2b235e4dddc0cb2315c2bf37a6c3e94b404d1528c
+        image: registry.re8ch.com/image/re8ch-postgresql-provider@sha256:740dc318d8df8347ad73dffe198f4a33d26806132fed967b019f19b9e7171ab8
         primaryHost: pg-re8ch-primary.pigsty-external.svc.cluster.local
       state:
         size: 1Gi

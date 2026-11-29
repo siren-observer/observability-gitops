@@ -14,7 +14,7 @@ spec:
     path: releases/observability-chart-birfucate-metering-toolhive-system
     values:
     - path: releases/observability-chart-birfucate-metering-toolhive-system/values.yaml
-      digest: sha256:11743b98d65c9b885f9f71170b43285ea4149735c537aab8bccfc4e29bb841b9
+      digest: sha256:c1540a046f1b2485cacb06bd39932443da0ef8ede3ddbc05789192bdf7640bab
     chart: clusters/re8ch/charts/birfucate-metering
     chartDigest: sha256:b67052e1de5ca0ac979ad1c1a1f8e313ccbd53ea15b527225ff7f50602f67f40
   provenance:
