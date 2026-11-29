@@ -57,6 +57,23 @@ def accepted_bundle(configmap: Path, contract_path: Path) -> dict[str, str]:
     return {"reference": expected, "digest": state["appliedDigest"]}
 
 
+def recovery_bundle(configmap: Path, contract_path: Path) -> dict[str, str]:
+    """Resolve the exact durable bundle used by a reviewed state-only reset."""
+    contract = yaml.safe_load(contract_path.read_text())
+    validate_schema(contract, "release-contract.schema.json")
+    release_id = contract["metadata"]["name"]
+    cm = json.loads(configmap.read_text())
+    if (cm.get("metadata", {}).get("name") != state_configmap_name(release_id)
+            or cm.get("metadata", {}).get("namespace") != contract["spec"]["target"]["namespace"]):
+        raise ValueError("recovery state ConfigMap does not match the release target")
+    state = json.loads(cm.get("data", {}).get("accepted-state.json", "{}"))
+    validate_schema(state, "release-accepted-state.schema.json")
+    expected = f"oci://ghcr.io/siren-observer/observability-gitops-release/{release_id}"
+    if state["releaseId"] != release_id or state["bundleReference"] != expected:
+        raise ValueError("recovery bundle is outside the release repository")
+    return {"reference": expected, "digest": state["appliedDigest"]}
+
+
 def hydrate(configmap: Path, state_dir: Path, release_id: str) -> None:
     data = json.loads(configmap.read_text()).get("data", {})
     (state_dir / "state").mkdir(parents=True, exist_ok=True)
@@ -73,7 +90,7 @@ def hydrate(configmap: Path, state_dir: Path, release_id: str) -> None:
 
 def request(contract_path: Path, metadata_path: Path, state_dir: Path, reference: str,
             oci_digest: str, output: Path, action: str = "reconcile", force_objects: list[str] | None = None,
-            replay_only: bool = False) -> None:
+            replay_only: bool = False, approval_ref: str = "") -> None:
     contract = yaml.safe_load(contract_path.read_text())
     validate_schema(contract, "release-contract.schema.json")
     metadata = json.loads(metadata_path.read_text())
@@ -108,6 +125,8 @@ def request(contract_path: Path, metadata_path: Path, state_dir: Path, reference
         operation["previousApprovedDigest"] = state["appliedDigest"]
     if force_objects:
         operation["forceConflictObjects"] = sorted(force_objects)
+    if approval_ref:
+        operation["approvalRef"] = approval_ref
     validate_schema(operation, "release-operation.schema.json")
     output.write_text(compact(operation))
 
@@ -167,6 +186,7 @@ def main() -> int:
     make.add_argument("--action", choices=["reconcile", "force-reconcile", "reset", "suspend", "resume", "rollback"], default="reconcile")
     make.add_argument("--force-object", action="append", default=[])
     make.add_argument("--replay-only", action="store_true")
+    make.add_argument("--approval-ref", default="")
     save = sub.add_parser("persist")
     save.add_argument("--state-dir", type=Path, required=True); save.add_argument("--release-id", required=True)
     save.add_argument("--namespace", required=True)
@@ -176,6 +196,9 @@ def main() -> int:
     accepted = sub.add_parser("accepted-bundle")
     accepted.add_argument("--configmap", type=Path, required=True)
     accepted.add_argument("--contract", type=Path, required=True)
+    recovery = sub.add_parser("recovery-bundle")
+    recovery.add_argument("--configmap", type=Path, required=True)
+    recovery.add_argument("--contract", type=Path, required=True)
     patch = sub.add_parser("state-patch")
     patch.add_argument("--configmap", type=Path, required=True)
     patch.add_argument("--state-dir", type=Path, required=True)
@@ -184,9 +207,10 @@ def main() -> int:
     patch.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if args.command == "hydrate": hydrate(args.configmap, args.state_dir, args.release_id)
-    elif args.command == "request": request(args.contract, args.metadata, args.state_dir, args.reference, args.digest, args.output, args.action, args.force_object, args.replay_only)
+    elif args.command == "request": request(args.contract, args.metadata, args.state_dir, args.reference, args.digest, args.output, args.action, args.force_object, args.replay_only, args.approval_ref)
     elif args.command == "persist": persist(args.state_dir, args.release_id, args.namespace, args.result, args.output)
     elif args.command == "accepted-bundle": print(compact(accepted_bundle(args.configmap, args.contract)))
+    elif args.command == "recovery-bundle": print(compact(recovery_bundle(args.configmap, args.contract)))
     elif args.command == "state-patch": state_patch(args.configmap, args.state_dir, args.release_id, args.result, args.output)
     else: print(state_configmap_name(args.release_id))
     return 0
