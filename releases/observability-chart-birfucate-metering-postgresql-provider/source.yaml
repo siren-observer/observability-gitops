@@ -1,0 +1,34 @@
+apiVersion: delivery.re8ch.com/locked-helm-render/v1alpha1
+kind: LockedHelmRender
+metadata:
+  name: observability-chart-birfucate-metering-postgresql-provider
+spec:
+  chart: clusters/re8ch/charts/birfucate-metering
+  version: 0.4.0
+  releaseName: birfucate-metering
+  namespace: tenant-infrastructure
+  releaseNamespace: observability-ai
+  values: values.yaml
+  valuesDigest: sha256:c1540a046f1b2485cacb06bd39932443da0ef8ede3ddbc05789192bdf7640bab
+  renderedResources: resources.yaml
+  renderedResourcesDigest: sha256:b08f8b0f08532854236046ed7f7de0f0e7a4122a5aecc8aae12c60cb24e653ab
+  helmRelease:
+    namespace: flux-observability-system
+    name: birfucate-metering
+  helmDeclarationDigest: sha256:7cb335366a82d30cc392536267e6b8725cb395becd7c2a211084ad51c7bb9fac
+  imagePins:
+    registry.k8s.io/pause:3.10.1: registry.k8s.io/pause@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
+    ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.153.0: ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator@sha256:71c80734e698e0a38039aeb5a6fad7129ca68eaa31eb262752c1e5015b319a24
+    victoriametrics/operator:v0.74.0: docker.io/victoriametrics/operator@sha256:c4fde419a4f03c7c45d7ee554e7039c12c75af161f7f7e1baef1b343015e3df9
+  deferred: []
+  chartDigest: sha256:b67052e1de5ca0ac979ad1c1a1f8e313ccbd53ea15b527225ff7f50602f67f40
+  valuesFromEvidence:
+    configMap: flux-observability-system/tenant-mcp-image
+    key: image
+    releaseRun: https://github.com/re8ch/service-backend/actions/workflows/tenant-go-release.yml
+    sourceRevision: 45248d1c55ea9573efb109e6d33bd32659370b2d
+  imageSourceEvidence:
+  - image: registry.re8ch.com/image/re8ch-postgresql-provider@sha256:740dc318d8df8347ad73dffe198f4a33d26806132fed967b019f19b9e7171ab8
+    releaseRun: https://github.com/re8ch/service-backend/actions/runs/46268130589
+    sourceRepository: https://github.com/re8ch/service-backend
+    sourceRevision: 1ad27ccec951717b92f7afb51313286e727a3d23

@@ -17,6 +17,8 @@ cache_context=tempfile.TemporaryDirectory(prefix='observability-chart-render-')
 chart_cache=Path(cache_context.name)
 postgresql_provider_image='registry.re8ch.com/image/re8ch-postgresql-provider@sha256:740dc318d8df8347ad73dffe198f4a33d26806132fed967b019f19b9e7171ab8'
 postgresql_provider_evidence={'image':postgresql_provider_image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/46268130589','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'1ad27ccec951717b92f7afb51313286e727a3d23'}
+postgresql_provider_release='observability-chart-birfucate-metering-postgresql-provider'
+postgresql_provider_identity='apps/Deployment/tenant-infrastructure/postgresql-provider'
 source_docs=[d for d in yaml.safe_load_all((root/'clusters/re8ch/resources.yaml').read_text()) if d]
 oci={d['metadata']['name']:d['spec'] for d in source_docs if d['kind']=='OCIRepository'}
 images={'registry.k8s.io/pause:3.10.1':'registry.k8s.io/pause@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c','ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.153.0':'ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator@sha256:71c80734e698e0a38039aeb5a6fad7129ca68eaa31eb262752c1e5015b319a24','victoriametrics/operator:v0.74.0':'docker.io/victoriametrics/operator@sha256:c4fde419a4f03c7c45d7ee554e7039c12c75af161f7f7e1baef1b343015e3df9'}
@@ -71,20 +73,28 @@ for hr in source_docs:
   namespace=target_namespace
   name='observability-chart-'+hn+('-'+namespace if namespace!=spec['targetNamespace'] else '')
   if len(name)>63:name=name[:52].rstrip('-')+'-'+hashlib.sha256(name.encode()).hexdigest()[:10]
-  p=root/'releases'/name;p.mkdir(parents=True,exist_ok=True);(p/'values.yaml').write_bytes(values_bytes)
   objects=[d for d in all_objects if d['metadata']['namespace']==namespace]
-  objects.sort(key=object_identity)
-  body=yaml.safe_dump_all(objects,sort_keys=False,explicit_start=True).encode();(p/'resources.yaml').write_bytes(body)
-  (p/'kustomization.yaml').write_text('apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources: [resources.yaml]\n')
-  source={'renderer':'kustomize','revision':('git-chart@' if hn=='birfucate-metering' else 'helm-oci@')+chart_digest,'repository':REPOSITORY,'path':'releases/'+name,'values':[{'path':str((p/'values.yaml').relative_to(root)),'digest':sha(values_bytes)}]}
-  source.update({'chart':chart_ref,'chartDigest':chart_digest} if hn=='birfucate-metering' else {'chartOCI':chart_ref})
-  inventory=sorted(object_identity(d) for d in objects)
-  contract={'apiVersion':'delivery.re8ch.com/v1alpha1','kind':'ReleaseContract','metadata':{'name':name},'spec':{'authorityDomain':'observability-metering','target':{'cluster':'re8ch','namespace':namespace},'source':source,'provenance':{'repository':REPOSITORY,'workflow':WORKFLOW,'ref':'refs/heads/main','environment':ENVIRONMENT,'audience':AUDIENCE,'signer':SIGNER,'issuer':'https://token.actions.githubusercontent.com'},'authorization':{'fieldManager':'re8ch-release/'+name,'resources':sorted({(d['apiVersion'].split('/')[0] if '/' in d['apiVersion'] else 'core')+'/'+d['kind'] for d in objects}),'objectNames':sorted({d['metadata']['name'] for d in objects}),'allowClusterScoped':False,'requireExisting':True,'forceConflictObjects':[object_identity(d) for d in objects if d['kind'] not in {'Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'}]},'inventory':{'digest':digest(canonical(inventory))},'lifecycle':{'prune':False,'healthTimeoutSeconds':300,'protectedKinds':['Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'],'deletionAllowlist':[]}}}
-  compile_bundle(contract,body)
-  (root/'contracts'/f'{name}.yaml').write_text(yaml.safe_dump(contract,sort_keys=False))
-  lock={'apiVersion':'delivery.re8ch.com/locked-helm-render/v1alpha1','kind':'LockedHelmRender','metadata':{'name':name},'spec':{'chart':chart_ref,'version':version,'releaseName':spec.get('releaseName',hn),'namespace':namespace,'releaseNamespace':spec['targetNamespace'],'values':'values.yaml','valuesDigest':sha(values_bytes),'renderedResources':'resources.yaml','renderedResourcesDigest':sha(body),'helmRelease':{'namespace':hr['metadata']['namespace'],'name':hn},'helmDeclarationDigest':digest(canonical(spec)),'imagePins':images,'deferred':deferred}}
-  if hn=='birfucate-metering':lock['spec']['chartDigest']=chart_digest;lock['spec']['valuesFromEvidence']={'configMap':'flux-observability-system/tenant-mcp-image','key':'image','releaseRun':'https://github.com/re8ch/service-backend/actions/workflows/tenant-go-release.yml','sourceRevision':'45248d1c55ea9573efb109e6d33bd32659370b2d'};lock['spec']['imageSourceEvidence']=[postgresql_provider_evidence]
-  (p/'source.yaml').write_text(yaml.safe_dump(lock,sort_keys=False))
-  ledger.append({'release':name,'helmRelease':hn,'objects':len(objects),'deferred':deferred})
-  print(name,len(objects),'runtime objects',len(deferred),'platform-owned')
+  cohorts=[(name,objects,True)]
+  if hn=='birfucate-metering' and namespace=='tenant-infrastructure':
+   provider=[d for d in objects if object_identity(d)==postgresql_provider_identity]
+   if len(provider)!=1:raise ValueError('PostgreSQL provider release must contain exactly its Deployment')
+   cohorts=[(name,[d for d in objects if object_identity(d)!=postgresql_provider_identity],True),(postgresql_provider_release,provider,False)]
+  for name,objects,allow_force in cohorts:
+   p=root/'releases'/name;p.mkdir(parents=True,exist_ok=True);(p/'values.yaml').write_bytes(values_bytes)
+   objects.sort(key=object_identity)
+   body=yaml.safe_dump_all(objects,sort_keys=False,explicit_start=True).encode();(p/'resources.yaml').write_bytes(body)
+   (p/'kustomization.yaml').write_text('apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources: [resources.yaml]\n')
+   source={'renderer':'kustomize','revision':('git-chart@' if hn=='birfucate-metering' else 'helm-oci@')+chart_digest,'repository':REPOSITORY,'path':'releases/'+name,'values':[{'path':str((p/'values.yaml').relative_to(root)),'digest':sha(values_bytes)}]}
+   source.update({'chart':chart_ref,'chartDigest':chart_digest} if hn=='birfucate-metering' else {'chartOCI':chart_ref})
+   inventory=sorted(object_identity(d) for d in objects)
+   force_conflicts=[object_identity(d) for d in objects if allow_force and d['kind'] not in {'Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'}]
+   contract={'apiVersion':'delivery.re8ch.com/v1alpha1','kind':'ReleaseContract','metadata':{'name':name},'spec':{'authorityDomain':'observability-metering','target':{'cluster':'re8ch','namespace':namespace},'source':source,'provenance':{'repository':REPOSITORY,'workflow':WORKFLOW,'ref':'refs/heads/main','environment':ENVIRONMENT,'audience':AUDIENCE,'signer':SIGNER,'issuer':'https://token.actions.githubusercontent.com'},'authorization':{'fieldManager':'re8ch-release/'+name,'resources':sorted({(d['apiVersion'].split('/')[0] if '/' in d['apiVersion'] else 'core')+'/'+d['kind'] for d in objects}),'objectNames':sorted({d['metadata']['name'] for d in objects}),'allowClusterScoped':False,'requireExisting':True,'forceConflictObjects':force_conflicts},'inventory':{'digest':digest(canonical(inventory))},'lifecycle':{'prune':False,'healthTimeoutSeconds':300,'protectedKinds':['Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'],'deletionAllowlist':[]}}}
+   compile_bundle(contract,body)
+   (root/'contracts'/f'{name}.yaml').write_text(yaml.safe_dump(contract,sort_keys=False))
+   cohort_deferred=[] if name==postgresql_provider_release else deferred
+   lock={'apiVersion':'delivery.re8ch.com/locked-helm-render/v1alpha1','kind':'LockedHelmRender','metadata':{'name':name},'spec':{'chart':chart_ref,'version':version,'releaseName':spec.get('releaseName',hn),'namespace':namespace,'releaseNamespace':spec['targetNamespace'],'values':'values.yaml','valuesDigest':sha(values_bytes),'renderedResources':'resources.yaml','renderedResourcesDigest':sha(body),'helmRelease':{'namespace':hr['metadata']['namespace'],'name':hn},'helmDeclarationDigest':digest(canonical(spec)),'imagePins':images,'deferred':cohort_deferred}}
+   if hn=='birfucate-metering':lock['spec']['chartDigest']=chart_digest;lock['spec']['valuesFromEvidence']={'configMap':'flux-observability-system/tenant-mcp-image','key':'image','releaseRun':'https://github.com/re8ch/service-backend/actions/workflows/tenant-go-release.yml','sourceRevision':'45248d1c55ea9573efb109e6d33bd32659370b2d'};lock['spec']['imageSourceEvidence']=[postgresql_provider_evidence]
+   (p/'source.yaml').write_text(yaml.safe_dump(lock,sort_keys=False))
+   ledger.append({'release':name,'helmRelease':hn,'objects':len(objects),'deferred':cohort_deferred})
+   print(name,len(objects),'runtime objects',len(cohort_deferred),'platform-owned')
 (root/'operations/releases/helm-cohort.json').write_text(json.dumps(ledger,indent=2)+'\n')

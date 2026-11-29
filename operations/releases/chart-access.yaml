@@ -102,6 +102,56 @@ subjects:
 apiVersion: v1
 kind: ConfigMap
 metadata:
+  name: ssa-state-observability-chart-birfucate-metering-pos-b1c782e3c9
+  namespace: tenant-infrastructure
+  labels:
+    delivery.re8ch.com/state: accepted
+    delivery.re8ch.com/authority-domain: observability-metering
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: observability-chart-birfucate-metering-postgresql-provider
+  namespace: tenant-infrastructure
+rules:
+- apiGroups:
+  - apps
+  resources:
+  - deployments
+  resourceNames:
+  - postgresql-provider
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - ''
+  resources:
+  - configmaps
+  resourceNames:
+  - ssa-state-observability-chart-birfucate-metering-pos-b1c782e3c9
+  verbs:
+  - get
+  - patch
+  - update
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: observability-chart-birfucate-metering-postgresql-provider
+  namespace: tenant-infrastructure
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: observability-chart-birfucate-metering-postgresql-provider
+subjects:
+- apiGroup: rbac.authorization.k8s.io
+  kind: Group
+  name: re8ch:release-executor:observability-metering
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
   name: ssa-state-observability-chart-birfucate-metering-ten-dff87672e0
   namespace: tenant-infrastructure
   labels:
@@ -130,7 +180,6 @@ rules:
   - deployments
   resourceNames:
   - admin-api
-  - postgresql-provider
   - tenant-api
   - tenant-control-controller
   - tenant-provider-reconciler
