@@ -38,7 +38,7 @@ for hr in source_docs:
  p=root/'releases'/name;p.mkdir(parents=True,exist_ok=True)
  values=spec.get('values',{}).copy()
  if hn=='birfucate-metering':
-  values=json.loads(json.dumps(values));values.setdefault('tenantPlatform',{}).setdefault('tenantAPI',{})['image']='ghcr.io/re8ch/service-backend-tenant-mcp@sha256:76b83c4fe55e94870f61df42acd42539d67947e91dae2f43287abccaa7564a8b'
+  values=json.loads(json.dumps(values));values.setdefault('tenantPlatform',{}).setdefault('tenantAPI',{})['image']='ghcr.io/re8ch/service-backend-tenant-mcp@sha256:ea7c49e57ea831b58ce58ebf47d84d17373ae15e644898687c5a642c6a3dc0f3'
   if values['tenantPlatform']['postgresqlProvider']['image'] != postgresql_provider_image:raise ValueError('PostgreSQL provider image differs from reviewed source evidence')
  values_bytes=yaml.safe_dump(values,sort_keys=False).encode();(p/'values.yaml').write_bytes(values_bytes)
  if hn=='birfucate-metering':
@@ -93,7 +93,7 @@ for hr in source_docs:
    (root/'contracts'/f'{name}.yaml').write_text(yaml.safe_dump(contract,sort_keys=False))
    cohort_deferred=[] if name==postgresql_provider_release else deferred
    lock={'apiVersion':'delivery.re8ch.com/locked-helm-render/v1alpha1','kind':'LockedHelmRender','metadata':{'name':name},'spec':{'chart':chart_ref,'version':version,'releaseName':spec.get('releaseName',hn),'namespace':namespace,'releaseNamespace':spec['targetNamespace'],'values':'values.yaml','valuesDigest':sha(values_bytes),'renderedResources':'resources.yaml','renderedResourcesDigest':sha(body),'helmRelease':{'namespace':hr['metadata']['namespace'],'name':hn},'helmDeclarationDigest':digest(canonical(spec)),'imagePins':images,'deferred':cohort_deferred}}
-   if hn=='birfucate-metering':lock['spec']['chartDigest']=chart_digest;lock['spec']['valuesFromEvidence']={'configMap':'flux-observability-system/tenant-mcp-image','key':'image','releaseRun':'https://github.com/re8ch/service-backend/actions/workflows/tenant-go-release.yml','sourceRevision':'45248d1c55ea9573efb109e6d33bd32659370b2d'};lock['spec']['imageSourceEvidence']=[postgresql_provider_evidence]
+   if hn=='birfucate-metering':lock['spec']['chartDigest']=chart_digest;lock['spec']['valuesFromEvidence']={'configMap':'flux-observability-system/tenant-mcp-image','key':'image','releaseRun':'https://github.com/re8ch/service-backend/actions/runs/46302121455','sourceRevision':'5ff0f4b6b04f6d17d23537d3c9417163541d306e'};lock['spec']['imageSourceEvidence']=[postgresql_provider_evidence]
    (p/'source.yaml').write_text(yaml.safe_dump(lock,sort_keys=False))
    ledger.append({'release':name,'helmRelease':hn,'objects':len(objects),'deferred':cohort_deferred})
    print(name,len(objects),'runtime objects',len(cohort_deferred),'platform-owned')

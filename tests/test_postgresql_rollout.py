@@ -35,7 +35,7 @@ def test_chart_preserves_postgresql_authority_ownership(tmp_path):
     values = production_values()
     values["tenantPlatform"]["tenantAPI"]["image"] = (
         "ghcr.io/re8ch/service-backend-tenant-mcp@sha256:"
-        "76b83c4fe55e94870f61df42acd42539d67947e91dae2f43287abccaa7564a8b"
+        "ea7c49e57ea831b58ce58ebf47d84d17373ae15e644898687c5a642c6a3dc0f3"
     )
     values_path = tmp_path / "values.yaml"
     values_path.write_text(yaml.safe_dump(values, sort_keys=False))
