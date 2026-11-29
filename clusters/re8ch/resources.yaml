@@ -3944,6 +3944,7 @@ spec:
   externalLabels:
     cluster: re8ch
     environment: production
+    tenant: re8ch
   extraArgs:
     promscrape.maxScrapeSize: 64MB
     promscrape.streamParse: 'true'
@@ -4014,6 +4015,7 @@ spec:
   externalLabels:
     cluster: re8ch
     environment: production
+    tenant: re8ch
   extraArgs:
     promscrape.maxScrapeSize: 64MB
     promscrape.streamParse: 'true'
