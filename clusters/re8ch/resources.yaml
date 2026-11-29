@@ -5515,3 +5515,135 @@ spec:
   ref:
     digest: sha256:8bb521139db33f008c2a3c35546dcf2d5a583017b9487f6e9c8657124d43fdc9
   url: oci://ghcr.io/roxy-wi/incidentrelay-charts/incidentrelay
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pigsty-pg-re8ch-exporters
+  namespace: qianwen-ops
+  labels:
+    app.kubernetes.io/name: pigsty-pg-re8ch-exporters
+    app.kubernetes.io/part-of: re8ch-observability
+spec:
+  ports:
+    - {name: metrics-pg, port: 9630, targetPort: metrics-pg}
+    - {name: metrics-pgbouncer, port: 9631, targetPort: metrics-pgbouncer}
+    - {name: metrics-patroni, port: 8008, targetPort: metrics-patroni}
+    - {name: metrics-haproxy, port: 9101, targetPort: metrics-haproxy}
+    - {name: metrics-pgbackrest, port: 9854, targetPort: metrics-pgbackrest}
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: pigsty-pg-re8ch-exporters
+  namespace: qianwen-ops
+  labels:
+    app.kubernetes.io/name: pigsty-pg-re8ch-exporters
+    app.kubernetes.io/part-of: re8ch-observability
+subsets:
+  - addresses:
+      - hostname: pg-re8ch-1
+        ip: 10.181.22.128
+    ports:
+      - {name: metrics-pg, port: 9630, protocol: TCP}
+      - {name: metrics-pgbouncer, port: 9631, protocol: TCP}
+      - {name: metrics-patroni, port: 8008, protocol: TCP}
+      - {name: metrics-haproxy, port: 9101, protocol: TCP}
+      - {name: metrics-pgbackrest, port: 9854, protocol: TCP}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: panel-pg-re8ch-primary-vmagent-config
+  namespace: qianwen-ops
+  labels:
+    app.kubernetes.io/name: panel-pg-re8ch-primary-vmagent
+    app.kubernetes.io/part-of: re8ch-observability
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 30s
+      scrape_timeout: 20s
+
+    scrape_configs:
+      - job_name: pigsty-pg-re8ch-exporters
+        static_configs:
+          - targets: ["10.181.22.128:9630"]
+            labels: &pg_re8ch_labels
+              ins: pg-re8ch-1
+              ip: 10.181.22.128
+              source: pigsty
+              cls: pg-re8ch
+              tenant: re8ch
+      - job_name: pigsty-pgbouncer-re8ch-exporters
+        static_configs:
+          - targets: ["10.181.22.128:9631"]
+            labels: *pg_re8ch_labels
+      - job_name: pigsty-patroni-re8ch-exporters
+        static_configs:
+          - targets: ["10.181.22.128:8008"]
+            labels: *pg_re8ch_labels
+      - job_name: pigsty-haproxy-re8ch-exporters
+        static_configs:
+          - targets: ["10.181.22.128:9101"]
+            labels: *pg_re8ch_labels
+      - job_name: pigsty-pgbackrest-re8ch-exporters
+        static_configs:
+          - targets: ["10.181.22.128:9854"]
+            labels: *pg_re8ch_labels
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: panel-pg-re8ch-primary-vmagent
+  namespace: qianwen-ops
+  labels:
+    app.kubernetes.io/name: panel-pg-re8ch-primary-vmagent
+    app.kubernetes.io/part-of: re8ch-observability
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: panel-pg-re8ch-primary-vmagent
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: panel-pg-re8ch-primary-vmagent
+        app.kubernetes.io/part-of: re8ch-observability
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      serviceAccountName: panel-victoria-metrics
+      nodeSelector:
+        kubernetes.io/hostname: suxunji
+        kubernetes.io/os: linux
+      tolerations:
+        - operator: Exists
+      containers:
+        - name: vmagent
+          image: docker.io/victoriametrics/vmagent:v1.142.0@sha256:9ad6ef1341ecdf015abc817ce200c0605793fc0a232656cea8f38cad6f06ace0
+          imagePullPolicy: IfNotPresent
+          args:
+            - -promscrape.config=/etc/vmagent/prometheus.yml
+            - -remoteWrite.url=http://panel-victoria-metrics.qianwen-ops.svc.cluster.local:8428/api/v1/write
+            - -httpListenAddr=:8430
+            - -promscrape.fileSDCheckInterval=30s
+          ports:
+            - {name: http, containerPort: 8430}
+          resources:
+            requests: {cpu: 10m, memory: 64Mi}
+            limits: {cpu: 150m, memory: 192Mi}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          volumeMounts:
+            - {name: config, mountPath: /etc/vmagent, readOnly: true}
+      volumes:
+        - name: config
+          configMap:
+            name: panel-pg-re8ch-primary-vmagent-config
