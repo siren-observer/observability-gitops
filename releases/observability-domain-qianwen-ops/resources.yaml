@@ -104,7 +104,7 @@ subsets:
   - name: metrics-pg
     port: 9630
     protocol: TCP
-  - name: metrics-pgbouncer
+  - name: pgbouncer
     port: 9631
     protocol: TCP
   - name: metrics-patroni
@@ -113,7 +113,7 @@ subsets:
   - name: metrics-haproxy
     port: 9101
     protocol: TCP
-  - name: metrics-pgbackrest
+  - name: pgbackrest
     port: 9854
     protocol: TCP
 ---
@@ -130,15 +130,15 @@ spec:
   - name: metrics-pg
     port: 9630
     targetPort: metrics-pg
-  - name: metrics-pgbouncer
+  - name: pgbouncer
     port: 9631
-    targetPort: metrics-pgbouncer
+    targetPort: pgbouncer
   - name: metrics-patroni
     port: 8008
     targetPort: metrics-patroni
   - name: metrics-haproxy
     port: 9101
     targetPort: metrics-haproxy
-  - name: metrics-pgbackrest
+  - name: pgbackrest
     port: 9854
-    targetPort: metrics-pgbackrest
+    targetPort: pgbackrest

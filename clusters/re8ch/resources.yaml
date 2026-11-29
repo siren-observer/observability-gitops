@@ -5260,7 +5260,7 @@ spec:
     port: metrics-pg
     scrapeTimeout: 20s
   - interval: 60s
-    port: metrics-pgbouncer
+    port: pgbouncer
     scrapeTimeout: 20s
   - interval: 60s
     port: metrics-patroni
@@ -5269,7 +5269,7 @@ spec:
     port: metrics-haproxy
     scrapeTimeout: 20s
   - interval: 60s
-    port: metrics-pgbackrest
+    port: pgbackrest
     scrapeTimeout: 20s
   namespaceSelector:
     matchNames:
@@ -5527,10 +5527,10 @@ metadata:
 spec:
   ports:
     - {name: metrics-pg, port: 9630, targetPort: metrics-pg}
-    - {name: metrics-pgbouncer, port: 9631, targetPort: metrics-pgbouncer}
+    - {name: pgbouncer, port: 9631, targetPort: pgbouncer}
     - {name: metrics-patroni, port: 8008, targetPort: metrics-patroni}
     - {name: metrics-haproxy, port: 9101, targetPort: metrics-haproxy}
-    - {name: metrics-pgbackrest, port: 9854, targetPort: metrics-pgbackrest}
+    - {name: pgbackrest, port: 9854, targetPort: pgbackrest}
 ---
 apiVersion: v1
 kind: Endpoints
@@ -5546,10 +5546,10 @@ subsets:
         ip: 10.181.22.128
     ports:
       - {name: metrics-pg, port: 9630, protocol: TCP}
-      - {name: metrics-pgbouncer, port: 9631, protocol: TCP}
+      - {name: pgbouncer, port: 9631, protocol: TCP}
       - {name: metrics-patroni, port: 8008, protocol: TCP}
       - {name: metrics-haproxy, port: 9101, protocol: TCP}
-      - {name: metrics-pgbackrest, port: 9854, protocol: TCP}
+      - {name: pgbackrest, port: 9854, protocol: TCP}
 ---
 apiVersion: v1
 kind: ConfigMap

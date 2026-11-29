@@ -2618,7 +2618,7 @@ spec:
     port: metrics-pg
     scrapeTimeout: 20s
   - interval: 60s
-    port: metrics-pgbouncer
+    port: pgbouncer
     scrapeTimeout: 20s
   - interval: 60s
     port: metrics-patroni
@@ -2627,7 +2627,7 @@ spec:
     port: metrics-haproxy
     scrapeTimeout: 20s
   - interval: 60s
-    port: metrics-pgbackrest
+    port: pgbackrest
     scrapeTimeout: 20s
   namespaceSelector:
     matchNames:
