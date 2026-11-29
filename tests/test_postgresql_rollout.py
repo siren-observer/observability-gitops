@@ -9,6 +9,8 @@ AI_IMAGE = "registry.re8ch.com/image/re8ch-ai-operations@sha256:93fb60757de8f79e
 POSTGRESQL_IMAGE = "registry.re8ch.com/image/re8ch-postgresql-provider@sha256:740dc318d8df8347ad73dffe198f4a33d26806132fed967b019f19b9e7171ab8"
 POSTGRESQL_SOURCE_REVISION = "1ad27ccec951717b92f7afb51313286e727a3d23"
 POSTGRESQL_RELEASE_RUN = "https://github.com/re8ch/service-backend/actions/runs/46268130589"
+POSTGRESQL_RELEASE = "observability-chart-birfucate-metering-postgresql-provider"
+FENCED_TENANT_RELEASE = "observability-chart-birfucate-metering-tenant-infrastructure"
 
 
 def production_values():
@@ -74,3 +76,38 @@ def test_locked_renders_retain_postgresql_provider_source_evidence():
             "sourceRepository": "https://github.com/re8ch/service-backend",
             "sourceRevision": POSTGRESQL_SOURCE_REVISION,
         }]
+
+
+def release_objects(name):
+    return [item for item in yaml.safe_load_all(
+        (ROOT / "releases" / name / "resources.yaml").read_text()) if item]
+
+
+def object_identity(item):
+    api = item["apiVersion"].split("/", 1)[0] if "/" in item["apiVersion"] else "core"
+    return f'{api}/{item["kind"]}/{item["metadata"]["namespace"]}/{item["metadata"]["name"]}'
+
+
+def test_provider_release_has_zero_fenced_agent_runtime_overlap():
+    provider_objects = release_objects(POSTGRESQL_RELEASE)
+    fenced_objects = release_objects(FENCED_TENANT_RELEASE)
+    provider_inventory = {object_identity(item) for item in provider_objects}
+    fenced_inventory = {object_identity(item) for item in fenced_objects}
+
+    assert provider_inventory == {
+        "apps/Deployment/tenant-infrastructure/postgresql-provider",
+    }
+    assert provider_inventory.isdisjoint(fenced_inventory)
+    deployment = provider_objects[0]
+    assert deployment["spec"]["template"]["spec"]["containers"][0]["image"] == POSTGRESQL_IMAGE
+
+    contract = yaml.safe_load((ROOT / "contracts" / f"{POSTGRESQL_RELEASE}.yaml").read_text())
+    assert contract["spec"]["target"] == {"cluster": "re8ch", "namespace": "tenant-infrastructure"}
+    assert contract["spec"]["authorization"] == {
+        "fieldManager": f"re8ch-release/{POSTGRESQL_RELEASE}",
+        "resources": ["apps/Deployment"],
+        "objectNames": ["postgresql-provider"],
+        "allowClusterScoped": False,
+        "requireExisting": True,
+        "forceConflictObjects": [],
+    }

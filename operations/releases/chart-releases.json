@@ -12,10 +12,16 @@
     "objects": 1
   },
   {
+    "release": "observability-chart-birfucate-metering-postgresql-provider",
+    "contract": "contracts/observability-chart-birfucate-metering-postgresql-provider.yaml",
+    "namespace": "tenant-infrastructure",
+    "objects": 1
+  },
+  {
     "release": "observability-chart-birfucate-metering-tenant-infrastructure",
     "contract": "contracts/observability-chart-birfucate-metering-tenant-infrastructure.yaml",
     "namespace": "tenant-infrastructure",
-    "objects": 28
+    "objects": 27
   },
   {
     "release": "observability-chart-birfucate-metering-toolhive-system",

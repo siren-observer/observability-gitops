@@ -59,7 +59,6 @@ spec:
     forceConflictObjects:
     - apps/DaemonSet/tenant-infrastructure/tenant-runtime-image-cache
     - apps/Deployment/tenant-infrastructure/admin-api
-    - apps/Deployment/tenant-infrastructure/postgresql-provider
     - apps/Deployment/tenant-infrastructure/tenant-api
     - apps/Deployment/tenant-infrastructure/tenant-control-controller
     - apps/Deployment/tenant-infrastructure/tenant-provider-reconciler
@@ -85,7 +84,7 @@ spec:
     - networking.k8s.io/NetworkPolicy/tenant-infrastructure/tenant-control-controller
     - policy/PodDisruptionBudget/tenant-infrastructure/tenant-control-controller
   inventory:
-    digest: sha256:8b0a22ba20f746aa2db21859e096388fec86ce8fea22a35e9f778a6d03cc8c9d
+    digest: sha256:5b53598405f1c72b43b00f8c4404fb127f1be6a6dce4f678a8d623180d55c495
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

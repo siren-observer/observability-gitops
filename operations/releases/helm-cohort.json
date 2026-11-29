@@ -1763,7 +1763,7 @@
   {
     "release": "observability-chart-birfucate-metering-tenant-infrastructure",
     "helmRelease": "birfucate-metering",
-    "objects": 28,
+    "objects": 27,
     "deferred": [
       {
         "kind": "CustomResourceDefinition",
@@ -2346,6 +2346,12 @@
         "reason": "platform-bootstrap"
       }
     ]
+  },
+  {
+    "release": "observability-chart-birfucate-metering-postgresql-provider",
+    "helmRelease": "birfucate-metering",
+    "objects": 1,
+    "deferred": []
   },
   {
     "release": "observability-chart-birfucate-metering-toolhive-system",

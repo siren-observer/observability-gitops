@@ -11,7 +11,7 @@ spec:
   values: values.yaml
   valuesDigest: sha256:c1540a046f1b2485cacb06bd39932443da0ef8ede3ddbc05789192bdf7640bab
   renderedResources: resources.yaml
-  renderedResourcesDigest: sha256:017b6d6dd11adc48b059cd839d3dee29662806bc63325b49720ca925510297a3
+  renderedResourcesDigest: sha256:a28bf2a02197b5a95b08173d165fd57f0e14664eaa6b2e55a8d13629ac2ef43d
   helmRelease:
     namespace: flux-observability-system
     name: birfucate-metering
