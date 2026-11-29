@@ -6,7 +6,9 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 AI_IMAGE = "registry.re8ch.com/image/re8ch-ai-operations@sha256:93fb60757de8f79ed503c46751d7a1074ec5688853b1c787e3cb1682265d6248"
-POSTGRESQL_IMAGE = "registry.re8ch.com/image/re8ch-postgresql-provider@sha256:9a07ba54c4762970abe3b3c2b235e4dddc0cb2315c2bf37a6c3e94b404d1528c"
+POSTGRESQL_IMAGE = "registry.re8ch.com/image/re8ch-postgresql-provider@sha256:740dc318d8df8347ad73dffe198f4a33d26806132fed967b019f19b9e7171ab8"
+POSTGRESQL_SOURCE_REVISION = "1ad27ccec951717b92f7afb51313286e727a3d23"
+POSTGRESQL_RELEASE_RUN = "https://github.com/re8ch/service-backend/actions/runs/46268130589"
 
 
 def production_values():
@@ -61,3 +63,14 @@ def test_chart_preserves_postgresql_authority_ownership(tmp_path):
     assert state_role["metadata"]["namespace"] == "re8ch-default"
     assert state_role["rules"] == [{"apiGroups": [""], "resources": ["secrets"],
                                     "resourceNames": ["re8ch-commerce-db-credentials"], "verbs": ["patch"]}]
+
+
+def test_locked_renders_retain_postgresql_provider_source_evidence():
+    for source in sorted((ROOT / "releases").glob("observability-chart-birfucate-metering*/source.yaml")):
+        lock = yaml.safe_load(source.read_text())
+        assert lock["spec"]["imageSourceEvidence"] == [{
+            "image": POSTGRESQL_IMAGE,
+            "releaseRun": POSTGRESQL_RELEASE_RUN,
+            "sourceRepository": "https://github.com/re8ch/service-backend",
+            "sourceRevision": POSTGRESQL_SOURCE_REVISION,
+        }]
