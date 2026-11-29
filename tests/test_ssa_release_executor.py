@@ -180,6 +180,35 @@ def test_reconcile_dry_runs_applies_persists_and_is_idempotent(tmp_path):
     assert len(runner.calls) == count
 
 
+def test_blocked_release_accepts_only_exact_reviewed_reset(tmp_path):
+    value, initial, bundle_path = prepare(tmp_path)
+    runner = Runner()
+    instance = executor.Executor(runner=runner, now=lambda: NOW, sleeper=lambda _: None)
+    instance.reconcile(value, initial, bundle_path, tmp_path / "state", verify_signature=False)
+    store = executor.Store(tmp_path / "state", "demo")
+    blocked = dict(store.state())
+    blocked.update(blocked=True, blockedReason="manual recovery required")
+    store.accept(blocked)
+
+    reset = dict(initial)
+    reset.update(operationId=str(uuid.uuid4()), sequence=2, action="reset",
+                 previousApprovedDigest=initial["bundle"]["digest"])
+    with pytest.raises(executor.Rejected, match="release is blocked"):
+        instance.reconcile(value, reset, bundle_path, tmp_path / "state", verify_signature=False)
+
+    reset["operationId"] = str(uuid.uuid4())
+    reset["approvalRef"] = "github/environment/another-run"
+    with pytest.raises(executor.Rejected, match="release is blocked"):
+        instance.reconcile(value, reset, bundle_path, tmp_path / "state", verify_signature=False)
+
+    reset["operationId"] = str(uuid.uuid4())
+    reset["approvalRef"] = "github/environment/123"
+    result = instance.reconcile(value, reset, bundle_path, tmp_path / "state", verify_signature=False)
+    assert result["outcome"] == "healthy"
+    assert result["health"]["reason"] == "reset state recorded"
+    assert store.state()["blocked"] is False
+
+
 def test_explicit_empty_stage_selection_finalizes_without_applying_objects(tmp_path):
     value, operation, bundle_path = prepare(tmp_path)
     runner = Runner()

@@ -221,8 +221,6 @@ class Executor:
                 raise Rejected("operation ID was reused with different content")
             return {}, [], request_digest
         state = store.state()
-        if state and state.get("blocked"):
-            raise Rejected(f"release is blocked: {state.get('blockedReason', 'manual recovery required')}")
         expected_sequence = 1 if state is None else state["sequence"] + 1
         if operation["sequence"] != expected_sequence:
             raise Rejected(f"out-of-order operation: expected sequence {expected_sequence}")
@@ -245,6 +243,11 @@ class Executor:
         if not publisher and not replay_only:
             mismatch = next(key for key in github_fields if github[key] != provenance[key])
             raise Rejected(f"GitHub {mismatch} is not authorized")
+        if state and state.get("blocked"):
+            expected_approval = f"github/environment/{github['runId']}"
+            if (operation["action"] != "reset" or not publisher
+                    or operation.get("approvalRef") != expected_approval):
+                raise Rejected(f"release is blocked: {state.get('blockedReason', 'manual recovery required')}")
         if replay_only:
             if operation["action"] != "reconcile" or operation.get("forceConflictObjects"):
                 raise Rejected("replay identity permits only unforced reconcile")
@@ -272,13 +275,19 @@ class Executor:
         # survive non-inventory contract hardening (for example, narrowing the
         # replay identity) without requiring an identical artifact rebuild.
         # Publisher operations remain bound to the complete current contract.
-        if (operation["action"] != "rollback" and not replay_only
+        if (operation["action"] not in {"rollback", "reset"} and not replay_only
                 and manifest["contractDigest"] != contract_digest):
             raise Rejected("bundle is bound to another contract")
         if manifest["inventoryDigest"] != operation["inventoryDigest"]:
             raise Rejected("operation inventory differs from bundle")
         if state and operation.get("previousApprovedDigest") != state["appliedDigest"]:
             raise Rejected("previous approved digest mismatch")
+        if operation["action"] == "reset" and (
+                operation["bundle"]["reference"] != state["bundleReference"]
+                or operation["bundle"]["digest"] != state["appliedDigest"]
+                or operation["bundle"]["payloadDigest"] != state["payloadDigest"]
+                or operation["inventoryDigest"] != state["inventoryDigest"]):
+            raise Rejected("reset must use the exact durable release bundle")
         return manifest, objects, request_digest
 
     def verify_signature(self, operation: dict) -> None:
