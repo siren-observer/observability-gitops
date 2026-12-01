@@ -1,0 +1,44 @@
+apiVersion: delivery.re8ch.com/locked-helm-render/v1alpha1
+kind: LockedHelmRender
+metadata:
+  name: observability-chart-birfucate-metering-agent-federation
+spec:
+  chart: clusters/re8ch/charts/birfucate-metering
+  version: 0.4.0
+  releaseName: birfucate-metering
+  namespace: tenant-infrastructure
+  releaseNamespace: observability-ai
+  values: values.yaml
+  valuesDigest: sha256:1c0ba7e6ae51c95258edf5e55ce505ef80a9f6c42b240bf499d7e39f64970caf
+  renderedResources: resources.yaml
+  renderedResourcesDigest: sha256:cdfd5bd1db44129bc59ff2db76db0d10416f725a915906a23d5891ff87759ec8
+  helmRelease:
+    namespace: flux-observability-system
+    name: birfucate-metering
+  helmDeclarationDigest: sha256:09ddebca002bc7c7f934953103326187c0b33dea17001a36fefa04361b94583c
+  imagePins:
+    registry.k8s.io/pause:3.10.1: registry.k8s.io/pause@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
+    ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.153.0: ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator@sha256:71c80734e698e0a38039aeb5a6fad7129ca68eaa31eb262752c1e5015b319a24
+    victoriametrics/operator:v0.74.0: docker.io/victoriametrics/operator@sha256:c4fde419a4f03c7c45d7ee554e7039c12c75af161f7f7e1baef1b343015e3df9
+  deferred:
+  - kind: ClusterRole
+    name: agent-federation-controller
+    reason: platform-owned-rbac
+  - kind: ClusterRoleBinding
+    name: agent-federation-controller
+    reason: platform-owned-rbac
+  chartDigest: sha256:f948d12e5c8f351bc3e0111e273d62fd7df72b4cd0118458e11bc0c5fbe18036
+  valuesFromEvidence:
+    configMap: flux-observability-system/tenant-mcp-image
+    key: image
+    releaseRun: https://github.com/re8ch/service-backend/actions/runs/46755460011
+    sourceRevision: 1a2706e2cd2da1c0e7538ca0d8a0573c754cdc81
+  imageSourceEvidence:
+  - image: registry.re8ch.com/image/re8ch-ai-operations@sha256:737f57adc37bfb70dcf36c780de89be121f58e720a173baa920a94841a3c4547
+    releaseRun: https://github.com/re8ch/service-backend/actions/runs/46758864545
+    sourceRepository: https://github.com/re8ch/service-backend
+    sourceRevision: 4561f02ea054f59d6146bd73db2eb6486278704e
+  - image: registry.re8ch.com/image/re8ch-postgresql-provider@sha256:740dc318d8df8347ad73dffe198f4a33d26806132fed967b019f19b9e7171ab8
+    releaseRun: https://github.com/re8ch/service-backend/actions/runs/46268130589
+    sourceRepository: https://github.com/re8ch/service-backend
+    sourceRevision: 1ad27ccec951717b92f7afb51313286e727a3d23

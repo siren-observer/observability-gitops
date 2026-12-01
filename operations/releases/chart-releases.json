@@ -1,5 +1,11 @@
 [
   {
+    "release": "observability-chart-birfucate-metering-agent-federation",
+    "contract": "contracts/observability-chart-birfucate-metering-agent-federation.yaml",
+    "namespace": "tenant-infrastructure",
+    "objects": 5
+  },
+  {
     "release": "observability-chart-birfucate-metering-kube-system",
     "contract": "contracts/observability-chart-birfucate-metering-kube-system.yaml",
     "namespace": "kube-system",
