@@ -1321,6 +1321,7 @@ spec:
   template:
     metadata:
       annotations:
+        credentials.re8ch.com/grafana-openoauth-revision: 2026-12-02-issue-157-v1
         re8ch.com/recovery-revision: 2026-09-21-database-ready-v1
       labels:
         app.kubernetes.io/name: re8ch-grafana
