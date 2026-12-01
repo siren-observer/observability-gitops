@@ -5,13 +5,16 @@ import yaml
 
 
 ROOT = Path(__file__).resolve().parents[1]
-AI_IMAGE = "registry.re8ch.com/image/re8ch-ai-operations@sha256:93fb60757de8f79ed503c46751d7a1074ec5688853b1c787e3cb1682265d6248"
+AI_IMAGE = "registry.re8ch.com/image/re8ch-ai-operations@sha256:737f57adc37bfb70dcf36c780de89be121f58e720a173baa920a94841a3c4547"
+AI_SOURCE_REVISION = "4561f02ea054f59d6146bd73db2eb6486278704e"
+AI_RELEASE_RUN = "https://github.com/re8ch/service-backend/actions/runs/46758864545"
 POSTGRESQL_IMAGE = "registry.re8ch.com/image/re8ch-postgresql-provider@sha256:740dc318d8df8347ad73dffe198f4a33d26806132fed967b019f19b9e7171ab8"
 POSTGRESQL_SOURCE_REVISION = "1ad27ccec951717b92f7afb51313286e727a3d23"
 POSTGRESQL_RELEASE_RUN = "https://github.com/re8ch/service-backend/actions/runs/46268130589"
 POSTGRESQL_RELEASE = "observability-chart-birfucate-metering-postgresql-provider"
 TENANT_MCP_IMAGE = "registry.re8ch.com/image/re8ch-tenant-mcp@sha256:4f6fdefef453434623da3560c99973b7411391ad2848a86191aed16229de6b17"
 FENCED_TENANT_RELEASE = "observability-chart-birfucate-metering-tenant-infrastructure"
+AGENT_FEDERATION_RELEASE = "observability-chart-birfucate-metering-agent-federation"
 
 
 def production_values():
@@ -72,6 +75,11 @@ def test_locked_renders_retain_postgresql_provider_source_evidence():
     for source in sorted((ROOT / "releases").glob("observability-chart-birfucate-metering*/source.yaml")):
         lock = yaml.safe_load(source.read_text())
         assert lock["spec"]["imageSourceEvidence"] == [{
+            "image": AI_IMAGE,
+            "releaseRun": AI_RELEASE_RUN,
+            "sourceRepository": "https://github.com/re8ch/service-backend",
+            "sourceRevision": AI_SOURCE_REVISION,
+        }, {
             "image": POSTGRESQL_IMAGE,
             "releaseRun": POSTGRESQL_RELEASE_RUN,
             "sourceRepository": "https://github.com/re8ch/service-backend",
@@ -134,3 +142,28 @@ def test_tenant_mcp_release_is_a_single_bounded_deployment():
         "requireExisting": True,
         "forceConflictObjects": ["apps/Deployment/tenant-infrastructure/tenant-api"],
     }
+
+
+def test_agent_federation_release_is_a_bounded_controller_cohort():
+    objects = release_objects(AGENT_FEDERATION_RELEASE)
+    inventory = {object_identity(item) for item in objects}
+
+    assert inventory == {
+        "apps/Deployment/tenant-infrastructure/agent-federation-controller",
+        "cilium.io/CiliumNetworkPolicy/tenant-infrastructure/agent-federation-controller",
+        "core/Service/tenant-infrastructure/agent-federation-controller",
+        "core/ServiceAccount/tenant-infrastructure/agent-federation-controller",
+        "gateway.networking.k8s.io/HTTPRoute/tenant-infrastructure/agent-federation-github-webhook",
+    }
+    deployment = next(item for item in objects if item["kind"] == "Deployment")
+    container = deployment["spec"]["template"]["spec"]["containers"][0]
+    assert container["image"] == AI_IMAGE
+    assert container["command"] == ["python", "/app/agent_federation_controller.py"]
+
+    contract = yaml.safe_load((ROOT / "contracts" / f"{AGENT_FEDERATION_RELEASE}.yaml").read_text())
+    assert contract["spec"]["target"] == {"cluster": "re8ch", "namespace": "tenant-infrastructure"}
+    assert contract["spec"]["authorization"]["requireExisting"] is True
+    assert contract["spec"]["authorization"]["allowClusterScoped"] is False
+    assert contract["spec"]["authorization"]["objectNames"] == [
+        "agent-federation-controller", "agent-federation-github-webhook",
+    ]

@@ -1,0 +1,53 @@
+apiVersion: delivery.re8ch.com/v1alpha1
+kind: ReleaseContract
+metadata:
+  name: observability-chart-birfucate-metering-agent-federation
+spec:
+  authorityDomain: observability-metering
+  target:
+    cluster: re8ch
+    namespace: tenant-infrastructure
+  source:
+    renderer: kustomize
+    revision: git-chart@sha256:f948d12e5c8f351bc3e0111e273d62fd7df72b4cd0118458e11bc0c5fbe18036
+    repository: siren-observer/observability-gitops
+    path: releases/observability-chart-birfucate-metering-agent-federation
+    values:
+    - path: releases/observability-chart-birfucate-metering-agent-federation/values.yaml
+      digest: sha256:1c0ba7e6ae51c95258edf5e55ce505ef80a9f6c42b240bf499d7e39f64970caf
+    chart: clusters/re8ch/charts/birfucate-metering
+    chartDigest: sha256:f948d12e5c8f351bc3e0111e273d62fd7df72b4cd0118458e11bc0c5fbe18036
+  provenance:
+    repository: siren-observer/observability-gitops
+    workflow: .github/workflows/static-release.yml
+    ref: refs/heads/main
+    environment: release-executor-observability-metering
+    audience: https://kube-api.re8ch.com/release-executor-observability-metering
+    signer: https://github.com/siren-observer/observability-gitops/.github/workflows/static-release.yml@refs/heads/main
+    issuer: https://token.actions.githubusercontent.com
+  authorization:
+    fieldManager: re8ch-release/observability-chart-birfucate-metering-agent-federation
+    resources:
+    - apps/Deployment
+    - cilium.io/CiliumNetworkPolicy
+    - core/Service
+    - core/ServiceAccount
+    - gateway.networking.k8s.io/HTTPRoute
+    objectNames:
+    - agent-federation-controller
+    - agent-federation-github-webhook
+    allowClusterScoped: false
+    requireExisting: true
+    forceConflictObjects: []
+  inventory:
+    digest: sha256:0574027baa4804cca3adb5ec831abba6c3f90dccf4ac6ec31d8c57c1ca728734
+  lifecycle:
+    prune: false
+    healthTimeoutSeconds: 300
+    protectedKinds:
+    - Namespace
+    - CustomResourceDefinition
+    - PersistentVolume
+    - PersistentVolumeClaim
+    - StorageClass
+    deletionAllowlist: []
