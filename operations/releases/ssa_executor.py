@@ -428,7 +428,7 @@ class Executor:
         if not rollback_path.exists():
             with tempfile.TemporaryDirectory(prefix="re8ch-rollback-") as temporary:
                 self.command([
-                    "flux", "pull", "artifact",
+                    "gitops", "artifact", "pull",
                     previous["bundleReference"] + "@" + rollback_digest,
                     "--output", temporary,
                 ], timeout=300)
