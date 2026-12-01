@@ -136,11 +136,12 @@ def test_bootstrap_publication_is_exact_and_does_not_enable_steady_state_admin()
 
 
 def test_production_activation_enables_user_collaboration_and_closes_bootstrap_window():
-    docs = list(yaml.safe_load_all((ROOT / 'releases/observability-chart-birfucate-metering-tenant-infrastructure/resources.yaml').read_text()))
+    docs = render()
+    locked = list(yaml.safe_load_all((ROOT / 'releases/observability-chart-birfucate-metering-tenant-infrastructure/resources.yaml').read_text()))
     modules = next(d for d in docs if d['kind'] == 'ConfigMap' and d['metadata']['name'] == 'tenant-platform-modules')
     allowed = json.loads(modules['data']['modules.json'])['backends']['native']['allowed']
     assert not {k for k in allowed if 'stalwart' in k}
-    dep = next(d for d in docs if d['kind'] == 'Deployment' and d['metadata']['name'] == 'tenant-api')
+    dep = next(d for d in locked if d['kind'] == 'Deployment' and d['metadata']['name'] == 'tenant-api')
     env = {e['name']: e.get('value') for e in dep['spec']['template']['spec']['containers'][0]['env']}
     assert env['COLLABORATION_ENABLED'] == 'true'
     assert env['STALWART_URL'] == 'https://id.re8ch.com'
@@ -154,4 +155,4 @@ def test_production_activation_enables_user_collaboration_and_closes_bootstrap_w
     paths = {m['path']['value'] for rule in route['spec']['rules'] for m in rule.get('matches', [])}
     assert '/collaboration/oauth/callback' in paths
     assert dep['spec']['template']['spec']['containers'][0]['image'] == 'registry.re8ch.com/image/re8ch-tenant-mcp@sha256:4f6fdefef453434623da3560c99973b7411391ad2848a86191aed16229de6b17'
-    assert not any(d['kind'] in {'Secret', 'Role', 'RoleBinding', 'Namespace'} for d in docs)
+    assert not any(d['kind'] in {'Secret', 'Role', 'RoleBinding', 'Namespace'} for d in locked)

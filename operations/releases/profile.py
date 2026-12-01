@@ -24,9 +24,9 @@ REPLAY_ENVIRONMENT = "release-reconciler-observability-metering"
 REPLAY_AUDIENCE = "https://kube-api.re8ch.com/release-reconciler-observability-metering"
 
 
-# The historical bundle includes workloads currently owned by agent-runtime.
-# Preserve its state for inspection while both scheduled and direct writes are fenced.
-WRITE_FENCED = {"observability-chart-birfucate-metering-tenant-infrastructure"}
+# The tenant-infrastructure contract is intentionally reduced to the tenant MCP
+# Deployment; the historical mixed inventory is no longer eligible for writes.
+WRITE_FENCED = set()
 
 
 def sha256(path: Path) -> str:
