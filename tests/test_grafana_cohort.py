@@ -19,3 +19,26 @@ def test_grafana_is_independent_of_unhealthy_fair_value_workload():
     assert contract['lifecycle']['prune'] is False
     assert contract['authorization']['requireExisting'] is True
     assert not any('/PersistentVolumeClaim/' in identity for identity in contract['authorization']['forceConflictObjects'])
+
+
+def test_grafana_uses_brokered_pg_identity_confidential_client():
+    objects = list(yaml.safe_load_all((ROOT / 'releases/observability-domain-grafana/resources.yaml').read_text()))
+    deployment = next(obj for obj in objects if obj['kind'] == 'Deployment' and obj['metadata']['name'] == 're8ch-grafana')
+    env = {item['name']: item for item in deployment['spec']['template']['spec']['containers'][0]['env']}
+
+    for name, key in (
+        ('GF_AUTH_GENERIC_OAUTH_CLIENT_ID', 'client-id'),
+        ('GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET', 'client-secret'),
+    ):
+        assert env[name]['valueFrom']['secretKeyRef'] == {
+            'name': 'grafana-pg-identity-oauth',
+            'key': key,
+        }
+    assert env['GF_AUTH_GENERIC_OAUTH_AUTH_URL']['value'] == 'https://db-rw.re8ch.com/auth/v1/oauth/authorize'
+    assert env['GF_AUTH_GENERIC_OAUTH_TOKEN_URL']['value'] == 'https://db-rw.re8ch.com/auth/v1/oauth/token'
+    assert env['GF_AUTH_GENERIC_OAUTH_API_URL']['value'] == 'https://db-rw.re8ch.com/auth/v1/oauth/userinfo'
+    assert env['GF_AUTH_GENERIC_OAUTH_USE_PKCE']['value'] == 'true'
+    assert env['GF_AUTH_GENERIC_OAUTH_USE_REFRESH_TOKEN']['value'] == 'true'
+    assert env['GF_AUTH_GENERIC_OAUTH_SKIP_ORG_ROLE_SYNC']['value'] == 'true'
+    assert 'GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH' not in env
+    assert 'GF_AUTH_GENERIC_OAUTH_ORG_MAPPING' not in env
