@@ -9,9 +9,9 @@ spec:
   namespace: tenant-infrastructure
   releaseNamespace: observability-ai
   values: values.yaml
-  valuesDigest: sha256:44c451771f3109d16c28b4da18445949414b8e4e9a72a0918810241cd97a257d
+  valuesDigest: sha256:80ae8635caa81adb9eb1f01a175bf50f2bdfed520e6dec12e59f34e708239aed
   renderedResources: resources.yaml
-  renderedResourcesDigest: sha256:1ee9c178a8e543308568d08d0b4f35e8dd13512c69e9f3d80b51e24fe87ec1a4
+  renderedResourcesDigest: sha256:769c45a872ce416e217634476f4cdaa689d2ddc5560e01c705c3259e787ceace
   helmRelease:
     namespace: flux-observability-system
     name: birfucate-metering
@@ -373,8 +373,8 @@ spec:
   valuesFromEvidence:
     configMap: flux-observability-system/tenant-mcp-image
     key: image
-    releaseRun: https://github.com/re8ch/service-backend/actions/runs/46733490642
-    sourceRevision: 523254bd9860b0321c349e0c84f899c7b0cf27cb
+    releaseRun: https://github.com/re8ch/service-backend/actions/runs/46752458168
+    sourceRevision: bf6d828a7504741a26befd42ee7eac65472ea635
   imageSourceEvidence:
   - image: registry.re8ch.com/image/re8ch-postgresql-provider@sha256:740dc318d8df8347ad73dffe198f4a33d26806132fed967b019f19b9e7171ab8
     releaseRun: https://github.com/re8ch/service-backend/actions/runs/46268130589
