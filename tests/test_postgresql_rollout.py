@@ -5,9 +5,9 @@ import yaml
 
 
 ROOT = Path(__file__).resolve().parents[1]
-AI_IMAGE = "registry.re8ch.com/image/re8ch-ai-operations@sha256:737f57adc37bfb70dcf36c780de89be121f58e720a173baa920a94841a3c4547"
-AI_SOURCE_REVISION = "4561f02ea054f59d6146bd73db2eb6486278704e"
-AI_RELEASE_RUN = "https://github.com/re8ch/service-backend/actions/runs/46758864545"
+AI_IMAGE = "registry.re8ch.com/image/re8ch-ai-operations@sha256:754f650180538d646b0e079b45fc6c6dbf5c747b3dd52f2fcca9c7bed735e31c"
+AI_SOURCE_REVISION = "b93517509f70a717fe51366120af85a5fafe1662"
+AI_RELEASE_RUN = "https://github.com/re8ch/service-backend/actions/runs/46769114640"
 POSTGRESQL_IMAGE = "registry.re8ch.com/image/re8ch-postgresql-provider@sha256:740dc318d8df8347ad73dffe198f4a33d26806132fed967b019f19b9e7171ab8"
 POSTGRESQL_SOURCE_REVISION = "1ad27ccec951717b92f7afb51313286e727a3d23"
 POSTGRESQL_RELEASE_RUN = "https://github.com/re8ch/service-backend/actions/runs/46268130589"
@@ -15,6 +15,7 @@ POSTGRESQL_RELEASE = "observability-chart-birfucate-metering-postgresql-provider
 TENANT_MCP_IMAGE = "registry.re8ch.com/image/re8ch-tenant-mcp@sha256:4f6fdefef453434623da3560c99973b7411391ad2848a86191aed16229de6b17"
 FENCED_TENANT_RELEASE = "observability-chart-birfucate-metering-tenant-infrastructure"
 AGENT_FEDERATION_RELEASE = "observability-chart-birfucate-metering-agent-federation"
+AGENT_TOWN_SUPERVISOR_RELEASE = "observability-chart-birfucate-metering-agent-town-supervisor"
 
 
 def production_values():
@@ -167,3 +168,30 @@ def test_agent_federation_release_is_a_bounded_controller_cohort():
     assert contract["spec"]["authorization"]["objectNames"] == [
         "agent-federation-controller", "agent-federation-github-webhook",
     ]
+
+
+def test_agent_town_supervisor_release_is_an_independent_bounded_cohort():
+    objects = release_objects(AGENT_TOWN_SUPERVISOR_RELEASE)
+    inventory = {object_identity(item) for item in objects}
+
+    assert inventory == {
+        "apps/Deployment/tenant-infrastructure/agent-town-supervisor",
+        "cilium.io/CiliumNetworkPolicy/tenant-infrastructure/agent-town-supervisor",
+    }
+    deployment = next(item for item in objects if item["kind"] == "Deployment")
+    pod_spec = deployment["spec"]["template"]["spec"]
+    container = pod_spec["containers"][0]
+    assert pod_spec["automountServiceAccountToken"] is False
+    assert container["image"] == AI_IMAGE
+    assert container["command"] == ["python", "/app/agent_town_supervisor.py"]
+
+    contract = yaml.safe_load((ROOT / "contracts" / f"{AGENT_TOWN_SUPERVISOR_RELEASE}.yaml").read_text())
+    assert contract["spec"]["target"] == {"cluster": "re8ch", "namespace": "tenant-infrastructure"}
+    assert contract["spec"]["authorization"] == {
+        "fieldManager": f"re8ch-release/{AGENT_TOWN_SUPERVISOR_RELEASE}",
+        "resources": ["apps/Deployment", "cilium.io/CiliumNetworkPolicy"],
+        "objectNames": ["agent-town-supervisor"],
+        "allowClusterScoped": False,
+        "requireExisting": True,
+        "forceConflictObjects": [],
+    }

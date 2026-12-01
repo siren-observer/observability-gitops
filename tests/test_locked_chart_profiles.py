@@ -18,13 +18,14 @@ def test_chart_runtime_contains_no_secret_rbac_or_cluster_authority():
             assert 'secrets' not in rule['resources']
             assert not {'bind','escalate','impersonate','delete'} & set(rule['verbs'])
     releases=json.loads(files[ROOT/'operations/releases/chart-releases.json'])
-    assert len(releases)==10
-    assert sum(r['objects'] for r in releases)==31
+    assert len(releases)==11
+    assert sum(r['objects'] for r in releases)==33
 
     replay_releases={item['release-id'] for item in profile.replay_matrix()}
     assert 'observability-chart-birfucate-metering-postgresql-provider' in replay_releases
     assert 'observability-chart-birfucate-metering-tenant-infrastructure' in replay_releases
     assert 'observability-chart-birfucate-metering-agent-federation' in replay_releases
+    assert 'observability-chart-birfucate-metering-agent-town-supervisor' in replay_releases
 
 def test_changed_chart_values_require_new_locked_render(tmp_path,monkeypatch):
     name='observability-chart-incidentrelay'

@@ -6,6 +6,12 @@
     "objects": 5
   },
   {
+    "release": "observability-chart-birfucate-metering-agent-town-supervisor",
+    "contract": "contracts/observability-chart-birfucate-metering-agent-town-supervisor.yaml",
+    "namespace": "tenant-infrastructure",
+    "objects": 2
+  },
+  {
     "release": "observability-chart-birfucate-metering-kube-system",
     "contract": "contracts/observability-chart-birfucate-metering-kube-system.yaml",
     "namespace": "kube-system",
