@@ -19,6 +19,9 @@ postgresql_provider_image='registry.re8ch.com/image/re8ch-postgresql-provider@sh
 postgresql_provider_evidence={'image':postgresql_provider_image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/46268130589','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'1ad27ccec951717b92f7afb51313286e727a3d23'}
 postgresql_provider_release='observability-chart-birfucate-metering-postgresql-provider'
 postgresql_provider_identity='apps/Deployment/tenant-infrastructure/postgresql-provider'
+tenant_mcp_image='registry.re8ch.com/image/re8ch-tenant-mcp@sha256:7abd41fd6164cc74a3d60af85da52fc7aacd610ae9925b61c493f43dbb81d4e5'
+tenant_mcp_release_run='https://github.com/re8ch/service-backend/actions/runs/46733490642'
+tenant_mcp_source_revision='523254bd9860b0321c349e0c84f899c7b0cf27cb'
 source_docs=[d for d in yaml.safe_load_all((root/'clusters/re8ch/resources.yaml').read_text()) if d]
 oci={d['metadata']['name']:d['spec'] for d in source_docs if d['kind']=='OCIRepository'}
 images={'registry.k8s.io/pause:3.10.1':'registry.k8s.io/pause@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c','ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.153.0':'ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator@sha256:71c80734e698e0a38039aeb5a6fad7129ca68eaa31eb262752c1e5015b319a24','victoriametrics/operator:v0.74.0':'docker.io/victoriametrics/operator@sha256:c4fde419a4f03c7c45d7ee554e7039c12c75af161f7f7e1baef1b343015e3df9'}
@@ -38,7 +41,7 @@ for hr in source_docs:
  p=root/'releases'/name;p.mkdir(parents=True,exist_ok=True)
  values=spec.get('values',{}).copy()
  if hn=='birfucate-metering':
-  values=json.loads(json.dumps(values));values.setdefault('tenantPlatform',{}).setdefault('tenantAPI',{})['image']='ghcr.io/re8ch/service-backend-tenant-mcp@sha256:94773ca11841b42b07227114ff471bd58a9f5a0d1574ef8d1a393637343909e0'
+  values=json.loads(json.dumps(values));values.setdefault('tenantPlatform',{}).setdefault('tenantAPI',{})['image']=tenant_mcp_image
   if values['tenantPlatform']['postgresqlProvider']['image'] != postgresql_provider_image:raise ValueError('PostgreSQL provider image differs from reviewed source evidence')
  values_bytes=yaml.safe_dump(values,sort_keys=False).encode();(p/'values.yaml').write_bytes(values_bytes)
  if hn=='birfucate-metering':
@@ -93,7 +96,7 @@ for hr in source_docs:
    (root/'contracts'/f'{name}.yaml').write_text(yaml.safe_dump(contract,sort_keys=False))
    cohort_deferred=[] if name==postgresql_provider_release else deferred
    lock={'apiVersion':'delivery.re8ch.com/locked-helm-render/v1alpha1','kind':'LockedHelmRender','metadata':{'name':name},'spec':{'chart':chart_ref,'version':version,'releaseName':spec.get('releaseName',hn),'namespace':namespace,'releaseNamespace':spec['targetNamespace'],'values':'values.yaml','valuesDigest':sha(values_bytes),'renderedResources':'resources.yaml','renderedResourcesDigest':sha(body),'helmRelease':{'namespace':hr['metadata']['namespace'],'name':hn},'helmDeclarationDigest':digest(canonical(spec)),'imagePins':images,'deferred':cohort_deferred}}
-   if hn=='birfucate-metering':lock['spec']['chartDigest']=chart_digest;lock['spec']['valuesFromEvidence']={'configMap':'flux-observability-system/tenant-mcp-image','key':'image','releaseRun':'https://github.com/re8ch/service-backend/actions/runs/46703942563','sourceRevision':'d1d588c53aeb79978ff7ad34401dcd8027a7a662'};lock['spec']['imageSourceEvidence']=[postgresql_provider_evidence]
+   if hn=='birfucate-metering':lock['spec']['chartDigest']=chart_digest;lock['spec']['valuesFromEvidence']={'configMap':'flux-observability-system/tenant-mcp-image','key':'image','releaseRun':tenant_mcp_release_run,'sourceRevision':tenant_mcp_source_revision};lock['spec']['imageSourceEvidence']=[postgresql_provider_evidence]
    (p/'source.yaml').write_text(yaml.safe_dump(lock,sort_keys=False))
    ledger.append({'release':name,'helmRelease':hn,'objects':len(objects),'deferred':cohort_deferred})
    print(name,len(objects),'runtime objects',len(cohort_deferred),'platform-owned')

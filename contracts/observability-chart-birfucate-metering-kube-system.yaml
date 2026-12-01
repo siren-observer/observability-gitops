@@ -14,7 +14,7 @@ spec:
     path: releases/observability-chart-birfucate-metering-kube-system
     values:
     - path: releases/observability-chart-birfucate-metering-kube-system/values.yaml
-      digest: sha256:d6ac84d80bc265049556d068717b7b824204a268a5d1d32c80cdbb83cbd6132b
+      digest: sha256:44c451771f3109d16c28b4da18445949414b8e4e9a72a0918810241cd97a257d
     chart: clusters/re8ch/charts/birfucate-metering
     chartDigest: sha256:b67052e1de5ca0ac979ad1c1a1f8e313ccbd53ea15b527225ff7f50602f67f40
   provenance:
