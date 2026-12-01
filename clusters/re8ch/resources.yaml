@@ -1383,6 +1383,7 @@ spec:
         - name: GF_AUTH_GENERIC_OAUTH_NAME
           value: RE8CH User Hub
         - name: GF_AUTH_GENERIC_OAUTH_CLIENT_ID
+          value: null
           valueFrom:
             secretKeyRef:
               key: client-id

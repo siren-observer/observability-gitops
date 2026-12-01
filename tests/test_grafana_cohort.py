@@ -11,6 +11,14 @@ def test_grafana_is_independent_of_unhealthy_fair_value_workload():
     assert {obj['metadata']['name'] for obj in deployments} == {'re8ch-grafana', 're8ch-grafana-renderer', 're8ch-grafana-postgresql'}
     assert all(obj['metadata']['namespace'] == 'observability-system' for obj in objects)
     assert all('@sha256:' in container['image'] for obj in deployments for container in obj['spec']['template']['spec']['containers'])
+    grafana = next(obj for obj in deployments if obj['metadata']['name'] == 're8ch-grafana')
+    oauth_env = {item['name']: item for item in grafana['spec']['template']['spec']['containers'][0]['env']}
+    client_id = oauth_env['GF_AUTH_GENERIC_OAUTH_CLIENT_ID']
+    assert client_id['value'] is None
+    assert client_id['valueFrom']['secretKeyRef'] == {
+        'name': 'grafana-pg-identity-oauth',
+        'key': 'client-id',
+    }
     other = list(yaml.safe_load_all((ROOT / 'releases/observability-domain-observability-system/resources.yaml').read_text()))
     identity = lambda obj: (obj['apiVersion'], obj['kind'], obj['metadata']['name'])
     assert not set(map(identity, objects)) & set(map(identity, other))
