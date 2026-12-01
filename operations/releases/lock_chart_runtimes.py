@@ -84,7 +84,7 @@ for hr in source_docs:
    tenant_mcp=[d for d in objects if object_identity(d)==tenant_mcp_identity]
    if len(provider)!=1:raise ValueError('PostgreSQL provider release must contain exactly its Deployment')
    if len(tenant_mcp)!=1:raise ValueError('Tenant MCP release must contain exactly its Deployment')
-   cohorts=[(name,tenant_mcp,False),(postgresql_provider_release,provider,False)]
+   cohorts=[(name,tenant_mcp,True),(postgresql_provider_release,provider,False)]
   for name,objects,allow_force in cohorts:
    p=root/'releases'/name;p.mkdir(parents=True,exist_ok=True);(p/'values.yaml').write_bytes(values_bytes)
    objects.sort(key=object_identity)

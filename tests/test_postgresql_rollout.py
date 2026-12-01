@@ -132,5 +132,5 @@ def test_tenant_mcp_release_is_a_single_bounded_deployment():
         "objectNames": ["tenant-api"],
         "allowClusterScoped": False,
         "requireExisting": True,
-        "forceConflictObjects": [],
+        "forceConflictObjects": ["apps/Deployment/tenant-infrastructure/tenant-api"],
     }

@@ -33,7 +33,8 @@ spec:
     - tenant-api
     allowClusterScoped: false
     requireExisting: true
-    forceConflictObjects: []
+    forceConflictObjects:
+    - apps/Deployment/tenant-infrastructure/tenant-api
   inventory:
     digest: sha256:27a4d2f081e513c2aa045a6a10232316b42aaff9266fc68492f70dd516687ddc
   lifecycle:
