@@ -66,7 +66,7 @@ tenantPlatform:
     organizationsURL: https://api.re8ch.com/auth/v2/organizations
     platformSessionURL: ''
     usersURL: https://api.re8ch.com/auth/v2/users
-    image: registry.re8ch.com/image/re8ch-tenant-mcp@sha256:2b9355f3d6347a4c5f66d4679299f390257a2810b55f9749492ed84532eeed25
+    image: registry.re8ch.com/image/re8ch-tenant-mcp@sha256:4f6fdefef453434623da3560c99973b7411391ad2848a86191aed16229de6b17
   tenantReadinessPath: /readyz
   tenants:
   - byocAllowed: true

@@ -19,9 +19,9 @@ postgresql_provider_image='registry.re8ch.com/image/re8ch-postgresql-provider@sh
 postgresql_provider_evidence={'image':postgresql_provider_image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/46268130589','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'1ad27ccec951717b92f7afb51313286e727a3d23'}
 postgresql_provider_release='observability-chart-birfucate-metering-postgresql-provider'
 postgresql_provider_identity='apps/Deployment/tenant-infrastructure/postgresql-provider'
-tenant_mcp_image='registry.re8ch.com/image/re8ch-tenant-mcp@sha256:2b9355f3d6347a4c5f66d4679299f390257a2810b55f9749492ed84532eeed25'
-tenant_mcp_release_run='https://github.com/re8ch/service-backend/actions/runs/46752458168'
-tenant_mcp_source_revision='bf6d828a7504741a26befd42ee7eac65472ea635'
+tenant_mcp_image='registry.re8ch.com/image/re8ch-tenant-mcp@sha256:4f6fdefef453434623da3560c99973b7411391ad2848a86191aed16229de6b17'
+tenant_mcp_release_run='https://github.com/re8ch/service-backend/actions/runs/46755460011'
+tenant_mcp_source_revision='1a2706e2cd2da1c0e7538ca0d8a0573c754cdc81'
 source_docs=[d for d in yaml.safe_load_all((root/'clusters/re8ch/resources.yaml').read_text()) if d]
 oci={d['metadata']['name']:d['spec'] for d in source_docs if d['kind']=='OCIRepository'}
 images={'registry.k8s.io/pause:3.10.1':'registry.k8s.io/pause@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c','ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.153.0':'ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator@sha256:71c80734e698e0a38039aeb5a6fad7129ca68eaa31eb262752c1e5015b319a24','victoriametrics/operator:v0.74.0':'docker.io/victoriametrics/operator@sha256:c4fde419a4f03c7c45d7ee554e7039c12c75af161f7f7e1baef1b343015e3df9'}
