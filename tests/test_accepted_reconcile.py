@@ -69,7 +69,7 @@ def test_publisher_remains_bound_to_complete_current_contract(tmp_path):
 def test_matrix_and_workflow_have_no_publishing_inputs(monkeypatch):
     monkeypatch.chdir(ROOT)
     matrix=replay_matrix()
-    assert len(matrix)==20
+    assert len(matrix)==21
     assert all(p['audience']==REPLAY_AUDIENCE for p in matrix)
     text=(ROOT/'.github/workflows/observability-metering-reconcile.yml').read_text()
     workflow=yaml.safe_load(text)

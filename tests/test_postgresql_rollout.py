@@ -10,6 +10,7 @@ POSTGRESQL_IMAGE = "registry.re8ch.com/image/re8ch-postgresql-provider@sha256:74
 POSTGRESQL_SOURCE_REVISION = "1ad27ccec951717b92f7afb51313286e727a3d23"
 POSTGRESQL_RELEASE_RUN = "https://github.com/re8ch/service-backend/actions/runs/46268130589"
 POSTGRESQL_RELEASE = "observability-chart-birfucate-metering-postgresql-provider"
+TENANT_MCP_IMAGE = "registry.re8ch.com/image/re8ch-tenant-mcp@sha256:4f6fdefef453434623da3560c99973b7411391ad2848a86191aed16229de6b17"
 FENCED_TENANT_RELEASE = "observability-chart-birfucate-metering-tenant-infrastructure"
 
 
@@ -107,6 +108,28 @@ def test_provider_release_has_zero_fenced_agent_runtime_overlap():
         "fieldManager": f"re8ch-release/{POSTGRESQL_RELEASE}",
         "resources": ["apps/Deployment"],
         "objectNames": ["postgresql-provider"],
+        "allowClusterScoped": False,
+        "requireExisting": True,
+        "forceConflictObjects": [],
+    }
+
+
+def test_tenant_mcp_release_is_a_single_bounded_deployment():
+    tenant_mcp_objects = release_objects(FENCED_TENANT_RELEASE)
+    tenant_mcp_inventory = {object_identity(item) for item in tenant_mcp_objects}
+
+    assert tenant_mcp_inventory == {
+        "apps/Deployment/tenant-infrastructure/tenant-api",
+    }
+    deployment = tenant_mcp_objects[0]
+    assert deployment["spec"]["template"]["spec"]["containers"][0]["image"] == TENANT_MCP_IMAGE
+
+    contract = yaml.safe_load((ROOT / "contracts" / f"{FENCED_TENANT_RELEASE}.yaml").read_text())
+    assert contract["spec"]["target"] == {"cluster": "re8ch", "namespace": "tenant-infrastructure"}
+    assert contract["spec"]["authorization"] == {
+        "fieldManager": f"re8ch-release/{FENCED_TENANT_RELEASE}",
+        "resources": ["apps/Deployment"],
+        "objectNames": ["tenant-api"],
         "allowClusterScoped": False,
         "requireExisting": True,
         "forceConflictObjects": [],
