@@ -9,7 +9,7 @@ spec:
   namespace: tenant-infrastructure
   releaseNamespace: observability-ai
   values: values.yaml
-  valuesDigest: sha256:f8bbf3550a3d293444d1462714537731c27ae78f2964cd5ac79460e5178566af
+  valuesDigest: sha256:a5e76b1f5866aeb18f5c606e47adf653a00d6425da4f724b0114a48e68dc0b08
   renderedResources: resources.yaml
   renderedResourcesDigest: sha256:b08f8b0f08532854236046ed7f7de0f0e7a4122a5aecc8aae12c60cb24e653ab
   helmRelease:
@@ -25,8 +25,8 @@ spec:
   valuesFromEvidence:
     configMap: flux-observability-system/tenant-mcp-image
     key: image
-    releaseRun: https://github.com/re8ch/service-backend/actions/runs/46302121455
-    sourceRevision: 5ff0f4b6b04f6d17d23537d3c9417163541d306e
+    releaseRun: https://github.com/re8ch/service-backend/actions/runs/46685010737
+    sourceRevision: a0d11e8a96d98e85e01b6c9140a1622a110c0ad8
   imageSourceEvidence:
   - image: registry.re8ch.com/image/re8ch-postgresql-provider@sha256:740dc318d8df8347ad73dffe198f4a33d26806132fed967b019f19b9e7171ab8
     releaseRun: https://github.com/re8ch/service-backend/actions/runs/46268130589
