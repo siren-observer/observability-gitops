@@ -153,5 +153,5 @@ def test_production_activation_enables_user_collaboration_and_closes_bootstrap_w
     route = next(d for d in docs if d['kind'] == 'HTTPRoute' and d['metadata']['name'] == 'tenant-native-mcp')
     paths = {m['path']['value'] for rule in route['spec']['rules'] for m in rule.get('matches', [])}
     assert '/collaboration/oauth/callback' in paths
-    assert dep['spec']['template']['spec']['containers'][0]['image'].endswith('@sha256:9564158bacea66e3b93a421b23de87bf229e7ed6f394c03d0f55ed1f5cb4166a')
+    assert dep['spec']['template']['spec']['containers'][0]['image'].endswith('@sha256:94773ca11841b42b07227114ff471bd58a9f5a0d1574ef8d1a393637343909e0')
     assert not any(d['kind'] in {'Secret', 'Role', 'RoleBinding', 'Namespace'} for d in docs)

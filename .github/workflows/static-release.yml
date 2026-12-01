@@ -82,8 +82,7 @@ jobs:
         with: {fetch-depth: 0}
       - uses: azure/setup-kubectl@c0c8b32d33a5244f1e5947304550403b63930415 # v4
         with: {version: v1.33.1}
-      - uses: fluxcd/flux2/action@dede56a8fdcd1e0edca28630a979a51415bb56f8
-        with: {version: '2.9.5'}
+      - uses: ./.github/actions/setup-gitops-cli
       - uses: sigstore/cosign-installer@d7543c93d881b35a8faa02e8e3605f69b7a1ce62 # v3.10.0
         with: {install-dir: '${{ runner.temp }}/cosign'}
       - name: Isolate Docker credentials
@@ -126,7 +125,7 @@ jobs:
               --output "$RUNNER_TEMP/release.bundle" > "$RUNNER_TEMP/bundle-metadata.json"
             install -d "$RUNNER_TEMP/oci"
             cp "$RUNNER_TEMP/release.bundle" "$RUNNER_TEMP/bundle-metadata.json" "$RUNNER_TEMP/oci/"
-            flux push artifact "${reference}:run-${GITHUB_RUN_ID}" --path "$RUNNER_TEMP/oci" --reproducible \
+            gitops artifact push "${reference}:run-${GITHUB_RUN_ID}" --path "$RUNNER_TEMP/oci" --reproducible \
               --source "https://github.com/${GITHUB_REPOSITORY}" --revision "main@sha1:${GITHUB_SHA}" \
               --annotations "delivery.re8ch.com/release-id=${fields[2]}" \
               --annotations "delivery.re8ch.com/mode=shadow" \
@@ -244,8 +243,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
       - uses: azure/setup-kubectl@c0c8b32d33a5244f1e5947304550403b63930415 # v4
         with: {version: v1.33.1}
-      - uses: fluxcd/flux2/action@dede56a8fdcd1e0edca28630a979a51415bb56f8
-        with: {version: '2.9.5'}
+      - uses: ./.github/actions/setup-gitops-cli
       - uses: sigstore/cosign-installer@d7543c93d881b35a8faa02e8e3605f69b7a1ce62 # v3.10.0
         with: {install-dir: '${{ runner.temp }}/cosign'}
       - name: Isolate Docker credentials
@@ -303,7 +301,7 @@ jobs:
           immutable="${OCI_REFERENCE#oci://}@${OCI_DIGEST}"
           cosign verify --certificate-identity '${{ needs.validate.outputs.signer }}' \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com "$immutable" >/dev/null
-          flux pull artifact "${OCI_REFERENCE}@${OCI_DIGEST}" --output "$RUNNER_TEMP/pulled"
+          gitops artifact pull "${OCI_REFERENCE}@${OCI_DIGEST}" --output "$RUNNER_TEMP/pulled"
           python operations/releases/operation_materialize.py hydrate --configmap "$RUNNER_TEMP/state-cm.json" --state-dir "$root" --release-id "$RELEASE_ID"
           request_args=(request --contract "$CONTRACT" --metadata "$RUNNER_TEMP/pulled/bundle-metadata.json" \
             --state-dir "$root" --reference "$OCI_REFERENCE" --digest "$OCI_DIGEST" --output "$RUNNER_TEMP/operation.json")
