@@ -9,13 +9,13 @@ spec:
   namespace: observability-ai
   releaseNamespace: observability-ai
   values: values.yaml
-  valuesDigest: sha256:1c0ba7e6ae51c95258edf5e55ce505ef80a9f6c42b240bf499d7e39f64970caf
+  valuesDigest: sha256:8449c89a8e5f85bb3526cf906500065a0e7596c530b8448570750c5547d72b62
   renderedResources: resources.yaml
   renderedResourcesDigest: sha256:01cf4b2f0bbff26ee353948e0d3d58612e1e0ff350ddbffa4ab2861bc0338bc1
   helmRelease:
     namespace: flux-observability-system
     name: birfucate-metering
-  helmDeclarationDigest: sha256:09ddebca002bc7c7f934953103326187c0b33dea17001a36fefa04361b94583c
+  helmDeclarationDigest: sha256:b205c3f476db8b33512ff1f0efbc5283034fa368583e191c0c4d71add78e9567
   imagePins:
     registry.k8s.io/pause:3.10.1: registry.k8s.io/pause@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
     ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.153.0: ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator@sha256:71c80734e698e0a38039aeb5a6fad7129ca68eaa31eb262752c1e5015b319a24
@@ -375,17 +375,17 @@ spec:
   - kind: TenantServiceInstance
     name: mcp-catalog-runtime
     reason: platform-bootstrap
-  chartDigest: sha256:f948d12e5c8f351bc3e0111e273d62fd7df72b4cd0118458e11bc0c5fbe18036
+  chartDigest: sha256:24027327161070b2e5e9140adbdb390b1c8196500f65b12f001b31274f3ad551
   valuesFromEvidence:
     configMap: flux-observability-system/tenant-mcp-image
     key: image
     releaseRun: https://github.com/re8ch/service-backend/actions/runs/46755460011
     sourceRevision: 1a2706e2cd2da1c0e7538ca0d8a0573c754cdc81
   imageSourceEvidence:
-  - image: registry.re8ch.com/image/re8ch-ai-operations@sha256:737f57adc37bfb70dcf36c780de89be121f58e720a173baa920a94841a3c4547
-    releaseRun: https://github.com/re8ch/service-backend/actions/runs/46758864545
+  - image: registry.re8ch.com/image/re8ch-ai-operations@sha256:754f650180538d646b0e079b45fc6c6dbf5c747b3dd52f2fcca9c7bed735e31c
+    releaseRun: https://github.com/re8ch/service-backend/actions/runs/46769114640
     sourceRepository: https://github.com/re8ch/service-backend
-    sourceRevision: 4561f02ea054f59d6146bd73db2eb6486278704e
+    sourceRevision: b93517509f70a717fe51366120af85a5fafe1662
   - image: registry.re8ch.com/image/re8ch-postgresql-provider@sha256:740dc318d8df8347ad73dffe198f4a33d26806132fed967b019f19b9e7171ab8
     releaseRun: https://github.com/re8ch/service-backend/actions/runs/46268130589
     sourceRepository: https://github.com/re8ch/service-backend

@@ -19,8 +19,8 @@ postgresql_provider_image='registry.re8ch.com/image/re8ch-postgresql-provider@sh
 postgresql_provider_evidence={'image':postgresql_provider_image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/46268130589','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'1ad27ccec951717b92f7afb51313286e727a3d23'}
 postgresql_provider_release='observability-chart-birfucate-metering-postgresql-provider'
 postgresql_provider_identity='apps/Deployment/tenant-infrastructure/postgresql-provider'
-ai_operations_image='registry.re8ch.com/image/re8ch-ai-operations@sha256:737f57adc37bfb70dcf36c780de89be121f58e720a173baa920a94841a3c4547'
-ai_operations_evidence={'image':ai_operations_image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/46758864545','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'4561f02ea054f59d6146bd73db2eb6486278704e'}
+ai_operations_image='registry.re8ch.com/image/re8ch-ai-operations@sha256:754f650180538d646b0e079b45fc6c6dbf5c747b3dd52f2fcca9c7bed735e31c'
+ai_operations_evidence={'image':ai_operations_image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/46769114640','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'b93517509f70a717fe51366120af85a5fafe1662'}
 agent_federation_release='observability-chart-birfucate-metering-agent-federation'
 agent_federation_identities={
  'apps/Deployment/tenant-infrastructure/agent-federation-controller',
@@ -28,6 +28,11 @@ agent_federation_identities={
  'core/Service/tenant-infrastructure/agent-federation-controller',
  'core/ServiceAccount/tenant-infrastructure/agent-federation-controller',
  'gateway.networking.k8s.io/HTTPRoute/tenant-infrastructure/agent-federation-github-webhook',
+}
+agent_town_supervisor_release='observability-chart-birfucate-metering-agent-town-supervisor'
+agent_town_supervisor_identities={
+ 'apps/Deployment/tenant-infrastructure/agent-town-supervisor',
+ 'cilium.io/CiliumNetworkPolicy/tenant-infrastructure/agent-town-supervisor',
 }
 tenant_mcp_identity='apps/Deployment/tenant-infrastructure/tenant-api'
 tenant_mcp_image='registry.re8ch.com/image/re8ch-tenant-mcp@sha256:4f6fdefef453434623da3560c99973b7411391ad2848a86191aed16229de6b17'
@@ -94,10 +99,12 @@ for hr in source_docs:
    provider=[d for d in objects if object_identity(d)==postgresql_provider_identity]
    tenant_mcp=[d for d in objects if object_identity(d)==tenant_mcp_identity]
    agent_federation=[d for d in objects if object_identity(d) in agent_federation_identities]
+   agent_town_supervisor=[d for d in objects if object_identity(d) in agent_town_supervisor_identities]
    if len(provider)!=1:raise ValueError('PostgreSQL provider release must contain exactly its Deployment')
    if len(tenant_mcp)!=1:raise ValueError('Tenant MCP release must contain exactly its Deployment')
    if {object_identity(d) for d in agent_federation} != agent_federation_identities:raise ValueError('Agent Federation release differs from its bounded inventory')
-   cohorts=[(name,tenant_mcp,True),(postgresql_provider_release,provider,False),(agent_federation_release,agent_federation,False)]
+   if {object_identity(d) for d in agent_town_supervisor} != agent_town_supervisor_identities:raise ValueError('Agent Town supervisor release differs from its bounded inventory')
+   cohorts=[(name,tenant_mcp,True),(postgresql_provider_release,provider,False),(agent_federation_release,agent_federation,False),(agent_town_supervisor_release,agent_town_supervisor,False)]
   for name,objects,allow_force in cohorts:
    p=root/'releases'/name;p.mkdir(parents=True,exist_ok=True);(p/'values.yaml').write_bytes(values_bytes)
    objects.sort(key=object_identity)
@@ -110,7 +117,7 @@ for hr in source_docs:
    contract={'apiVersion':'delivery.re8ch.com/v1alpha1','kind':'ReleaseContract','metadata':{'name':name},'spec':{'authorityDomain':'observability-metering','target':{'cluster':'re8ch','namespace':namespace},'source':source,'provenance':{'repository':REPOSITORY,'workflow':WORKFLOW,'ref':'refs/heads/main','environment':ENVIRONMENT,'audience':AUDIENCE,'signer':SIGNER,'issuer':'https://token.actions.githubusercontent.com'},'authorization':{'fieldManager':'re8ch-release/'+name,'resources':sorted({(d['apiVersion'].split('/')[0] if '/' in d['apiVersion'] else 'core')+'/'+d['kind'] for d in objects}),'objectNames':sorted({d['metadata']['name'] for d in objects}),'allowClusterScoped':False,'requireExisting':True,'forceConflictObjects':force_conflicts},'inventory':{'digest':digest(canonical(inventory))},'lifecycle':{'prune':False,'healthTimeoutSeconds':300,'protectedKinds':['Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'],'deletionAllowlist':[]}}}
    compile_bundle(contract,body)
    (root/'contracts'/f'{name}.yaml').write_text(yaml.safe_dump(contract,sort_keys=False))
-   cohort_deferred=[] if name in {postgresql_provider_release,'observability-chart-birfucate-metering-tenant-infrastructure'} else deferred
+   cohort_deferred=[] if name in {postgresql_provider_release,agent_town_supervisor_release,'observability-chart-birfucate-metering-tenant-infrastructure'} else deferred
    if name==agent_federation_release:cohort_deferred=[d for d in deferred if d['name']=='agent-federation-controller']
    lock={'apiVersion':'delivery.re8ch.com/locked-helm-render/v1alpha1','kind':'LockedHelmRender','metadata':{'name':name},'spec':{'chart':chart_ref,'version':version,'releaseName':spec.get('releaseName',hn),'namespace':namespace,'releaseNamespace':spec['targetNamespace'],'values':'values.yaml','valuesDigest':sha(values_bytes),'renderedResources':'resources.yaml','renderedResourcesDigest':sha(body),'helmRelease':{'namespace':hr['metadata']['namespace'],'name':hn},'helmDeclarationDigest':digest(canonical(spec)),'imagePins':images,'deferred':cohort_deferred}}
    if hn=='birfucate-metering':lock['spec']['chartDigest']=chart_digest;lock['spec']['valuesFromEvidence']={'configMap':'flux-observability-system/tenant-mcp-image','key':'image','releaseRun':tenant_mcp_release_run,'sourceRevision':tenant_mcp_source_revision};lock['spec']['imageSourceEvidence']=[ai_operations_evidence,postgresql_provider_evidence]
