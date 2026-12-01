@@ -32,6 +32,7 @@ def test_grafana_is_independent_of_unhealthy_fair_value_workload():
 def test_grafana_uses_brokered_pg_identity_confidential_client():
     objects = list(yaml.safe_load_all((ROOT / 'releases/observability-domain-grafana/resources.yaml').read_text()))
     deployment = next(obj for obj in objects if obj['kind'] == 'Deployment' and obj['metadata']['name'] == 're8ch-grafana')
+    assert deployment['spec']['template']['metadata']['annotations']['credentials.re8ch.com/grafana-openoauth-revision'] == '2026-12-02-issue-157-v1'
     env = {item['name']: item for item in deployment['spec']['template']['spec']['containers'][0]['env']}
 
     for name, key in (
