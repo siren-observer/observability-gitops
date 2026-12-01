@@ -52,3 +52,13 @@ def test_grafana_uses_brokered_pg_identity_confidential_client():
     assert env['GF_AUTH_GENERIC_OAUTH_SKIP_ORG_ROLE_SYNC']['value'] == 'true'
     assert 'GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH' not in env
     assert 'GF_AUTH_GENERIC_OAUTH_ORG_MAPPING' not in env
+
+
+def test_reviewed_identity_admin_is_reconciled_as_grafana_server_admin():
+    objects = list(yaml.safe_load_all((ROOT / 'releases/observability-domain-grafana/resources.yaml').read_text()))
+    contract = next(obj for obj in objects if obj['kind'] == 'ConfigMap' and obj['metadata']['name'] == 're8ch-grafana-org-contract')
+    data = contract['data']
+    assert yaml.safe_load(data['orgs.json'])['serverAdmins'] == ['harry@re8ch.com']
+    assert '/users/lookup?loginOrEmail=' in data['sync.py']
+    assert '/admin/users/%d/permissions' in data['sync.py']
+    assert '{"isGrafanaAdmin": True}' in data['sync.py']
