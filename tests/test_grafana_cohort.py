@@ -46,6 +46,7 @@ def test_grafana_uses_brokered_pg_identity_confidential_client():
     assert env['GF_AUTH_GENERIC_OAUTH_TOKEN_URL']['value'] == 'https://db-rw.re8ch.com/auth/v1/oauth/token'
     assert env['GF_AUTH_GENERIC_OAUTH_API_URL']['value'] == 'https://db-rw.re8ch.com/auth/v1/oauth/userinfo'
     assert env['GF_AUTH_GENERIC_OAUTH_USE_PKCE']['value'] == 'true'
+    assert env['GF_AUTH_GENERIC_OAUTH_AUTH_STYLE']['value'] == 'InHeader'
     assert env['GF_AUTH_GENERIC_OAUTH_USE_REFRESH_TOKEN']['value'] == 'true'
     assert env['GF_AUTH_GENERIC_OAUTH_SKIP_ORG_ROLE_SYNC']['value'] == 'true'
     assert 'GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH' not in env

@@ -1380,6 +1380,8 @@ spec:
               name: re8ch-grafana-database
         - name: GF_AUTH_GENERIC_OAUTH_ENABLED
           value: 'true'
+        - name: GF_AUTH_GENERIC_OAUTH_AUTH_STYLE
+          value: InHeader
         - name: GF_AUTH_GENERIC_OAUTH_NAME
           value: RE8CH User Hub
         - name: GF_AUTH_GENERIC_OAUTH_CLIENT_ID
