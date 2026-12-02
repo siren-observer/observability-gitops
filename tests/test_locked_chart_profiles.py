@@ -19,7 +19,7 @@ def test_chart_runtime_contains_no_secret_rbac_or_cluster_authority():
             assert not {'bind','escalate','impersonate','delete'} & set(rule['verbs'])
     releases=json.loads(files[ROOT/'operations/releases/chart-releases.json'])
     assert len(releases)==11
-    assert sum(r['objects'] for r in releases)==33
+    assert sum(r['objects'] for r in releases)==34
 
     replay_releases={item['release-id'] for item in profile.replay_matrix()}
     assert 'observability-chart-birfucate-metering-postgresql-provider' in replay_releases

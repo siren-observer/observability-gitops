@@ -66,7 +66,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: runtime
-        image: registry.re8ch.com/image/re8ch-tenant-mcp@sha256:4f6fdefef453434623da3560c99973b7411391ad2848a86191aed16229de6b17
+        image: registry.re8ch.com/image/re8ch-tenant-mcp@sha256:532a0d608840f5e7636e2ec1443bd2193c28e629c6aec728efd55fe250a6de8f
         imagePullPolicy: IfNotPresent
         envFrom:
         - secretRef:
@@ -281,3 +281,31 @@ spec:
       - name: platform-modules
         configMap:
           name: tenant-platform-modules
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: tenant-plugin-mcp
+  namespace: tenant-infrastructure
+spec:
+  parentRefs:
+  - name: re8ch-gateway-canary
+    namespace: kube-system
+    sectionName: service-wildcard-https
+  hostnames:
+  - tools.service.re8ch.com
+  rules:
+  - matches:
+    - path:
+        type: Exact
+        value: /tenant-plugin/mcp
+    backendRefs:
+    - name: tenant-api
+      port: 80
+  - matches:
+    - path:
+        type: Exact
+        value: /.well-known/oauth-protected-resource/tenant-plugin/mcp
+    backendRefs:
+    - name: tenant-api
+      port: 80

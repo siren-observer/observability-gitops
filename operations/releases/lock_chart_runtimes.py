@@ -34,10 +34,13 @@ agent_town_supervisor_identities={
  'apps/Deployment/tenant-infrastructure/agent-town-supervisor',
  'networking.k8s.io/NetworkPolicy/tenant-infrastructure/agent-town-supervisor',
 }
-tenant_mcp_identity='apps/Deployment/tenant-infrastructure/tenant-api'
-tenant_mcp_image='registry.re8ch.com/image/re8ch-tenant-mcp@sha256:4f6fdefef453434623da3560c99973b7411391ad2848a86191aed16229de6b17'
-tenant_mcp_release_run='https://github.com/re8ch/service-backend/actions/runs/46755460011'
-tenant_mcp_source_revision='1a2706e2cd2da1c0e7538ca0d8a0573c754cdc81'
+tenant_mcp_identities={
+ 'apps/Deployment/tenant-infrastructure/tenant-api',
+ 'gateway.networking.k8s.io/HTTPRoute/tenant-infrastructure/tenant-plugin-mcp',
+}
+tenant_mcp_image='registry.re8ch.com/image/re8ch-tenant-mcp@sha256:532a0d608840f5e7636e2ec1443bd2193c28e629c6aec728efd55fe250a6de8f'
+tenant_mcp_release_run='https://github.com/re8ch/service-backend/actions/runs/46992556604'
+tenant_mcp_source_revision='27097e7273ce1dd0927d91e4c64c6eb79cf8617e'
 source_docs=[d for d in yaml.safe_load_all((root/'clusters/re8ch/resources.yaml').read_text()) if d]
 oci={d['metadata']['name']:d['spec'] for d in source_docs if d['kind']=='OCIRepository'}
 images={'registry.k8s.io/pause:3.10.1':'registry.k8s.io/pause@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c','ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.153.0':'ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator@sha256:71c80734e698e0a38039aeb5a6fad7129ca68eaa31eb262752c1e5015b319a24','victoriametrics/operator:v0.74.0':'docker.io/victoriametrics/operator@sha256:c4fde419a4f03c7c45d7ee554e7039c12c75af161f7f7e1baef1b343015e3df9'}
@@ -63,7 +66,7 @@ for hr in source_docs:
  values_bytes=yaml.safe_dump(values,sort_keys=False).encode();(p/'values.yaml').write_bytes(values_bytes)
  if hn=='birfucate-metering':
   chart=root/'clusters/re8ch/charts/birfucate-metering';chart_ref='clusters/re8ch/charts/birfucate-metering';chart_digest=treehash(chart);version=yaml.safe_load((chart/'Chart.yaml').read_text())['version']
-  raw=subprocess.check_output(['helm','template',spec.get('releaseName',hn),str(chart),'--namespace',namespace,'--include-crds','-f',str(p/'values.yaml')],text=True)
+  raw=subprocess.check_output(['helm','template',spec.get('releaseName',hn),str(chart),'--namespace',namespace,'--kube-version','1.35.0','--include-crds','-f',str(p/'values.yaml')],text=True)
  else:
   src=oci[spec['chartRef']['name']];chart_ref=src['url']+'@'+src['ref']['digest'];chart_digest=src['ref']['digest']
   subprocess.run(['helm','pull',chart_ref,'--destination',str(chart_cache)],check=True)
@@ -97,11 +100,11 @@ for hr in source_docs:
   cohorts=[(name,objects,True)]
   if hn=='birfucate-metering' and namespace=='tenant-infrastructure':
    provider=[d for d in objects if object_identity(d)==postgresql_provider_identity]
-   tenant_mcp=[d for d in objects if object_identity(d)==tenant_mcp_identity]
+   tenant_mcp=[d for d in objects if object_identity(d) in tenant_mcp_identities]
    agent_federation=[d for d in objects if object_identity(d) in agent_federation_identities]
    agent_town_supervisor=[d for d in objects if object_identity(d) in agent_town_supervisor_identities]
    if len(provider)!=1:raise ValueError('PostgreSQL provider release must contain exactly its Deployment')
-   if len(tenant_mcp)!=1:raise ValueError('Tenant MCP release must contain exactly its Deployment')
+   if {object_identity(d) for d in tenant_mcp} != tenant_mcp_identities:raise ValueError('Tenant MCP release differs from its bounded inventory')
    if {object_identity(d) for d in agent_federation} != agent_federation_identities:raise ValueError('Agent Federation release differs from its bounded inventory')
    if {object_identity(d) for d in agent_town_supervisor} != agent_town_supervisor_identities:raise ValueError('Agent Town supervisor release differs from its bounded inventory')
    cohorts=[(name,tenant_mcp,True),(postgresql_provider_release,provider,False),(agent_federation_release,agent_federation,False),(agent_town_supervisor_release,agent_town_supervisor,False)]

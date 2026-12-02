@@ -154,5 +154,11 @@ def test_production_activation_enables_user_collaboration_and_closes_bootstrap_w
     route = next(d for d in docs if d['kind'] == 'HTTPRoute' and d['metadata']['name'] == 'tenant-native-mcp')
     paths = {m['path']['value'] for rule in route['spec']['rules'] for m in rule.get('matches', [])}
     assert '/collaboration/oauth/callback' in paths
-    assert dep['spec']['template']['spec']['containers'][0]['image'] == 'registry.re8ch.com/image/re8ch-tenant-mcp@sha256:4f6fdefef453434623da3560c99973b7411391ad2848a86191aed16229de6b17'
+    assert dep['spec']['template']['spec']['containers'][0]['image'] == 'registry.re8ch.com/image/re8ch-tenant-mcp@sha256:532a0d608840f5e7636e2ec1443bd2193c28e629c6aec728efd55fe250a6de8f'
+    plugin_route = next(d for d in locked if d['kind'] == 'HTTPRoute' and d['metadata']['name'] == 'tenant-plugin-mcp')
+    assert {m['path']['value'] for rule in plugin_route['spec']['rules'] for m in rule['matches']} == {
+        '/tenant-plugin/mcp', '/.well-known/oauth-protected-resource/tenant-plugin/mcp',
+    }
+    assert all(rule['backendRefs'] == [{'name': 'tenant-api', 'port': 80}]
+               for rule in plugin_route['spec']['rules'])
     assert not any(d['kind'] in {'Secret', 'Role', 'RoleBinding', 'Namespace'} for d in locked)
