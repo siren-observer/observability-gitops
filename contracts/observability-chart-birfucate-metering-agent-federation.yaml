@@ -9,14 +9,14 @@ spec:
     namespace: tenant-infrastructure
   source:
     renderer: kustomize
-    revision: git-chart@sha256:24027327161070b2e5e9140adbdb390b1c8196500f65b12f001b31274f3ad551
+    revision: git-chart@sha256:f1235c3f44ebb1eea6110b75bf1380d9341086f1d9d2782737ba740fdf58bb5f
     repository: siren-observer/observability-gitops
     path: releases/observability-chart-birfucate-metering-agent-federation
     values:
     - path: releases/observability-chart-birfucate-metering-agent-federation/values.yaml
       digest: sha256:8449c89a8e5f85bb3526cf906500065a0e7596c530b8448570750c5547d72b62
     chart: clusters/re8ch/charts/birfucate-metering
-    chartDigest: sha256:24027327161070b2e5e9140adbdb390b1c8196500f65b12f001b31274f3ad551
+    chartDigest: sha256:f1235c3f44ebb1eea6110b75bf1380d9341086f1d9d2782737ba740fdf58bb5f
   provenance:
     repository: siren-observer/observability-gitops
     workflow: .github/workflows/static-release.yml
@@ -29,10 +29,10 @@ spec:
     fieldManager: re8ch-release/observability-chart-birfucate-metering-agent-federation
     resources:
     - apps/Deployment
-    - cilium.io/CiliumNetworkPolicy
     - core/Service
     - core/ServiceAccount
     - gateway.networking.k8s.io/HTTPRoute
+    - networking.k8s.io/NetworkPolicy
     objectNames:
     - agent-federation-controller
     - agent-federation-github-webhook
@@ -40,7 +40,7 @@ spec:
     requireExisting: true
     forceConflictObjects: []
   inventory:
-    digest: sha256:0574027baa4804cca3adb5ec831abba6c3f90dccf4ac6ec31d8c57c1ca728734
+    digest: sha256:53d57841f787756b46f80aa117a209efef24dc2d2eb17ef57d30f761a2516ba1
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

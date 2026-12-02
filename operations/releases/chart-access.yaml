@@ -25,16 +25,6 @@ rules:
   - patch
   - update
 - apiGroups:
-  - cilium.io
-  resources:
-  - ciliumnetworkpolicies
-  resourceNames:
-  - agent-federation-controller
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
   - ''
   resources:
   - configmaps
@@ -70,6 +60,16 @@ rules:
   - httproutes
   resourceNames:
   - agent-federation-github-webhook
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - networking.k8s.io
+  resources:
+  - networkpolicies
+  resourceNames:
+  - agent-federation-controller
   verbs:
   - get
   - patch
@@ -115,21 +115,21 @@ rules:
   - patch
   - update
 - apiGroups:
-  - cilium.io
-  resources:
-  - ciliumnetworkpolicies
-  resourceNames:
-  - agent-town-supervisor
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
   - ''
   resources:
   - configmaps
   resourceNames:
   - ssa-state-observability-chart-birfucate-metering-age-3384c4dc1f
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - networking.k8s.io
+  resources:
+  - networkpolicies
+  resourceNames:
+  - agent-town-supervisor
   verbs:
   - get
   - patch

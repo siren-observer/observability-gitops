@@ -24,7 +24,7 @@ ai_operations_evidence={'image':ai_operations_image,'releaseRun':'https://github
 agent_federation_release='observability-chart-birfucate-metering-agent-federation'
 agent_federation_identities={
  'apps/Deployment/tenant-infrastructure/agent-federation-controller',
- 'cilium.io/CiliumNetworkPolicy/tenant-infrastructure/agent-federation-controller',
+ 'networking.k8s.io/NetworkPolicy/tenant-infrastructure/agent-federation-controller',
  'core/Service/tenant-infrastructure/agent-federation-controller',
  'core/ServiceAccount/tenant-infrastructure/agent-federation-controller',
  'gateway.networking.k8s.io/HTTPRoute/tenant-infrastructure/agent-federation-github-webhook',
@@ -32,7 +32,7 @@ agent_federation_identities={
 agent_town_supervisor_release='observability-chart-birfucate-metering-agent-town-supervisor'
 agent_town_supervisor_identities={
  'apps/Deployment/tenant-infrastructure/agent-town-supervisor',
- 'cilium.io/CiliumNetworkPolicy/tenant-infrastructure/agent-town-supervisor',
+ 'networking.k8s.io/NetworkPolicy/tenant-infrastructure/agent-town-supervisor',
 }
 tenant_mcp_identity='apps/Deployment/tenant-infrastructure/tenant-api'
 tenant_mcp_image='registry.re8ch.com/image/re8ch-tenant-mcp@sha256:4f6fdefef453434623da3560c99973b7411391ad2848a86191aed16229de6b17'
