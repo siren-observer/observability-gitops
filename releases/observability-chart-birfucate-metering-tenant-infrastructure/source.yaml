@@ -21,7 +21,7 @@ spec:
     ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.153.0: ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator@sha256:71c80734e698e0a38039aeb5a6fad7129ca68eaa31eb262752c1e5015b319a24
     victoriametrics/operator:v0.74.0: docker.io/victoriametrics/operator@sha256:c4fde419a4f03c7c45d7ee554e7039c12c75af161f7f7e1baef1b343015e3df9
   deferred: []
-  chartDigest: sha256:24027327161070b2e5e9140adbdb390b1c8196500f65b12f001b31274f3ad551
+  chartDigest: sha256:f1235c3f44ebb1eea6110b75bf1380d9341086f1d9d2782737ba740fdf58bb5f
   valuesFromEvidence:
     configMap: flux-observability-system/tenant-mcp-image
     key: image

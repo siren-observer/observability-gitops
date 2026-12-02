@@ -11,7 +11,7 @@ spec:
   values: values.yaml
   valuesDigest: sha256:8449c89a8e5f85bb3526cf906500065a0e7596c530b8448570750c5547d72b62
   renderedResources: resources.yaml
-  renderedResourcesDigest: sha256:08465547a6309e3a56bbda5dfd51c0c7ec6002a2399deb942daaa7ac9b2a2624
+  renderedResourcesDigest: sha256:4144f6906136051acdfe93363b5d22654f8482fe1625082397e6fcfdc6d5aaed
   helmRelease:
     namespace: flux-observability-system
     name: birfucate-metering
@@ -27,7 +27,7 @@ spec:
   - kind: ClusterRoleBinding
     name: agent-federation-controller
     reason: platform-owned-rbac
-  chartDigest: sha256:24027327161070b2e5e9140adbdb390b1c8196500f65b12f001b31274f3ad551
+  chartDigest: sha256:f1235c3f44ebb1eea6110b75bf1380d9341086f1d9d2782737ba740fdf58bb5f
   valuesFromEvidence:
     configMap: flux-observability-system/tenant-mcp-image
     key: image

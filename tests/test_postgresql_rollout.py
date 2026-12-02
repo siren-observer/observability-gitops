@@ -151,7 +151,7 @@ def test_agent_federation_release_is_a_bounded_controller_cohort():
 
     assert inventory == {
         "apps/Deployment/tenant-infrastructure/agent-federation-controller",
-        "cilium.io/CiliumNetworkPolicy/tenant-infrastructure/agent-federation-controller",
+        "networking.k8s.io/NetworkPolicy/tenant-infrastructure/agent-federation-controller",
         "core/Service/tenant-infrastructure/agent-federation-controller",
         "core/ServiceAccount/tenant-infrastructure/agent-federation-controller",
         "gateway.networking.k8s.io/HTTPRoute/tenant-infrastructure/agent-federation-github-webhook",
@@ -160,6 +160,18 @@ def test_agent_federation_release_is_a_bounded_controller_cohort():
     container = deployment["spec"]["template"]["spec"]["containers"][0]
     assert container["image"] == AI_IMAGE
     assert container["command"] == ["python", "/app/agent_federation_controller.py"]
+    env = {item["name"]: item.get("value") for item in container["env"]}
+    assert env["HTTP_PROXY"] == "http://10.181.22.128:17891"
+    assert env["HTTPS_PROXY"] == "http://10.181.22.128:17891"
+    assert ".svc.cluster.local" in env["NO_PROXY"]
+    policy = next(item for item in objects if item["kind"] == "NetworkPolicy")
+    assert policy["apiVersion"] == "networking.k8s.io/v1"
+    assert policy["spec"]["policyTypes"] == ["Ingress", "Egress"]
+    egress = policy["spec"]["egress"]
+    assert {rule["to"][0]["ipBlock"]["cidr"] for rule in egress if "ipBlock" in rule["to"][0]} == {
+        "10.43.0.1/32", "10.181.22.128/32",
+    }
+    assert "0.0.0.0/0" not in yaml.safe_dump(policy)
 
     contract = yaml.safe_load((ROOT / "contracts" / f"{AGENT_FEDERATION_RELEASE}.yaml").read_text())
     assert contract["spec"]["target"] == {"cluster": "re8ch", "namespace": "tenant-infrastructure"}
@@ -176,7 +188,7 @@ def test_agent_town_supervisor_release_is_an_independent_bounded_cohort():
 
     assert inventory == {
         "apps/Deployment/tenant-infrastructure/agent-town-supervisor",
-        "cilium.io/CiliumNetworkPolicy/tenant-infrastructure/agent-town-supervisor",
+        "networking.k8s.io/NetworkPolicy/tenant-infrastructure/agent-town-supervisor",
     }
     deployment = next(item for item in objects if item["kind"] == "Deployment")
     pod_spec = deployment["spec"]["template"]["spec"]
@@ -184,12 +196,17 @@ def test_agent_town_supervisor_release_is_an_independent_bounded_cohort():
     assert pod_spec["automountServiceAccountToken"] is False
     assert container["image"] == AI_IMAGE
     assert container["command"] == ["python", "/app/agent_town_supervisor.py"]
+    policy = next(item for item in objects if item["kind"] == "NetworkPolicy")
+    assert policy["apiVersion"] == "networking.k8s.io/v1"
+    assert policy["spec"]["policyTypes"] == ["Egress"]
+    assert len(policy["spec"]["egress"]) == 2
+    assert "ipBlock" not in yaml.safe_dump(policy)
 
     contract = yaml.safe_load((ROOT / "contracts" / f"{AGENT_TOWN_SUPERVISOR_RELEASE}.yaml").read_text())
     assert contract["spec"]["target"] == {"cluster": "re8ch", "namespace": "tenant-infrastructure"}
     assert contract["spec"]["authorization"] == {
         "fieldManager": f"re8ch-release/{AGENT_TOWN_SUPERVISOR_RELEASE}",
-        "resources": ["apps/Deployment", "cilium.io/CiliumNetworkPolicy"],
+        "resources": ["apps/Deployment", "networking.k8s.io/NetworkPolicy"],
         "objectNames": ["agent-town-supervisor"],
         "allowClusterScoped": False,
         "requireExisting": True,

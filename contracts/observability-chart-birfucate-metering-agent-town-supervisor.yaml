@@ -9,14 +9,14 @@ spec:
     namespace: tenant-infrastructure
   source:
     renderer: kustomize
-    revision: git-chart@sha256:24027327161070b2e5e9140adbdb390b1c8196500f65b12f001b31274f3ad551
+    revision: git-chart@sha256:f1235c3f44ebb1eea6110b75bf1380d9341086f1d9d2782737ba740fdf58bb5f
     repository: siren-observer/observability-gitops
     path: releases/observability-chart-birfucate-metering-agent-town-supervisor
     values:
     - path: releases/observability-chart-birfucate-metering-agent-town-supervisor/values.yaml
       digest: sha256:8449c89a8e5f85bb3526cf906500065a0e7596c530b8448570750c5547d72b62
     chart: clusters/re8ch/charts/birfucate-metering
-    chartDigest: sha256:24027327161070b2e5e9140adbdb390b1c8196500f65b12f001b31274f3ad551
+    chartDigest: sha256:f1235c3f44ebb1eea6110b75bf1380d9341086f1d9d2782737ba740fdf58bb5f
   provenance:
     repository: siren-observer/observability-gitops
     workflow: .github/workflows/static-release.yml
@@ -29,14 +29,14 @@ spec:
     fieldManager: re8ch-release/observability-chart-birfucate-metering-agent-town-supervisor
     resources:
     - apps/Deployment
-    - cilium.io/CiliumNetworkPolicy
+    - networking.k8s.io/NetworkPolicy
     objectNames:
     - agent-town-supervisor
     allowClusterScoped: false
     requireExisting: true
     forceConflictObjects: []
   inventory:
-    digest: sha256:d696b2d500dd42175c6489f1070ee366c3cbaa73a901b3c9734cc7cf5e7b8a3f
+    digest: sha256:f400f8e720ad38a206268c865b12107b837e3f38d13b39674e39817de7753ea5
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

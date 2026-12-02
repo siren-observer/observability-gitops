@@ -32,18 +32,19 @@ spec:
           resources: {requests: {cpu: 10m, memory: 32Mi}, limits: {cpu: 100m, memory: 96Mi}}
           securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
 ---
-apiVersion: cilium.io/v2
-kind: CiliumNetworkPolicy
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
 metadata: {name: agent-town-supervisor, namespace: tenant-infrastructure}
 spec:
-  endpointSelector: {matchLabels: {app: agent-town-supervisor}}
+  podSelector: {matchLabels: {app: agent-town-supervisor}}
+  policyTypes: [Egress]
   egress:
-    - toEndpoints:
-        - matchLabels: {k8s:io.kubernetes.pod.namespace: supabase-identity, k8s:app.kubernetes.io/component: rest}
-      toPorts: [{ports: [{port: "3000", protocol: TCP}]}]
-    - toEndpoints:
-        - matchLabels: {k8s:io.kubernetes.pod.namespace: kube-system, k8s:k8s-app: kube-dns}
-      toPorts:
-        - ports: [{port: "53", protocol: UDP}, {port: "53", protocol: TCP}]
-          rules: {dns: [{matchName: supabase-identity-rest.supabase-identity.svc.cluster.local}]}
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: supabase-identity}}
+          podSelector: {matchLabels: {app.kubernetes.io/component: rest}}
+      ports: [{port: 3000, protocol: TCP}]
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {k8s-app: kube-dns}}
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
 {{- end }}
