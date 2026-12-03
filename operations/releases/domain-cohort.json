@@ -1,6 +1,6 @@
 {
   "domain": "observability-metering",
-  "sourceObjects": 117,
+  "sourceObjects": 121,
   "releases": [
     {
       "name": "observability-domain-flux-system",
@@ -128,11 +128,27 @@
       "reason": "platform-owned-rbac"
     },
     {
+      "identity": "rbac.authorization.k8s.io/Role/re8ch-default/job-evidence-observer",
+      "reason": "platform-owned-rbac"
+    },
+    {
+      "identity": "rbac.authorization.k8s.io/Role/supabase-identity/job-evidence-observer",
+      "reason": "platform-owned-rbac"
+    },
+    {
       "identity": "rbac.authorization.k8s.io/RoleBinding/credential-broker/harbor-supply-chain-credentials",
       "reason": "platform-owned-rbac"
     },
     {
       "identity": "rbac.authorization.k8s.io/RoleBinding/qianwen-ops/retire-legacy-qianwen-grafana",
+      "reason": "platform-owned-rbac"
+    },
+    {
+      "identity": "rbac.authorization.k8s.io/RoleBinding/re8ch-default/job-evidence-observer",
+      "reason": "platform-owned-rbac"
+    },
+    {
+      "identity": "rbac.authorization.k8s.io/RoleBinding/supabase-identity/job-evidence-observer",
       "reason": "platform-owned-rbac"
     },
     {
