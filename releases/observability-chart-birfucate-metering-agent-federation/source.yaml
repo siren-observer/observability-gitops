@@ -9,13 +9,13 @@ spec:
   namespace: tenant-infrastructure
   releaseNamespace: observability-ai
   values: values.yaml
-  valuesDigest: sha256:25436e1bf4816451d45160da757a99e504ff8b1eb42d237e76d130a9588ea4ca
+  valuesDigest: sha256:f81499567d0ba3d0b300cc94bd0605730b9d99bba384f856a63d02f07085f0df
   renderedResources: resources.yaml
-  renderedResourcesDigest: sha256:a45ac3b5d536a5515461c5cd13f354bfee42f79e3d6a71e0bd501ed90014fb30
+  renderedResourcesDigest: sha256:f94853afaedd6a2613d22e65d50701cdba59c4bb58dde42235ed84b589a5269a
   helmRelease:
     namespace: flux-observability-system
     name: birfucate-metering
-  helmDeclarationDigest: sha256:3dda1f54b77b737732a3c7ae84ef3cce5847312299e870a83b43520c359bb098
+  helmDeclarationDigest: sha256:26e5ccb2d2db65774302921def553aae05fbd37c72347c51b4da57922fb88aed
   imagePins:
     registry.k8s.io/pause:3.10.1: registry.k8s.io/pause@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
     ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.153.0: ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator@sha256:71c80734e698e0a38039aeb5a6fad7129ca68eaa31eb262752c1e5015b319a24
@@ -34,7 +34,7 @@ spec:
     releaseRun: https://github.com/re8ch/service-backend/actions/runs/47196553701
     sourceRevision: adbdf1fe969f3dead439ae8984b50a13b88079ab
   imageSourceEvidence:
-  - image: registry.re8ch.com/image/re8ch-ai-operations@sha256:77cff2d86573d72b80051bc6aa46105f8763a99868e204a2a56a938517476625
-    releaseRun: https://github.com/re8ch/service-backend/actions/runs/46981816288
+  - image: registry.re8ch.com/image/re8ch-ai-operations@sha256:7a775cd3f6770666e331849198040797e479ed2b46f63aa235d863d67738cf7f
+    releaseRun: https://github.com/re8ch/service-backend/actions/runs/47216701697
     sourceRepository: https://github.com/re8ch/service-backend
-    sourceRevision: 200c747eba7cfb9163fbd4d4aa10a0af20438327
+    sourceRevision: fb6d52bc7d3ef72c9042726f59cfebe157557986

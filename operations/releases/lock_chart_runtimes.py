@@ -26,8 +26,8 @@ postgresql_provider_release='observability-chart-birfucate-metering-postgresql-p
 postgresql_provider_identity='apps/Deployment/tenant-infrastructure/postgresql-provider'
 ai_operations_image='registry.re8ch.com/image/re8ch-ai-operations@sha256:77cff2d86573d72b80051bc6aa46105f8763a99868e204a2a56a938517476625'
 ai_operations_evidence={'image':ai_operations_image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/46981816288','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'200c747eba7cfb9163fbd4d4aa10a0af20438327'}
-agent_federation_image=ai_operations_image
-agent_federation_evidence=ai_operations_evidence
+agent_federation_image='registry.re8ch.com/image/re8ch-ai-operations@sha256:7a775cd3f6770666e331849198040797e479ed2b46f63aa235d863d67738cf7f'
+agent_federation_evidence={'image':agent_federation_image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/47216701697','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'fb6d52bc7d3ef72c9042726f59cfebe157557986'}
 agent_federation_release='observability-chart-birfucate-metering-agent-federation'
 agent_federation_identities={
  'apps/Deployment/tenant-infrastructure/agent-federation-controller',
@@ -130,7 +130,7 @@ for hr in source_docs:
    source.update({'chart':chart_ref,'chartDigest':chart_digest} if hn=='birfucate-metering' else {'chartOCI':chart_ref})
    inventory=sorted(object_identity(d) for d in objects)
    force_conflicts=[object_identity(d) for d in objects if allow_force and d['kind'] not in {'Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'}]
-   if name==agent_federation_release:force_conflicts=['cilium.io/CiliumNetworkPolicy/tenant-infrastructure/agent-federation-controller','gateway.networking.k8s.io/HTTPRoute/tenant-infrastructure/agent-federation-github-webhook']
+   if name==agent_federation_release:force_conflicts=['apps/Deployment/tenant-infrastructure/agent-federation-controller','cilium.io/CiliumNetworkPolicy/tenant-infrastructure/agent-federation-controller','gateway.networking.k8s.io/HTTPRoute/tenant-infrastructure/agent-federation-github-webhook']
    contract={'apiVersion':'delivery.re8ch.com/v1alpha1','kind':'ReleaseContract','metadata':{'name':name},'spec':{'authorityDomain':'observability-metering','target':{'cluster':'re8ch','namespace':namespace},'source':source,'provenance':{'repository':REPOSITORY,'workflow':WORKFLOW,'ref':'refs/heads/main','environment':ENVIRONMENT,'audience':AUDIENCE,'signer':SIGNER,'issuer':'https://token.actions.githubusercontent.com'},'authorization':{'fieldManager':'re8ch-release/'+name,'resources':sorted({(d['apiVersion'].split('/')[0] if '/' in d['apiVersion'] else 'core')+'/'+d['kind'] for d in objects}),'objectNames':sorted({d['metadata']['name'] for d in objects}),'allowClusterScoped':False,'requireExisting':name!=agent_federation_release,'forceConflictObjects':force_conflicts},'inventory':{'digest':digest(canonical(inventory))},'lifecycle':{'prune':False,'healthTimeoutSeconds':300,'protectedKinds':['Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'],'deletionAllowlist':[]}}}
    compile_bundle(contract,body)
    (root/'contracts'/f'{name}.yaml').write_text(yaml.safe_dump(contract,sort_keys=False))
