@@ -222,6 +222,7 @@ def test_agent_federation_release_is_a_bounded_controller_cohort():
         "agent-federation-controller", "agent-federation-github-webhook",
     ]
     assert contract["spec"]["authorization"]["forceConflictObjects"] == [
+        "cilium.io/CiliumNetworkPolicy/tenant-infrastructure/agent-federation-controller",
         "gateway.networking.k8s.io/HTTPRoute/tenant-infrastructure/agent-federation-github-webhook",
     ]
 
