@@ -25,7 +25,9 @@ spec:
   strategy: {type: Recreate}
   selector: {matchLabels: {app: agent-federation-controller}}
   template:
-    metadata: {labels: {app: agent-federation-controller, saas.re8ch.com/tenant: platform}}
+    metadata:
+      annotations: {saas.re8ch.com/credential-rollout: agent-federation-webhook-v1}
+      labels: {app: agent-federation-controller, saas.re8ch.com/tenant: platform}
     spec:
       serviceAccountName: agent-federation-controller
       imagePullSecrets: [{name: harbor-registry-pull}]

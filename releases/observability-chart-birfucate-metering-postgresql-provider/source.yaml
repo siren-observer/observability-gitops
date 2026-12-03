@@ -9,29 +9,29 @@ spec:
   namespace: tenant-infrastructure
   releaseNamespace: observability-ai
   values: values.yaml
-  valuesDigest: sha256:c7e15f9f37694c02e9f5932ce1ec6efdee3f19296d621e06008221e4da888a09
+  valuesDigest: sha256:15d6b480d588815bb59bc8b54ffce6f8e418db4a2639dae4fc4570bb195a2a26
   renderedResources: resources.yaml
   renderedResourcesDigest: sha256:b08f8b0f08532854236046ed7f7de0f0e7a4122a5aecc8aae12c60cb24e653ab
   helmRelease:
     namespace: flux-observability-system
     name: birfucate-metering
-  helmDeclarationDigest: sha256:b205c3f476db8b33512ff1f0efbc5283034fa368583e191c0c4d71add78e9567
+  helmDeclarationDigest: sha256:524c0d4fd9801fed4559e879f7dce9e4149df4b112fcb07e007a9e954ff875b1
   imagePins:
     registry.k8s.io/pause:3.10.1: registry.k8s.io/pause@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
     ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.153.0: ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator@sha256:71c80734e698e0a38039aeb5a6fad7129ca68eaa31eb262752c1e5015b319a24
     victoriametrics/operator:v0.74.0: docker.io/victoriametrics/operator@sha256:c4fde419a4f03c7c45d7ee554e7039c12c75af161f7f7e1baef1b343015e3df9
   deferred: []
-  chartDigest: sha256:ee8fad1b1bd6c0cee982742f507d5494ebbdac7ce8a049725a7b83700920ee4c
+  chartDigest: sha256:aafab07500120c75d12d361efa7f560b2c2612d3e24e952ea07c1bdb535ea7bc
   valuesFromEvidence:
     configMap: flux-observability-system/tenant-mcp-image
     key: image
-    releaseRun: https://github.com/re8ch/service-backend/actions/runs/47012954183
-    sourceRevision: a865bcc6757f1df7275f27853acce3fe71d5657e
+    releaseRun: https://github.com/re8ch/service-backend/actions/runs/47169152863
+    sourceRevision: b8cf877bede36a82218fe2e3c3fe3fdb8500f67c
   imageSourceEvidence:
-  - image: registry.re8ch.com/image/re8ch-ai-operations@sha256:754f650180538d646b0e079b45fc6c6dbf5c747b3dd52f2fcca9c7bed735e31c
-    releaseRun: https://github.com/re8ch/service-backend/actions/runs/46769114640
+  - image: registry.re8ch.com/image/re8ch-ai-operations@sha256:77cff2d86573d72b80051bc6aa46105f8763a99868e204a2a56a938517476625
+    releaseRun: https://github.com/re8ch/service-backend/actions/runs/46981816288
     sourceRepository: https://github.com/re8ch/service-backend
-    sourceRevision: b93517509f70a717fe51366120af85a5fafe1662
+    sourceRevision: 200c747eba7cfb9163fbd4d4aa10a0af20438327
   - image: registry.re8ch.com/image/re8ch-postgresql-provider@sha256:740dc318d8df8347ad73dffe198f4a33d26806132fed967b019f19b9e7171ab8
     releaseRun: https://github.com/re8ch/service-backend/actions/runs/46268130589
     sourceRepository: https://github.com/re8ch/service-backend

@@ -7,9 +7,9 @@ import yaml
 
 
 ROOT = Path(__file__).resolve().parents[1]
-AI_IMAGE = "registry.re8ch.com/image/re8ch-ai-operations@sha256:754f650180538d646b0e079b45fc6c6dbf5c747b3dd52f2fcca9c7bed735e31c"
-AI_SOURCE_REVISION = "b93517509f70a717fe51366120af85a5fafe1662"
-AI_RELEASE_RUN = "https://github.com/re8ch/service-backend/actions/runs/46769114640"
+AI_IMAGE = "registry.re8ch.com/image/re8ch-ai-operations@sha256:77cff2d86573d72b80051bc6aa46105f8763a99868e204a2a56a938517476625"
+AI_SOURCE_REVISION = "200c747eba7cfb9163fbd4d4aa10a0af20438327"
+AI_RELEASE_RUN = "https://github.com/re8ch/service-backend/actions/runs/46981816288"
 POSTGRESQL_IMAGE = "registry.re8ch.com/image/re8ch-postgresql-provider@sha256:740dc318d8df8347ad73dffe198f4a33d26806132fed967b019f19b9e7171ab8"
 POSTGRESQL_SOURCE_REVISION = "1ad27ccec951717b92f7afb51313286e727a3d23"
 POSTGRESQL_RELEASE_RUN = "https://github.com/re8ch/service-backend/actions/runs/46268130589"
