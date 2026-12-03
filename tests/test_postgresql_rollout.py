@@ -182,7 +182,6 @@ def test_agent_federation_release_is_a_bounded_controller_cohort():
     assert inventory == {
         "apps/Deployment/tenant-infrastructure/agent-federation-controller",
         "cilium.io/CiliumNetworkPolicy/tenant-infrastructure/agent-federation-controller",
-        "networking.k8s.io/NetworkPolicy/tenant-infrastructure/agent-federation-controller",
         "core/Service/tenant-infrastructure/agent-federation-controller",
         "core/ServiceAccount/tenant-infrastructure/agent-federation-controller",
         "gateway.networking.k8s.io/HTTPRoute/tenant-infrastructure/agent-federation-github-webhook",
@@ -197,22 +196,10 @@ def test_agent_federation_release_is_a_bounded_controller_cohort():
     )
     assert env["AGENT_FEDERATION_DISPATCH_CONCURRENCY"] == "8"
     assert ".svc.cluster.local" in env["NO_PROXY"]
-    policy = next(item for item in objects if item["kind"] == "NetworkPolicy")
-    assert policy["apiVersion"] == "networking.k8s.io/v1"
-    assert policy["spec"]["policyTypes"] == ["Ingress", "Egress"]
-    egress = policy["spec"]["egress"]
-    assert {
-        target["ipBlock"]["cidr"]
-        for rule in egress for target in rule["to"] if "ipBlock" in target
-    } == {"10.43.0.1/32", "10.43.0.10/32"}
-    assert any(
-        target.get("namespaceSelector", {}).get("matchLabels", {}).get(
-            "kubernetes.io/metadata.name") == "egress-fabric"
-        and target.get("podSelector", {}).get("matchLabels", {}).get(
-            "app.kubernetes.io/name") == "identity-egress"
-        for rule in egress for target in rule["to"]
-    )
-    assert "0.0.0.0/0" not in yaml.safe_dump(policy)
+    assert not any(item["kind"] == "NetworkPolicy" for item in objects)
+    source = yaml.safe_load((ROOT / "releases" / AGENT_FEDERATION_RELEASE / "source.yaml").read_text())
+    assert {"kind": "NetworkPolicy", "name": "agent-federation-controller",
+            "reason": "platform-owned-network-policy"} in source["spec"]["deferred"]
     gateway_policy = next(item for item in objects if item["kind"] == "CiliumNetworkPolicy")
     assert gateway_policy["spec"]["endpointSelector"] == {
         "matchLabels": {"app": "agent-federation-controller"},
