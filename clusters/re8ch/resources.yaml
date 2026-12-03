@@ -2617,7 +2617,7 @@ spec:
       enabled: false
     tenantPlatform:
       enabled: true
-      image: registry.re8ch.com/image/re8ch-ai-operations@sha256:754f650180538d646b0e079b45fc6c6dbf5c747b3dd52f2fcca9c7bed735e31c
+      image: registry.re8ch.com/image/re8ch-ai-operations@sha256:77cff2d86573d72b80051bc6aa46105f8763a99868e204a2a56a938517476625
       placement:
         nodeNames:
         - r640
@@ -2636,7 +2636,7 @@ spec:
         enabled: true
         githubEnterpriseGovernance:
           enabled: true
-        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:754f650180538d646b0e079b45fc6c6dbf5c747b3dd52f2fcca9c7bed735e31c
+        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:77cff2d86573d72b80051bc6aa46105f8763a99868e204a2a56a938517476625
       postgresqlProvider:
         enabled: true
         image: registry.re8ch.com/image/re8ch-postgresql-provider@sha256:740dc318d8df8347ad73dffe198f4a33d26806132fed967b019f19b9e7171ab8

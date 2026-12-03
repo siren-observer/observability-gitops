@@ -18,14 +18,14 @@ cache_context=tempfile.TemporaryDirectory(prefix='observability-chart-render-')
 chart_cache=Path(cache_context.name)
 tenant_mcp_release='observability-chart-birfucate-metering-tenant-infrastructure'
 parser=argparse.ArgumentParser()
-parser.add_argument('--release',choices=[tenant_mcp_release])
+parser.add_argument('--release',choices=[tenant_mcp_release,'observability-chart-birfucate-metering-agent-federation'])
 requested_release=parser.parse_args().release
 postgresql_provider_image='registry.re8ch.com/image/re8ch-postgresql-provider@sha256:740dc318d8df8347ad73dffe198f4a33d26806132fed967b019f19b9e7171ab8'
 postgresql_provider_evidence={'image':postgresql_provider_image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/46268130589','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'1ad27ccec951717b92f7afb51313286e727a3d23'}
 postgresql_provider_release='observability-chart-birfucate-metering-postgresql-provider'
 postgresql_provider_identity='apps/Deployment/tenant-infrastructure/postgresql-provider'
-ai_operations_image='registry.re8ch.com/image/re8ch-ai-operations@sha256:754f650180538d646b0e079b45fc6c6dbf5c747b3dd52f2fcca9c7bed735e31c'
-ai_operations_evidence={'image':ai_operations_image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/46769114640','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'b93517509f70a717fe51366120af85a5fafe1662'}
+ai_operations_image='registry.re8ch.com/image/re8ch-ai-operations@sha256:77cff2d86573d72b80051bc6aa46105f8763a99868e204a2a56a938517476625'
+ai_operations_evidence={'image':ai_operations_image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/46981816288','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'200c747eba7cfb9163fbd4d4aa10a0af20438327'}
 agent_federation_release='observability-chart-birfucate-metering-agent-federation'
 agent_federation_identities={
  'apps/Deployment/tenant-infrastructure/agent-federation-controller',

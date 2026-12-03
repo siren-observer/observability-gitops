@@ -47,7 +47,7 @@ def test_bounded_ledger_fails_closed_on_ambiguous_inventory(existing, generated)
 def test_tenant_mcp_mode_selects_only_local_birfucate_release():
     script = (ROOT / "operations/releases/lock_chart_runtimes.py").read_text()
 
-    assert "choices=[tenant_mcp_release]" in script
+    assert "choices=[tenant_mcp_release,'observability-chart-birfucate-metering-agent-federation']" in script
     assert "['birfucate-metering'] if requested_release" in script
     assert "if requested_release and name!=requested_release:continue" in script
     assert "merge_bounded_ledger(existing,ledger,requested_release)" in script
