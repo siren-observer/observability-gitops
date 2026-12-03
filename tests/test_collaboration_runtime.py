@@ -1,11 +1,31 @@
+import ast
 import json
 from pathlib import Path
+import re
 import subprocess
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 CHART = ROOT / 'clusters/re8ch/charts/birfucate-metering'
 VALUES = ROOT / 'releases/observability-chart-birfucate-metering/values.yaml'
+TENANT_MCP_IMAGE = re.compile(r'registry\.re8ch\.com/image/re8ch-tenant-mcp@sha256:[0-9a-f]{64}')
+
+
+def reviewed_tenant_mcp_image(source=None):
+    source = source or (ROOT / 'operations/releases/lock_chart_runtimes.py').read_text()
+    assignments = []
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, ast.Assign):
+            continue
+        if any(isinstance(target, ast.Name) and target.id == 'tenant_mcp_image'
+               for target in node.targets):
+            assignments.append(node.value.value if isinstance(node.value, ast.Constant) else None)
+    assert len(assignments) == 1, 'expected exactly one reviewed tenant_mcp_image assignment'
+    image = assignments[0]
+    assert isinstance(image, str) and TENANT_MCP_IMAGE.fullmatch(image), \
+        'reviewed tenant_mcp_image must be one immutable Harbor digest'
+    return image
 
 
 def render(*extra, success=True):
@@ -154,7 +174,7 @@ def test_production_activation_enables_user_collaboration_and_closes_bootstrap_w
     route = next(d for d in docs if d['kind'] == 'HTTPRoute' and d['metadata']['name'] == 'tenant-native-mcp')
     paths = {m['path']['value'] for rule in route['spec']['rules'] for m in rule.get('matches', [])}
     assert '/collaboration/oauth/callback' in paths
-    assert dep['spec']['template']['spec']['containers'][0]['image'] == 'registry.re8ch.com/image/re8ch-tenant-mcp@sha256:56c2d9086bfd095558d203eae4222a69936b688c3568ff89d19914f4da73fc2c'
+    assert dep['spec']['template']['spec']['containers'][0]['image'] == reviewed_tenant_mcp_image()
     plugin_route = next(d for d in locked if d['kind'] == 'HTTPRoute' and d['metadata']['name'] == 'tenant-plugin-mcp')
     assert {m['path']['value'] for rule in plugin_route['spec']['rules'] for m in rule['matches']} == {
         '/tenant-plugin/mcp', '/.well-known/oauth-protected-resource/tenant-plugin/mcp',
@@ -162,3 +182,10 @@ def test_production_activation_enables_user_collaboration_and_closes_bootstrap_w
     assert all(rule['backendRefs'] == [{'name': 'tenant-api', 'port': 80}]
                for rule in plugin_route['spec']['rules'])
     assert not any(d['kind'] in {'Secret', 'Role', 'RoleBinding', 'Namespace'} for d in locked)
+
+
+def test_reviewed_tenant_mcp_image_evidence_is_unique_and_immutable():
+    with pytest.raises(AssertionError, match='exactly one'):
+        reviewed_tenant_mcp_image("tenant_mcp_image='a'\ntenant_mcp_image='b'\n")
+    with pytest.raises(AssertionError, match='immutable Harbor digest'):
+        reviewed_tenant_mcp_image("tenant_mcp_image='registry.re8ch.com/image/re8ch-tenant-mcp:latest'\n")

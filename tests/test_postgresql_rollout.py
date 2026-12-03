@@ -1,3 +1,5 @@
+import ast
+import re
 import subprocess
 from pathlib import Path
 
@@ -12,10 +14,26 @@ POSTGRESQL_IMAGE = "registry.re8ch.com/image/re8ch-postgresql-provider@sha256:74
 POSTGRESQL_SOURCE_REVISION = "1ad27ccec951717b92f7afb51313286e727a3d23"
 POSTGRESQL_RELEASE_RUN = "https://github.com/re8ch/service-backend/actions/runs/46268130589"
 POSTGRESQL_RELEASE = "observability-chart-birfucate-metering-postgresql-provider"
-TENANT_MCP_IMAGE = "registry.re8ch.com/image/re8ch-tenant-mcp@sha256:532a0d608840f5e7636e2ec1443bd2193c28e629c6aec728efd55fe250a6de8f"
 FENCED_TENANT_RELEASE = "observability-chart-birfucate-metering-tenant-infrastructure"
 AGENT_FEDERATION_RELEASE = "observability-chart-birfucate-metering-agent-federation"
 AGENT_TOWN_SUPERVISOR_RELEASE = "observability-chart-birfucate-metering-agent-town-supervisor"
+
+
+def reviewed_tenant_mcp_image():
+    source = (ROOT / "operations/releases/lock_chart_runtimes.py").read_text()
+    assignments = [
+        node.value.value if isinstance(node.value, ast.Constant) else None
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == "tenant_mcp_image"
+                for target in node.targets)
+    ]
+    assert len(assignments) == 1, "expected exactly one reviewed tenant_mcp_image assignment"
+    image = assignments[0]
+    assert isinstance(image, str) and re.fullmatch(
+        r"registry\.re8ch\.com/image/re8ch-tenant-mcp@sha256:[0-9a-f]{64}", image
+    ), "reviewed tenant_mcp_image must be one immutable Harbor digest"
+    return image
 
 
 def production_values():
@@ -132,7 +150,7 @@ def test_tenant_mcp_release_is_a_bounded_runtime_and_compatibility_route():
         "gateway.networking.k8s.io/HTTPRoute/tenant-infrastructure/tenant-plugin-mcp",
     }
     deployment = next(item for item in tenant_mcp_objects if item["kind"] == "Deployment")
-    assert deployment["spec"]["template"]["spec"]["containers"][0]["image"] == TENANT_MCP_IMAGE
+    assert deployment["spec"]["template"]["spec"]["containers"][0]["image"] == reviewed_tenant_mcp_image()
 
     contract = yaml.safe_load((ROOT / "contracts" / f"{FENCED_TENANT_RELEASE}.yaml").read_text())
     assert contract["spec"]["target"] == {"cluster": "re8ch", "namespace": "tenant-infrastructure"}
