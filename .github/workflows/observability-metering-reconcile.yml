@@ -19,6 +19,8 @@ permissions:
 concurrency:
   group: observability-metering-accepted-reconcile
   cancel-in-progress: false
+env:
+  CLOUD_SSA_WRITER_PROTOCOL: ${{ vars.CLOUD_SSA_WRITER_PROTOCOL }}
 jobs:
   select:
     if: github.ref == 'refs/heads/main' && inputs.inject_governance_secrets != true
@@ -106,6 +108,7 @@ jobs:
         env:
           SOPS_AGE_KEY: '${{ secrets.SOPS_AGE_KEY }}'
         run: |
+          cat > "$RUNNER_TEMP/shared-writer-body.sh" <<'RE8CH_WRITER_BODY'
           set -euo pipefail
           install -d -m 0700 "$RUNNER_TEMP/governance-secrets"
           trap 'find "$RUNNER_TEMP/governance-secrets" -type f -exec shred -u {} + 2>/dev/null || true' EXIT
@@ -131,6 +134,8 @@ jobs:
             kubectl apply --server-side --field-manager=re8ch-governance-secret-injector -f "$plain" -o name
             shred -u "$plain"
           done < "$checksums"
+          RE8CH_WRITER_BODY
+          python operations/releases/shared_writer.py --cluster re8ch "$RUNNER_TEMP/shared-writer-body.sh"
       - name: Preserve workflow failure evidence
         if: failure()
         run: |
@@ -214,6 +219,7 @@ jobs:
           RELEASE_ID: '${{ matrix.release-id }}'
           TARGET_NAMESPACE: '${{ matrix.namespace }}'
         run: |
+          cat > "$RUNNER_TEMP/shared-writer-body.sh" <<'RE8CH_WRITER_BODY'
           set -euo pipefail
           root="$RUNNER_TEMP/executor-state"; install -d "$RUNNER_TEMP/pulled" "$root/state" "$root/results/$RELEASE_ID"
           state_name="$(python operations/releases/operation_materialize.py state-name --release-id "$RELEASE_ID")"
@@ -258,6 +264,8 @@ jobs:
           fi
           if (( executor_status != 0 )); then exit "$executor_status"; fi
           jq -e '.outcome == "applied" or .outcome == "healthy" or .outcome == "degraded"' "$RUNNER_TEMP/result.json" >/dev/null
+          RE8CH_WRITER_BODY
+          python operations/releases/shared_writer.py --contract "$CONTRACT" "$RUNNER_TEMP/shared-writer-body.sh"
       - name: Observe runtime health (read-only)
         if: always()
         run: python operations/releases/observe_runtime.py

@@ -35,6 +35,8 @@ on:
 concurrency:
   group: observability-metering-static-release-${{ inputs.contract }}
   cancel-in-progress: false
+env:
+  CLOUD_SSA_WRITER_PROTOCOL: ${{ vars.CLOUD_SSA_WRITER_PROTOCOL }}
 jobs:
   validate:
     if: github.ref == 'refs/heads/main'
@@ -284,6 +286,7 @@ jobs:
           RELEASE_ID: '${{ needs.validate.outputs.release-id }}'
           TARGET_NAMESPACE: '${{ needs.validate.outputs.namespace }}'
         run: |
+          cat > "$RUNNER_TEMP/shared-writer-body.sh" <<'RE8CH_WRITER_BODY'
           set -euo pipefail
           root="$RUNNER_TEMP/executor-state"
           install -d "$RUNNER_TEMP/pulled" "$root/state" "$root/results/$RELEASE_ID"
@@ -329,6 +332,8 @@ jobs:
           fi
           cp "$RUNNER_TEMP/result.json" static-release-result.json
           exit "$executor_status"
+          RE8CH_WRITER_BODY
+          python operations/releases/shared_writer.py --contract "$CONTRACT" "$RUNNER_TEMP/shared-writer-body.sh"
       - name: Observe runtime health (read-only)
         if: always()
         run: python operations/releases/observe_runtime.py
