@@ -954,6 +954,22 @@ spec:
         - action: upsert
           key: signal.type
           value: kubernetes.event
+      resource/evidence:
+        attributes:
+        - action: upsert
+          key: cluster
+          value: re8ch
+        - action: upsert
+          key: signal.type
+          value: job-evidence.snapshot
+      transform/evidence:
+        error_mode: propagate
+        log_statements:
+        - context: log
+          statements:
+          - keep_keys(log.attributes, ["k8s.resource.name"])
+          - flatten(log.body)
+          - keep_matching_keys(log.body, "^(type|object[.](apiVersion|kind|metadata[.](name|namespace|uid|creationTimestamp|ownerReferences[.][0-9]+[.](kind|uid|controller))|status[.](phase|failed|succeeded|(initContainerStatuses|containerStatuses)[.]([0-9]|[12][0-9]|3[01])[.](name|containerID|restartCount|state[.](terminated[.](exitCode|startedAt|finishedAt)|running[.]startedAt)))))$")
     receivers:
       k8sobjects:
         auth_type: serviceAccount
@@ -961,6 +977,22 @@ spec:
         - group: events.k8s.io
           mode: watch
           name: events
+      k8sobjects/evidence:
+        auth_type: serviceAccount
+        include_initial_state: true
+        objects:
+        - label_selector: batch.kubernetes.io/controller-uid
+          mode: watch
+          name: pods
+          namespaces:
+          - supabase-identity
+          - re8ch-default
+        - group: batch
+          mode: watch
+          name: jobs
+          namespaces:
+          - supabase-identity
+          - re8ch-default
     service:
       pipelines:
         logs:
@@ -972,6 +1004,16 @@ spec:
           - batch
           receivers:
           - k8sobjects
+        logs/evidence:
+          exporters:
+          - otlphttp/logs
+          processors:
+          - memory_limiter
+          - transform/evidence
+          - resource/evidence
+          - batch
+          receivers:
+          - k8sobjects/evidence
   mode: deployment
   replicas: 2
   resources:

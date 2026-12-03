@@ -3527,6 +3527,22 @@ spec:
         - action: upsert
           key: signal.type
           value: kubernetes.event
+      transform/evidence:
+        error_mode: propagate
+        log_statements:
+        - context: log
+          statements:
+          - keep_keys(log.attributes, ["k8s.resource.name"])
+          - flatten(log.body)
+          - keep_matching_keys(log.body, "^(type|object[.](apiVersion|kind|metadata[.](name|namespace|uid|creationTimestamp|ownerReferences[.][0-9]+[.](kind|uid|controller))|status[.](phase|failed|succeeded|(initContainerStatuses|containerStatuses)[.]([0-9]|[12][0-9]|3[01])[.](name|containerID|restartCount|state[.](terminated[.](exitCode|startedAt|finishedAt)|running[.]startedAt)))))$")
+      resource/evidence:
+        attributes:
+        - key: cluster
+          action: upsert
+          value: re8ch
+        - key: signal.type
+          action: upsert
+          value: job-evidence.snapshot
     receivers:
       k8sobjects:
         auth_type: serviceAccount
@@ -3534,6 +3550,20 @@ spec:
         - group: events.k8s.io
           mode: watch
           name: events
+      k8sobjects/evidence:
+        auth_type: serviceAccount
+        include_initial_state: true
+        objects:
+        - name: pods
+          mode: watch
+          namespaces: &id001
+          - supabase-identity
+          - re8ch-default
+          label_selector: batch.kubernetes.io/controller-uid
+        - name: jobs
+          group: batch
+          mode: watch
+          namespaces: *id001
     service:
       pipelines:
         logs:
@@ -3545,6 +3575,16 @@ spec:
           - batch
           receivers:
           - k8sobjects
+        logs/evidence:
+          receivers:
+          - k8sobjects/evidence
+          processors:
+          - memory_limiter
+          - transform/evidence
+          - resource/evidence
+          - batch
+          exporters:
+          - otlphttp/logs
   mode: deployment
   replicas: 2
   resources:
@@ -5664,3 +5704,77 @@ spec:
         - name: config
           configMap:
             name: panel-pg-re8ch-primary-vmagent-config
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: job-evidence-observer
+  namespace: supabase-identity
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - pods
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  verbs:
+  - get
+  - list
+  - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: job-evidence-observer
+  namespace: supabase-identity
+subjects:
+- kind: ServiceAccount
+  name: re8ch-event-collector
+  namespace: observability-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: job-evidence-observer
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: job-evidence-observer
+  namespace: re8ch-default
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - pods
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  verbs:
+  - get
+  - list
+  - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: job-evidence-observer
+  namespace: re8ch-default
+subjects:
+- kind: ServiceAccount
+  name: re8ch-event-collector
+  namespace: observability-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: job-evidence-observer
