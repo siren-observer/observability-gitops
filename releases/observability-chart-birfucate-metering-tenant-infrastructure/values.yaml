@@ -25,7 +25,7 @@ tenantPlatform:
     nodeNames:
     - r640
   agentFederation:
-    image: registry.re8ch.com/image/re8ch-ai-operations@sha256:77cff2d86573d72b80051bc6aa46105f8763a99868e204a2a56a938517476625
+    image: registry.re8ch.com/image/re8ch-ai-operations@sha256:7a775cd3f6770666e331849198040797e479ed2b46f63aa235d863d67738cf7f
   provider:
     databaseBindings:
     - database: anysite
@@ -74,7 +74,7 @@ tenantPlatform:
     organizationsURL: https://api.re8ch.com/auth/v2/organizations
     platformSessionURL: ''
     usersURL: https://api.re8ch.com/auth/v2/users
-    image: registry.re8ch.com/image/re8ch-tenant-mcp@sha256:b1aef8ba67bdc9b79f5a736a50b8aa2bb62bdb48c77ba6ca3c596fe451e94408
+    image: registry.re8ch.com/image/re8ch-tenant-mcp@sha256:fb1c635486cb52cdcff636de001300afc9bd3f4db129bbc43512244dcf84567d
   tenantReadinessPath: /readyz
   tenants:
   - byocAllowed: true

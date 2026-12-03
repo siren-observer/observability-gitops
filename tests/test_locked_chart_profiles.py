@@ -38,3 +38,33 @@ def test_changed_chart_values_require_new_locked_render(tmp_path,monkeypatch):
     values.write_text(values.read_text()+'\nunreviewedChange: true\n')
     with pytest.raises(ValueError,match='values digest mismatch'):
         profile.validate_contract(tmp_path/'contracts'/f'{name}.yaml')
+
+def test_broker_forward_promotion_isolated_and_exact_takeover():
+    name='observability-chart-birfucate-metering-agent-federation'
+    image='registry.re8ch.com/image/re8ch-ai-operations@sha256:7a775cd3f6770666e331849198040797e479ed2b46f63aa235d863d67738cf7f'
+    source=list(yaml.safe_load_all((ROOT/'clusters/re8ch/resources.yaml').read_text()))
+    values=next(d for d in source if d and d['kind']=='HelmRelease' and d['metadata']['name']=='birfucate-metering')['spec']['values']['tenantPlatform']
+    assert values['agentFederation']['image']==image
+    assert values['image']==values['provider']['image']
+    assert values['image']!=image
+    release=ROOT/'releases'/name
+    docs=list(yaml.safe_load_all((release/'resources.yaml').read_text()))
+    deployment=next(d for d in docs if d['kind']=='Deployment')
+    assert deployment['metadata']['name']=='agent-federation-controller'
+    container=deployment['spec']['template']['spec']['containers'][0]
+    assert container['image']==image
+    env={e['name']:e for e in container['env']}
+    assert env['GITHUB_COLLABORATION_WEBHOOK_SECRET']['valueFrom']['secretKeyRef']['optional'] is True
+    route=next(d for d in docs if d['kind']=='HTTPRoute')
+    assert '/hooks/github-app' in json.dumps(route)
+    evidence=yaml.safe_load((release/'source.yaml').read_text())['spec']['imageSourceEvidence']
+    assert evidence==[{'image':image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/47216701697','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'fb6d52bc7d3ef72c9042726f59cfebe157557986'}]
+    contract=yaml.safe_load((ROOT/'contracts'/f'{name}.yaml').read_text())
+    assert set(contract['spec']['authorization']['forceConflictObjects'])=={
+        'apps/Deployment/tenant-infrastructure/agent-federation-controller',
+        'cilium.io/CiliumNetworkPolicy/tenant-infrastructure/agent-federation-controller',
+        'gateway.networking.k8s.io/HTTPRoute/tenant-infrastructure/agent-federation-github-webhook'}
+    assert all(d['metadata']['name'] in {'agent-federation-controller','agent-federation-github-webhook'} for d in docs)
+    other=ROOT/'releases/observability-chart-birfucate-metering-tenant-infrastructure/resources.yaml'
+    assert image not in other.read_text()
+    profile.validate_contract(ROOT/'contracts'/f'{name}.yaml')

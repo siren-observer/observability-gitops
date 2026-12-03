@@ -95,10 +95,10 @@ def test_locked_renders_retain_postgresql_provider_source_evidence():
         lock = yaml.safe_load(source.read_text())
         if source.parent.name == AGENT_FEDERATION_RELEASE:
             assert lock["spec"]["imageSourceEvidence"] == [{
-                "image": "registry.re8ch.com/image/re8ch-ai-operations@sha256:77cff2d86573d72b80051bc6aa46105f8763a99868e204a2a56a938517476625",
-                "releaseRun": "https://github.com/re8ch/service-backend/actions/runs/46981816288",
+                "image": "registry.re8ch.com/image/re8ch-ai-operations@sha256:7a775cd3f6770666e331849198040797e479ed2b46f63aa235d863d67738cf7f",
+                "releaseRun": "https://github.com/re8ch/service-backend/actions/runs/47216701697",
                 "sourceRepository": "https://github.com/re8ch/service-backend",
-                "sourceRevision": "200c747eba7cfb9163fbd4d4aa10a0af20438327",
+                "sourceRevision": "fb6d52bc7d3ef72c9042726f59cfebe157557986",
             }]
             continue
         assert lock["spec"]["imageSourceEvidence"] == [{
@@ -188,7 +188,7 @@ def test_agent_federation_release_is_a_bounded_controller_cohort():
     }
     deployment = next(item for item in objects if item["kind"] == "Deployment")
     container = deployment["spec"]["template"]["spec"]["containers"][0]
-    assert container["image"] == "registry.re8ch.com/image/re8ch-ai-operations@sha256:77cff2d86573d72b80051bc6aa46105f8763a99868e204a2a56a938517476625"
+    assert container["image"] == "registry.re8ch.com/image/re8ch-ai-operations@sha256:7a775cd3f6770666e331849198040797e479ed2b46f63aa235d863d67738cf7f"
     assert container["command"] == ["python", "/app/agent_federation_controller.py"]
     env = {item["name"]: item.get("value") for item in container["env"]}
     assert env["HTTP_PROXY"] == env["HTTPS_PROXY"] == (
@@ -217,6 +217,7 @@ def test_agent_federation_release_is_a_bounded_controller_cohort():
         "agent-federation-controller", "agent-federation-github-webhook",
     ]
     assert contract["spec"]["authorization"]["forceConflictObjects"] == [
+        "apps/Deployment/tenant-infrastructure/agent-federation-controller",
         "cilium.io/CiliumNetworkPolicy/tenant-infrastructure/agent-federation-controller",
         "gateway.networking.k8s.io/HTTPRoute/tenant-infrastructure/agent-federation-github-webhook",
     ]

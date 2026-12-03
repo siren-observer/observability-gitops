@@ -26,8 +26,8 @@ postgresql_provider_release='observability-chart-birfucate-metering-postgresql-p
 postgresql_provider_identity='apps/Deployment/tenant-infrastructure/postgresql-provider'
 ai_operations_image='registry.re8ch.com/image/re8ch-ai-operations@sha256:77cff2d86573d72b80051bc6aa46105f8763a99868e204a2a56a938517476625'
 ai_operations_evidence={'image':ai_operations_image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/46981816288','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'200c747eba7cfb9163fbd4d4aa10a0af20438327'}
-agent_federation_image=ai_operations_image
-agent_federation_evidence=ai_operations_evidence
+agent_federation_image='registry.re8ch.com/image/re8ch-ai-operations@sha256:7a775cd3f6770666e331849198040797e479ed2b46f63aa235d863d67738cf7f'
+agent_federation_evidence={'image':agent_federation_image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/47216701697','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'fb6d52bc7d3ef72c9042726f59cfebe157557986'}
 agent_federation_release='observability-chart-birfucate-metering-agent-federation'
 agent_federation_identities={
  'apps/Deployment/tenant-infrastructure/agent-federation-controller',
@@ -46,9 +46,9 @@ tenant_mcp_identities={
  'apps/Deployment/tenant-infrastructure/tenant-api',
  'gateway.networking.k8s.io/HTTPRoute/tenant-infrastructure/tenant-plugin-mcp',
 }
-tenant_mcp_image='registry.re8ch.com/image/re8ch-tenant-mcp@sha256:b1aef8ba67bdc9b79f5a736a50b8aa2bb62bdb48c77ba6ca3c596fe451e94408'
-tenant_mcp_release_run='https://github.com/re8ch/service-backend/actions/runs/47196553701'
-tenant_mcp_source_revision='adbdf1fe969f3dead439ae8984b50a13b88079ab'
+tenant_mcp_image='registry.re8ch.com/image/re8ch-tenant-mcp@sha256:fb1c635486cb52cdcff636de001300afc9bd3f4db129bbc43512244dcf84567d'
+tenant_mcp_release_run='https://github.com/re8ch/service-backend/actions/runs/47220627592'
+tenant_mcp_source_revision='cd248dea9991f93662117ebc0ead98aa260bc81b'
 source_docs=[d for d in yaml.safe_load_all((root/'clusters/re8ch/resources.yaml').read_text()) if d]
 oci={d['metadata']['name']:d['spec'] for d in source_docs if d['kind']=='OCIRepository'}
 images={'registry.k8s.io/pause:3.10.1':'registry.k8s.io/pause@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c','ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.153.0':'ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator@sha256:71c80734e698e0a38039aeb5a6fad7129ca68eaa31eb262752c1e5015b319a24','victoriametrics/operator:v0.74.0':'docker.io/victoriametrics/operator@sha256:c4fde419a4f03c7c45d7ee554e7039c12c75af161f7f7e1baef1b343015e3df9'}
@@ -130,7 +130,7 @@ for hr in source_docs:
    source.update({'chart':chart_ref,'chartDigest':chart_digest} if hn=='birfucate-metering' else {'chartOCI':chart_ref})
    inventory=sorted(object_identity(d) for d in objects)
    force_conflicts=[object_identity(d) for d in objects if allow_force and d['kind'] not in {'Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'}]
-   if name==agent_federation_release:force_conflicts=['cilium.io/CiliumNetworkPolicy/tenant-infrastructure/agent-federation-controller','gateway.networking.k8s.io/HTTPRoute/tenant-infrastructure/agent-federation-github-webhook']
+   if name==agent_federation_release:force_conflicts=['apps/Deployment/tenant-infrastructure/agent-federation-controller','cilium.io/CiliumNetworkPolicy/tenant-infrastructure/agent-federation-controller','gateway.networking.k8s.io/HTTPRoute/tenant-infrastructure/agent-federation-github-webhook']
    contract={'apiVersion':'delivery.re8ch.com/v1alpha1','kind':'ReleaseContract','metadata':{'name':name},'spec':{'authorityDomain':'observability-metering','target':{'cluster':'re8ch','namespace':namespace},'source':source,'provenance':{'repository':REPOSITORY,'workflow':WORKFLOW,'ref':'refs/heads/main','environment':ENVIRONMENT,'audience':AUDIENCE,'signer':SIGNER,'issuer':'https://token.actions.githubusercontent.com'},'authorization':{'fieldManager':'re8ch-release/'+name,'resources':sorted({(d['apiVersion'].split('/')[0] if '/' in d['apiVersion'] else 'core')+'/'+d['kind'] for d in objects}),'objectNames':sorted({d['metadata']['name'] for d in objects}),'allowClusterScoped':False,'requireExisting':name!=agent_federation_release,'forceConflictObjects':force_conflicts},'inventory':{'digest':digest(canonical(inventory))},'lifecycle':{'prune':False,'healthTimeoutSeconds':300,'protectedKinds':['Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'],'deletionAllowlist':[]}}}
    compile_bundle(contract,body)
    (root/'contracts'/f'{name}.yaml').write_text(yaml.safe_dump(contract,sort_keys=False))
