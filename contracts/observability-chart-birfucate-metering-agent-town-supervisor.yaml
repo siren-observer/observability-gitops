@@ -14,7 +14,7 @@ spec:
     path: releases/observability-chart-birfucate-metering-agent-town-supervisor
     values:
     - path: releases/observability-chart-birfucate-metering-agent-town-supervisor/values.yaml
-      digest: sha256:deae9d758333b7788599bf582e28e52584425085bd9c7eaa888f22fb2999b38b
+      digest: sha256:c7e15f9f37694c02e9f5932ce1ec6efdee3f19296d621e06008221e4da888a09
     chart: clusters/re8ch/charts/birfucate-metering
     chartDigest: sha256:ee8fad1b1bd6c0cee982742f507d5494ebbdac7ce8a049725a7b83700920ee4c
   provenance:

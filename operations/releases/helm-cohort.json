@@ -1793,7 +1793,7 @@
   {
     "release": "observability-chart-birfucate-metering-tenant-infrastructure",
     "helmRelease": "birfucate-metering",
-    "objects": 1,
+    "objects": 2,
     "deferred": []
   },
   {
