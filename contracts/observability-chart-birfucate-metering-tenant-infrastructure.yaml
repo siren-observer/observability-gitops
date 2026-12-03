@@ -14,7 +14,7 @@ spec:
     path: releases/observability-chart-birfucate-metering-tenant-infrastructure
     values:
     - path: releases/observability-chart-birfucate-metering-tenant-infrastructure/values.yaml
-      digest: sha256:c7e15f9f37694c02e9f5932ce1ec6efdee3f19296d621e06008221e4da888a09
+      digest: sha256:05d2e21d65af20924d4ccc2fa9a332f20952246a58353ff702978fbd42aab969
     chart: clusters/re8ch/charts/birfucate-metering
     chartDigest: sha256:ee8fad1b1bd6c0cee982742f507d5494ebbdac7ce8a049725a7b83700920ee4c
   provenance:
