@@ -938,6 +938,7 @@ spec:
               app.kubernetes.io/name: re8ch-event-collector-collector
           topologyKey: kubernetes.io/hostname
         weight: 100
+      requiredDuringSchedulingIgnoredDuringExecution: null
   config:
     exporters:
       otlphttp/logs:
