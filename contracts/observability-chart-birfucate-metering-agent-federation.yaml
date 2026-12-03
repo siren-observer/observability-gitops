@@ -40,6 +40,7 @@ spec:
     allowClusterScoped: false
     requireExisting: false
     forceConflictObjects:
+    - cilium.io/CiliumNetworkPolicy/tenant-infrastructure/agent-federation-controller
     - gateway.networking.k8s.io/HTTPRoute/tenant-infrastructure/agent-federation-github-webhook
   inventory:
     digest: sha256:47697c9605fd6fc02a0eb692fd9350d4deb361a6d6f06f3db2ec0ee0a81a1e0d
