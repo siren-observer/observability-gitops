@@ -375,7 +375,7 @@ spec:
   - kind: TenantServiceInstance
     name: mcp-catalog-runtime
     reason: platform-bootstrap
-  chartDigest: sha256:6961f7e94f2226bb6172f0b740a82b28db4b35ce4d93c172f90a9d33ca4eb3bb
+  chartDigest: sha256:f749f3b59348d1ea22f5f1884a762afe4d4f6c649ad79c3d01b08a2742fc676f
   valuesFromEvidence:
     configMap: flux-observability-system/tenant-mcp-image
     key: image
