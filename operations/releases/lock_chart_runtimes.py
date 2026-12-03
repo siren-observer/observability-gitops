@@ -46,9 +46,9 @@ tenant_mcp_identities={
  'apps/Deployment/tenant-infrastructure/tenant-api',
  'gateway.networking.k8s.io/HTTPRoute/tenant-infrastructure/tenant-plugin-mcp',
 }
-tenant_mcp_image='registry.re8ch.com/image/re8ch-tenant-mcp@sha256:b1aef8ba67bdc9b79f5a736a50b8aa2bb62bdb48c77ba6ca3c596fe451e94408'
-tenant_mcp_release_run='https://github.com/re8ch/service-backend/actions/runs/47196553701'
-tenant_mcp_source_revision='adbdf1fe969f3dead439ae8984b50a13b88079ab'
+tenant_mcp_image='registry.re8ch.com/image/re8ch-tenant-mcp@sha256:fb1c635486cb52cdcff636de001300afc9bd3f4db129bbc43512244dcf84567d'
+tenant_mcp_release_run='https://github.com/re8ch/service-backend/actions/runs/47220627592'
+tenant_mcp_source_revision='cd248dea9991f93662117ebc0ead98aa260bc81b'
 source_docs=[d for d in yaml.safe_load_all((root/'clusters/re8ch/resources.yaml').read_text()) if d]
 oci={d['metadata']['name']:d['spec'] for d in source_docs if d['kind']=='OCIRepository'}
 images={'registry.k8s.io/pause:3.10.1':'registry.k8s.io/pause@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c','ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.153.0':'ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator@sha256:71c80734e698e0a38039aeb5a6fad7129ca68eaa31eb262752c1e5015b319a24','victoriametrics/operator:v0.74.0':'docker.io/victoriametrics/operator@sha256:c4fde419a4f03c7c45d7ee554e7039c12c75af161f7f7e1baef1b343015e3df9'}
