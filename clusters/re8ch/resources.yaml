@@ -3510,11 +3510,13 @@ spec:
             - b1-wsl-zt
             - r640
     podAntiAffinity:
-      requiredDuringSchedulingIgnoredDuringExecution:
-      - labelSelector:
-          matchLabels:
-            app.kubernetes.io/name: re8ch-event-collector-collector
-        topologyKey: kubernetes.io/hostname
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: re8ch-event-collector-collector
+          topologyKey: kubernetes.io/hostname
   config:
     exporters:
       otlphttp/logs:
