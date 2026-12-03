@@ -9,13 +9,13 @@ spec:
   namespace: tenant-infrastructure
   releaseNamespace: observability-ai
   values: values.yaml
-  valuesDigest: sha256:926c226b63bac0327be31df05066c2128d6e3243497846efcd973c448c25e74b
+  valuesDigest: sha256:9b0ff35b9a3d881f0fc46030b032cd9a76979914015c57956868ebace069234a
   renderedResources: resources.yaml
   renderedResourcesDigest: sha256:e1b4faeadd60826126272016962dd4465a75811dea6b4e61cb29c84918406386
   helmRelease:
     namespace: flux-observability-system
     name: birfucate-metering
-  helmDeclarationDigest: sha256:26e5ccb2d2db65774302921def553aae05fbd37c72347c51b4da57922fb88aed
+  helmDeclarationDigest: sha256:f6fb5a16661399f57f5555c6bed3dd59a5e34a0950de6e8fe28f38b9172d7a5b
   imagePins:
     registry.k8s.io/pause:3.10.1: registry.k8s.io/pause@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
     ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.153.0: ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator@sha256:71c80734e698e0a38039aeb5a6fad7129ca68eaa31eb262752c1e5015b319a24

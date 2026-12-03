@@ -162,7 +162,8 @@ def test_production_activation_enables_user_collaboration_and_closes_bootstrap_w
     allowed = json.loads(modules['data']['modules.json'])['backends']['native']['allowed']
     assert not {k for k in allowed if 'stalwart' in k}
     dep = next(d for d in locked if d['kind'] == 'Deployment' and d['metadata']['name'] == 'tenant-api')
-    env = {e['name']: e.get('value') for e in dep['spec']['template']['spec']['containers'][0]['env']}
+    env_entries = {e['name']: e for e in dep['spec']['template']['spec']['containers'][0]['env']}
+    env = {name: entry.get('value') for name, entry in env_entries.items()}
     assert env['COLLABORATION_ENABLED'] == 'true'
     assert env['STALWART_URL'] == 'https://id.re8ch.com'
     assert env['STALWART_CONNECT_URL'] == 'http://stalwart.mail-system.svc.cluster.local:8080'
@@ -180,7 +181,11 @@ def test_production_activation_enables_user_collaboration_and_closes_bootstrap_w
         '/tenant-plugin/mcp', '/.well-known/oauth-protected-resource/tenant-plugin/mcp',
         '/tenant-native/doubao',
     }
-    assert {'DOUBAO_APP_ID', 'DOUBAO_APP_SECRET', 'DOUBAO_TOKEN_ENCRYPTION_KEY'}.isdisjoint(env)
+    assert env['DOUBAO_APP_ID'] == 'db_app_9kIh7uE'
+    assert env_entries['DOUBAO_APP_SECRET']['valueFrom']['secretKeyRef'] == {
+        'name': 'tenant-doubao-auth', 'key': 'app-secret', 'optional': False}
+    assert env_entries['DOUBAO_TOKEN_ENCRYPTION_KEY']['valueFrom']['secretKeyRef'] == {
+        'name': 'tenant-doubao-auth', 'key': 'token-encryption-key', 'optional': False}
     assert all(rule['backendRefs'] == [{'name': 'tenant-api', 'port': 80}]
                for rule in plugin_route['spec']['rules'])
     assert not any(d['kind'] in {'Secret', 'Role', 'RoleBinding', 'Namespace'} for d in locked)
