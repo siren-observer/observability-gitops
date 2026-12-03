@@ -3517,6 +3517,7 @@ spec:
             matchLabels:
               app.kubernetes.io/name: re8ch-event-collector-collector
           topologyKey: kubernetes.io/hostname
+      requiredDuringSchedulingIgnoredDuringExecution: null
   config:
     exporters:
       otlphttp/logs:
