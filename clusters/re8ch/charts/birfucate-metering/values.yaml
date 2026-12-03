@@ -37,6 +37,12 @@ tenantPlatform:
     organizationsURL: ""
     usersURL: ""
     openAIAppsChallengeToken: ""
+    doubaoAuth:
+      enabled: false
+      appID: ""
+      credentialSecret: tenant-doubao-auth
+      appSecretKey: app-secret
+      tokenEncryptionKey: token-encryption-key
     # Enable only after scoped provider OAuth and the isolated credential image
     # have been verified. Evidence references are reviewed release prerequisites.
     collaboration:

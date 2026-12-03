@@ -53,6 +53,12 @@ tenantPlatform:
     required: false
   tenantAPI:
     enabled: true
+    doubaoAuth:
+      enabled: true
+      appID: db_app_9kIh7uE
+      credentialSecret: tenant-doubao-auth
+      appSecretKey: app-secret
+      tokenEncryptionKey: token-encryption-key
     stalwartBootstrapEnabled: false
     collaboration:
       enabled: true

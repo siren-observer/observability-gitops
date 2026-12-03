@@ -44,6 +44,17 @@
             "usersURL": {"type": "string", "pattern": "^$|^https?://[^ ]+$"},
             "organizationsURL": {"type": "string", "pattern": "^$|^https?://[^ ]+$"},
             "platformSessionURL": {"type": "string", "pattern": "^$|^https?://[^ ]+$"},
+            "doubaoAuth": {
+              "type": "object", "additionalProperties": false,
+              "required": ["enabled", "appID", "credentialSecret", "appSecretKey", "tokenEncryptionKey"],
+              "properties": {
+                "enabled": {"type": "boolean"},
+                "appID": {"type": "string", "pattern": "^$|^db_app_[A-Za-z0-9]+$"},
+                "credentialSecret": {"type": "string", "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"},
+                "appSecretKey": {"type": "string", "pattern": "^[A-Za-z0-9._-]+$"},
+                "tokenEncryptionKey": {"type": "string", "pattern": "^[A-Za-z0-9._-]+$"}
+              }
+            },
             "image": {"type": "string", "pattern": "@sha256:[a-f0-9]{64}$|IMAGE_REQUIRES_VERIFIED_DIGEST$"}
           }
         },

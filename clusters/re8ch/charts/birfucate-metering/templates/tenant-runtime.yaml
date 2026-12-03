@@ -252,6 +252,21 @@ spec:
             - {name: DYNAMIC_SKILL_DB, value: /var/lib/tenant-platform/dynamic-skills.db}
             - {name: DYNAMIC_SKILL_ADMIN_TOKEN, valueFrom: {secretKeyRef: {name: admin-vmcp-backend-auth, key: token}}}
             - {name: ADMIN_LISTEN_PORT, value: "19450"}
+            {{- if .Values.tenantPlatform.tenantAPI.doubaoAuth.enabled }}
+            - {name: DOUBAO_APP_ID, value: {{ required "tenantPlatform.tenantAPI.doubaoAuth.appID is required when Doubao auth is enabled" .Values.tenantPlatform.tenantAPI.doubaoAuth.appID | quote }}}
+            - name: DOUBAO_APP_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.tenantPlatform.tenantAPI.doubaoAuth.credentialSecret | quote }}
+                  key: {{ .Values.tenantPlatform.tenantAPI.doubaoAuth.appSecretKey | quote }}
+                  optional: false
+            - name: DOUBAO_TOKEN_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.tenantPlatform.tenantAPI.doubaoAuth.credentialSecret | quote }}
+                  key: {{ .Values.tenantPlatform.tenantAPI.doubaoAuth.tokenEncryptionKey | quote }}
+                  optional: false
+            {{- end }}
             {{- end }}
           ports:
             - {name: http, containerPort: 19448}
@@ -337,6 +352,11 @@ spec:
     - matches: [{path: {type: Exact, value: /tenant-plugin/mcp}}]
       backendRefs: [{name: tenant-api, port: 80}]
     - matches: [{path: {type: Exact, value: /.well-known/oauth-protected-resource/tenant-plugin/mcp}}]
+      backendRefs: [{name: tenant-api, port: 80}]
+    - matches: [{path: {type: PathPrefix, value: /tenant-native/doubao}}]
+      filters:
+        - type: URLRewrite
+          urlRewrite: {path: {type: ReplacePrefixMatch, replacePrefixMatch: /doubao}}
       backendRefs: [{name: tenant-api, port: 80}]
 ---
 apiVersion: gateway.networking.k8s.io/v1
