@@ -52,8 +52,9 @@ spec:
             - {name: GITHUB_FEDERATION_WEBHOOK_SECRET, valueFrom: {secretKeyRef: {name: agent-federation-webhook, key: secret, optional: true}}}
             - {name: AGENT_FEDERATION_REPOSITORIES, value: "re8ch/service-backend"}
             - {name: AGENT_FEDERATION_INTAKE_LABEL, value: agent-town}
-            - {name: HTTP_PROXY, value: "http://10.181.22.128:17891"}
-            - {name: HTTPS_PROXY, value: "http://10.181.22.128:17891"}
+            - {name: AGENT_FEDERATION_DISPATCH_CONCURRENCY, value: "8"}
+            - {name: HTTP_PROXY, value: "http://identity-egress-gitops-headless.egress-fabric.svc.cluster.local:17893"}
+            - {name: HTTPS_PROXY, value: "http://identity-egress-gitops-headless.egress-fabric.svc.cluster.local:17893"}
             - {name: NO_PROXY, value: "127.0.0.1,localhost,::1,.svc,.svc.cluster.local,.cluster.local,10.0.0.0/8,100.64.0.0/10,172.16.0.0/12,192.168.0.0/16"}
           ports: [{name: http, containerPort: 8080}]
           startupProbe: {httpGet: {path: /healthz, port: http}, failureThreshold: 30, periodSeconds: 2}
@@ -97,10 +98,13 @@ spec:
       ports: [{port: 3000, protocol: TCP}]
     - to:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
-          podSelector: {matchLabels: {k8s-app: kube-dns}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: advanced-fabric-doh}}
+        - ipBlock: {cidr: 10.43.0.10/32}
       ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
     - to: [{ipBlock: {cidr: 10.43.0.1/32}}]
       ports: [{port: 443, protocol: TCP}]
-    - to: [{ipBlock: {cidr: 10.181.22.128/32}}]
-      ports: [{port: 17891, protocol: TCP}]
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: egress-fabric}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: identity-egress}}
+      ports: [{port: 17893, protocol: TCP}]
 {{- end }}

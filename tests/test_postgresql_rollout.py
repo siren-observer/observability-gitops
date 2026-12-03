@@ -183,16 +183,26 @@ def test_agent_federation_release_is_a_bounded_controller_cohort():
     assert container["image"] == AI_IMAGE
     assert container["command"] == ["python", "/app/agent_federation_controller.py"]
     env = {item["name"]: item.get("value") for item in container["env"]}
-    assert env["HTTP_PROXY"] == "http://10.181.22.128:17891"
-    assert env["HTTPS_PROXY"] == "http://10.181.22.128:17891"
+    assert env["HTTP_PROXY"] == env["HTTPS_PROXY"] == (
+        "http://identity-egress-gitops-headless.egress-fabric.svc.cluster.local:17893"
+    )
+    assert env["AGENT_FEDERATION_DISPATCH_CONCURRENCY"] == "8"
     assert ".svc.cluster.local" in env["NO_PROXY"]
     policy = next(item for item in objects if item["kind"] == "NetworkPolicy")
     assert policy["apiVersion"] == "networking.k8s.io/v1"
     assert policy["spec"]["policyTypes"] == ["Ingress", "Egress"]
     egress = policy["spec"]["egress"]
-    assert {rule["to"][0]["ipBlock"]["cidr"] for rule in egress if "ipBlock" in rule["to"][0]} == {
-        "10.43.0.1/32", "10.181.22.128/32",
-    }
+    assert {
+        target["ipBlock"]["cidr"]
+        for rule in egress for target in rule["to"] if "ipBlock" in target
+    } == {"10.43.0.1/32", "10.43.0.10/32"}
+    assert any(
+        target.get("namespaceSelector", {}).get("matchLabels", {}).get(
+            "kubernetes.io/metadata.name") == "egress-fabric"
+        and target.get("podSelector", {}).get("matchLabels", {}).get(
+            "app.kubernetes.io/name") == "identity-egress"
+        for rule in egress for target in rule["to"]
+    )
     assert "0.0.0.0/0" not in yaml.safe_dump(policy)
 
     contract = yaml.safe_load((ROOT / "contracts" / f"{AGENT_FEDERATION_RELEASE}.yaml").read_text())
