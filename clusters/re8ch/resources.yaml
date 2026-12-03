@@ -2651,7 +2651,7 @@ spec:
       tenantAPI:
         enabled: true
         doubaoAuth:
-          enabled: true
+          enabled: false
           appID: db_app_9kIh7uE
           credentialSecret: tenant-doubao-auth
           appSecretKey: app-secret
