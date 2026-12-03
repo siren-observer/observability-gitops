@@ -66,7 +66,7 @@ spec:
           type: RuntimeDefault
       containers:
       - name: runtime
-        image: registry.re8ch.com/image/re8ch-tenant-mcp@sha256:20813f5bcb9cded3fa7501aee0f9b7578cf5dd3473ca4783e0ab0b6f703002ac
+        image: registry.re8ch.com/image/re8ch-tenant-mcp@sha256:b1aef8ba67bdc9b79f5a736a50b8aa2bb62bdb48c77ba6ca3c596fe451e94408
         imagePullPolicy: IfNotPresent
         envFrom:
         - secretRef:
