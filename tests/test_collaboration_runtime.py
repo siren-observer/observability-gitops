@@ -180,14 +180,7 @@ def test_production_activation_enables_user_collaboration_and_closes_bootstrap_w
         '/tenant-plugin/mcp', '/.well-known/oauth-protected-resource/tenant-plugin/mcp',
         '/tenant-native/doubao',
     }
-    assert env['DOUBAO_APP_ID'] == 'db_app_9kIh7uE'
-    env_entries = {entry['name']: entry for entry in dep['spec']['template']['spec']['containers'][0]['env']}
-    assert env_entries['DOUBAO_APP_SECRET']['valueFrom']['secretKeyRef'] == {
-        'name': 'tenant-doubao-auth', 'key': 'app-secret', 'optional': False,
-    }
-    assert env_entries['DOUBAO_TOKEN_ENCRYPTION_KEY']['valueFrom']['secretKeyRef'] == {
-        'name': 'tenant-doubao-auth', 'key': 'token-encryption-key', 'optional': False,
-    }
+    assert {'DOUBAO_APP_ID', 'DOUBAO_APP_SECRET', 'DOUBAO_TOKEN_ENCRYPTION_KEY'}.isdisjoint(env)
     assert all(rule['backendRefs'] == [{'name': 'tenant-api', 'port': 80}]
                for rule in plugin_route['spec']['rules'])
     assert not any(d['kind'] in {'Secret', 'Role', 'RoleBinding', 'Namespace'} for d in locked)
