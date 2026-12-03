@@ -25,6 +25,16 @@ rules:
   - patch
   - update
 - apiGroups:
+  - cilium.io
+  resources:
+  - ciliumnetworkpolicies
+  resourceNames:
+  - agent-federation-controller
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
   - ''
   resources:
   - configmaps

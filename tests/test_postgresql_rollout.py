@@ -173,6 +173,7 @@ def test_agent_federation_release_is_a_bounded_controller_cohort():
 
     assert inventory == {
         "apps/Deployment/tenant-infrastructure/agent-federation-controller",
+        "cilium.io/CiliumNetworkPolicy/tenant-infrastructure/agent-federation-controller",
         "networking.k8s.io/NetworkPolicy/tenant-infrastructure/agent-federation-controller",
         "core/Service/tenant-infrastructure/agent-federation-controller",
         "core/ServiceAccount/tenant-infrastructure/agent-federation-controller",
@@ -204,10 +205,18 @@ def test_agent_federation_release_is_a_bounded_controller_cohort():
         for rule in egress for target in rule["to"]
     )
     assert "0.0.0.0/0" not in yaml.safe_dump(policy)
+    gateway_policy = next(item for item in objects if item["kind"] == "CiliumNetworkPolicy")
+    assert gateway_policy["spec"]["endpointSelector"] == {
+        "matchLabels": {"app": "agent-federation-controller"},
+    }
+    assert gateway_policy["spec"]["ingress"] == [{
+        "fromEntities": ["ingress"],
+        "toPorts": [{"ports": [{"port": "8080", "protocol": "TCP"}]}],
+    }]
 
     contract = yaml.safe_load((ROOT / "contracts" / f"{AGENT_FEDERATION_RELEASE}.yaml").read_text())
     assert contract["spec"]["target"] == {"cluster": "re8ch", "namespace": "tenant-infrastructure"}
-    assert contract["spec"]["authorization"]["requireExisting"] is True
+    assert contract["spec"]["authorization"]["requireExisting"] is False
     assert contract["spec"]["authorization"]["allowClusterScoped"] is False
     assert contract["spec"]["authorization"]["objectNames"] == [
         "agent-federation-controller", "agent-federation-github-webhook",

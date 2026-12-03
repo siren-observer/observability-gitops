@@ -107,4 +107,14 @@ spec:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: egress-fabric}}
           podSelector: {matchLabels: {app.kubernetes.io/name: identity-egress}}
       ports: [{port: 17893, protocol: TCP}]
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata: {name: agent-federation-controller, namespace: tenant-infrastructure}
+spec:
+  endpointSelector: {matchLabels: {app: agent-federation-controller}}
+  ingress:
+    - fromEntities: [ingress]
+      toPorts:
+        - ports: [{port: "8080", protocol: TCP}]
 {{- end }}

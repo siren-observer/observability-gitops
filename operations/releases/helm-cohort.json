@@ -1805,7 +1805,7 @@
   {
     "release": "observability-chart-birfucate-metering-agent-federation",
     "helmRelease": "birfucate-metering",
-    "objects": 5,
+    "objects": 6,
     "deferred": [
       {
         "kind": "ClusterRole",
