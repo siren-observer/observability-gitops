@@ -7,14 +7,19 @@ registry content digest. Updating those pins is an explicit reviewed change.
 Remaining bootstrap objects are recorded by identity without Secret payloads.
 """
 from pathlib import Path
-import yaml,json,hashlib,subprocess,tempfile,sys
+import argparse,yaml,json,hashlib,subprocess,tempfile,sys
 root=Path(__file__).resolve().parents[2];sys.path.insert(0,str(root/'operations/releases'))
 from unified_bundle import canonical,digest,compile_bundle,object_identity
 from profile import REPOSITORY,WORKFLOW,ENVIRONMENT,AUDIENCE,SIGNER,GROUP
 from operation_materialize import state_configmap_name
 from compile_domain import PLURALS,CUSTOM_TYPES
+from bounded_release import merge_bounded_ledger
 cache_context=tempfile.TemporaryDirectory(prefix='observability-chart-render-')
 chart_cache=Path(cache_context.name)
+tenant_mcp_release='observability-chart-birfucate-metering-tenant-infrastructure'
+parser=argparse.ArgumentParser()
+parser.add_argument('--release',choices=[tenant_mcp_release])
+requested_release=parser.parse_args().release
 postgresql_provider_image='registry.re8ch.com/image/re8ch-postgresql-provider@sha256:740dc318d8df8347ad73dffe198f4a33d26806132fed967b019f19b9e7171ab8'
 postgresql_provider_evidence={'image':postgresql_provider_image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/46268130589','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'1ad27ccec951717b92f7afb51313286e727a3d23'}
 postgresql_provider_release='observability-chart-birfucate-metering-postgresql-provider'
@@ -53,26 +58,29 @@ def replace_images(v):
    else:replace_images(c)
  elif isinstance(v,list):
   for c in v:replace_images(c)
-selected=['incidentrelay','re8ch-opentelemetry-operator','victoria-metrics-operator','birfucate-metering'];ledger=[];access=[]
+selected=(['birfucate-metering'] if requested_release else ['incidentrelay','re8ch-opentelemetry-operator','victoria-metrics-operator','birfucate-metering']);ledger=[];access=[]
 for hr in source_docs:
  if hr['kind']!='HelmRelease' or hr['metadata']['name'] not in selected:continue
  hn=hr['metadata']['name'];spec=hr['spec'];namespace=spec['targetNamespace'];name='observability-chart-'+hn
- p=root/'releases'/name;p.mkdir(parents=True,exist_ok=True)
+ p=root/'releases'/name
+ if not requested_release:p.mkdir(parents=True,exist_ok=True)
  values=spec.get('values',{}).copy()
  if hn=='birfucate-metering':
   values=json.loads(json.dumps(values));values.setdefault('tenantPlatform',{}).setdefault('tenantAPI',{})['image']=tenant_mcp_image
   if values['tenantPlatform']['image'] != ai_operations_image or values['tenantPlatform']['provider']['image'] != ai_operations_image:raise ValueError('AI operations images differ from reviewed source evidence')
   if values['tenantPlatform']['postgresqlProvider']['image'] != postgresql_provider_image:raise ValueError('PostgreSQL provider image differs from reviewed source evidence')
- values_bytes=yaml.safe_dump(values,sort_keys=False).encode();(p/'values.yaml').write_bytes(values_bytes)
+ values_bytes=yaml.safe_dump(values,sort_keys=False).encode()
+ values_path=(chart_cache/f'{hn}-values.yaml') if requested_release else (p/'values.yaml')
+ values_path.write_bytes(values_bytes)
  if hn=='birfucate-metering':
   chart=root/'clusters/re8ch/charts/birfucate-metering';chart_ref='clusters/re8ch/charts/birfucate-metering';chart_digest=treehash(chart);version=yaml.safe_load((chart/'Chart.yaml').read_text())['version']
-  raw=subprocess.check_output(['helm','template',spec.get('releaseName',hn),str(chart),'--namespace',namespace,'--kube-version','1.35.0','--include-crds','-f',str(p/'values.yaml')],text=True)
+  raw=subprocess.check_output(['helm','template',spec.get('releaseName',hn),str(chart),'--namespace',namespace,'--kube-version','1.35.0','--include-crds','-f',str(values_path)],text=True)
  else:
   src=oci[spec['chartRef']['name']];chart_ref=src['url']+'@'+src['ref']['digest'];chart_digest=src['ref']['digest']
   subprocess.run(['helm','pull',chart_ref,'--destination',str(chart_cache)],check=True)
   chart=next(chart_cache.glob(src['url'].split('/')[-1]+'@*.tgz'))
   version=yaml.safe_load(subprocess.check_output(['helm','show','chart',str(chart)],text=True))['version']
-  raw=subprocess.check_output(['helm','template',spec.get('releaseName',hn),str(chart),'--namespace',namespace,'--include-crds','-f',str(p/'values.yaml')],text=True)
+  raw=subprocess.check_output(['helm','template',spec.get('releaseName',hn),str(chart),'--namespace',namespace,'--include-crds','-f',str(values_path)],text=True)
  if spec.get('postRenderers'):
   with tempfile.TemporaryDirectory() as td:
    t=Path(td);(t/'resources.yaml').write_text(raw)
@@ -109,6 +117,7 @@ for hr in source_docs:
    if {object_identity(d) for d in agent_town_supervisor} != agent_town_supervisor_identities:raise ValueError('Agent Town supervisor release differs from its bounded inventory')
    cohorts=[(name,tenant_mcp,True),(postgresql_provider_release,provider,False),(agent_federation_release,agent_federation,False),(agent_town_supervisor_release,agent_town_supervisor,False)]
   for name,objects,allow_force in cohorts:
+   if requested_release and name!=requested_release:continue
    p=root/'releases'/name;p.mkdir(parents=True,exist_ok=True);(p/'values.yaml').write_bytes(values_bytes)
    objects.sort(key=object_identity)
    body=yaml.safe_dump_all(objects,sort_keys=False,explicit_start=True).encode();(p/'resources.yaml').write_bytes(body)
@@ -127,4 +136,8 @@ for hr in source_docs:
    (p/'source.yaml').write_text(yaml.safe_dump(lock,sort_keys=False))
    ledger.append({'release':name,'helmRelease':hn,'objects':len(objects),'deferred':cohort_deferred})
    print(name,len(objects),'runtime objects',len(cohort_deferred),'platform-owned')
-(root/'operations/releases/helm-cohort.json').write_text(json.dumps(ledger,indent=2)+'\n')
+ledger_path=root/'operations/releases/helm-cohort.json'
+if requested_release:
+ existing=json.loads(ledger_path.read_text())
+ ledger=merge_bounded_ledger(existing,ledger,requested_release)
+ledger_path.write_text(json.dumps(ledger,indent=2)+'\n')
