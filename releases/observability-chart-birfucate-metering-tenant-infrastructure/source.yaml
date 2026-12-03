@@ -9,19 +9,19 @@ spec:
   namespace: tenant-infrastructure
   releaseNamespace: observability-ai
   values: values.yaml
-  valuesDigest: sha256:233e5b0344ec59e11ffb498c611dcb4fe0ee2ad92bcd61df42c9aaa15be846f9
+  valuesDigest: sha256:94d26cc3647a5b9a55f6afae984ee25b5175f300f973fbe801a6626ad117f410
   renderedResources: resources.yaml
   renderedResourcesDigest: sha256:78fcff75ed19dfd87166cfa8a4e2b5de78dcc9baab9dc33fb83dcccdbaa0405a
   helmRelease:
     namespace: flux-observability-system
     name: birfucate-metering
-  helmDeclarationDigest: sha256:524c0d4fd9801fed4559e879f7dce9e4149df4b112fcb07e007a9e954ff875b1
+  helmDeclarationDigest: sha256:f28bf18019de94db85a2b91d63154cb242b1a261d75900a7665d356e43bcaeae
   imagePins:
     registry.k8s.io/pause:3.10.1: registry.k8s.io/pause@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
     ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.153.0: ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator@sha256:71c80734e698e0a38039aeb5a6fad7129ca68eaa31eb262752c1e5015b319a24
     victoriametrics/operator:v0.74.0: docker.io/victoriametrics/operator@sha256:c4fde419a4f03c7c45d7ee554e7039c12c75af161f7f7e1baef1b343015e3df9
   deferred: []
-  chartDigest: sha256:555579a5bf0f1ffe72305908ccc9dfa728b7555cdfeb6d25a7ffaeae6041684d
+  chartDigest: sha256:ed33f6b81f38d50f15e3adbfa91b347410889be6d104f174f87e39613f18c4b3
   valuesFromEvidence:
     configMap: flux-observability-system/tenant-mcp-image
     key: image

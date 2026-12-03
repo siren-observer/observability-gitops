@@ -2621,6 +2621,8 @@ spec:
       placement:
         nodeNames:
         - r640
+      agentFederation:
+        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:f2b0543b64876d046764fec246745c8823c3046208a22165b87e6a7e422c60e5
       provider:
         databaseBindings:
         - database: anysite

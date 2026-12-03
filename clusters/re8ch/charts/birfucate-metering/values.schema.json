@@ -47,6 +47,10 @@
             "image": {"type": "string", "pattern": "@sha256:[a-f0-9]{64}$|IMAGE_REQUIRES_VERIFIED_DIGEST$"}
           }
         },
+        "agentFederation": {
+          "type": "object", "additionalProperties": false, "required": ["image"],
+          "properties": {"image": {"type": "string", "pattern": "^$|@sha256:[a-f0-9]{64}$"}}
+        },
         "provider": {
           "type": "object", "additionalProperties": false, "required": ["enabled", "image"],
           "properties": {"enabled": {"type": "boolean"}, "image": {"type": "string", "pattern": "@sha256:[a-f0-9]{64}$|IMAGE_REQUIRES_VERIFIED_DIGEST$"},
