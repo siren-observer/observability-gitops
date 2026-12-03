@@ -14,7 +14,7 @@ spec:
     path: releases/observability-chart-birfucate-metering-agent-federation
     values:
     - path: releases/observability-chart-birfucate-metering-agent-federation/values.yaml
-      digest: sha256:f81499567d0ba3d0b300cc94bd0605730b9d99bba384f856a63d02f07085f0df
+      digest: sha256:926c226b63bac0327be31df05066c2128d6e3243497846efcd973c448c25e74b
     chart: clusters/re8ch/charts/birfucate-metering
     chartDigest: sha256:f749f3b59348d1ea22f5f1884a762afe4d4f6c649ad79c3d01b08a2742fc676f
   provenance:
@@ -33,7 +33,6 @@ spec:
     - core/Service
     - core/ServiceAccount
     - gateway.networking.k8s.io/HTTPRoute
-    - networking.k8s.io/NetworkPolicy
     objectNames:
     - agent-federation-controller
     - agent-federation-github-webhook
@@ -44,7 +43,7 @@ spec:
     - cilium.io/CiliumNetworkPolicy/tenant-infrastructure/agent-federation-controller
     - gateway.networking.k8s.io/HTTPRoute/tenant-infrastructure/agent-federation-github-webhook
   inventory:
-    digest: sha256:47697c9605fd6fc02a0eb692fd9350d4deb361a6d6f06f3db2ec0ee0a81a1e0d
+    digest: sha256:0574027baa4804cca3adb5ec831abba6c3f90dccf4ac6ec31d8c57c1ca728734
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

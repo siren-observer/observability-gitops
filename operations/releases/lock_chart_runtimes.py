@@ -32,11 +32,11 @@ agent_federation_release='observability-chart-birfucate-metering-agent-federatio
 agent_federation_identities={
  'apps/Deployment/tenant-infrastructure/agent-federation-controller',
  'cilium.io/CiliumNetworkPolicy/tenant-infrastructure/agent-federation-controller',
- 'networking.k8s.io/NetworkPolicy/tenant-infrastructure/agent-federation-controller',
  'core/Service/tenant-infrastructure/agent-federation-controller',
  'core/ServiceAccount/tenant-infrastructure/agent-federation-controller',
  'gateway.networking.k8s.io/HTTPRoute/tenant-infrastructure/agent-federation-github-webhook',
 }
+agent_federation_platform_owned=[{'kind':'NetworkPolicy','name':'agent-federation-controller','reason':'platform-owned-network-policy'}]
 agent_town_supervisor_release='observability-chart-birfucate-metering-agent-town-supervisor'
 agent_town_supervisor_identities={
  'apps/Deployment/tenant-infrastructure/agent-town-supervisor',
@@ -135,7 +135,7 @@ for hr in source_docs:
    compile_bundle(contract,body)
    (root/'contracts'/f'{name}.yaml').write_text(yaml.safe_dump(contract,sort_keys=False))
    cohort_deferred=[] if name in {postgresql_provider_release,agent_town_supervisor_release,'observability-chart-birfucate-metering-tenant-infrastructure'} else deferred
-   if name==agent_federation_release:cohort_deferred=[d for d in deferred if d['name']=='agent-federation-controller']
+   if name==agent_federation_release:cohort_deferred=[d for d in deferred if d['name']=='agent-federation-controller']+agent_federation_platform_owned
    lock={'apiVersion':'delivery.re8ch.com/locked-helm-render/v1alpha1','kind':'LockedHelmRender','metadata':{'name':name},'spec':{'chart':chart_ref,'version':version,'releaseName':spec.get('releaseName',hn),'namespace':namespace,'releaseNamespace':spec['targetNamespace'],'values':'values.yaml','valuesDigest':sha(values_bytes),'renderedResources':'resources.yaml','renderedResourcesDigest':sha(body),'helmRelease':{'namespace':hr['metadata']['namespace'],'name':hn},'helmDeclarationDigest':digest(canonical(spec)),'imagePins':images,'deferred':cohort_deferred}}
    if hn=='birfucate-metering':lock['spec']['chartDigest']=chart_digest;lock['spec']['valuesFromEvidence']={'configMap':'flux-observability-system/tenant-mcp-image','key':'image','releaseRun':tenant_mcp_release_run,'sourceRevision':tenant_mcp_source_revision};lock['spec']['imageSourceEvidence']=([agent_federation_evidence] if name==agent_federation_release else [ai_operations_evidence,postgresql_provider_evidence])
    (p/'source.yaml').write_text(yaml.safe_dump(lock,sort_keys=False))
