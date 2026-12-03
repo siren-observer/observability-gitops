@@ -29,6 +29,7 @@ ai_operations_evidence={'image':ai_operations_image,'releaseRun':'https://github
 agent_federation_release='observability-chart-birfucate-metering-agent-federation'
 agent_federation_identities={
  'apps/Deployment/tenant-infrastructure/agent-federation-controller',
+ 'cilium.io/CiliumNetworkPolicy/tenant-infrastructure/agent-federation-controller',
  'networking.k8s.io/NetworkPolicy/tenant-infrastructure/agent-federation-controller',
  'core/Service/tenant-infrastructure/agent-federation-controller',
  'core/ServiceAccount/tenant-infrastructure/agent-federation-controller',
@@ -126,7 +127,8 @@ for hr in source_docs:
    source.update({'chart':chart_ref,'chartDigest':chart_digest} if hn=='birfucate-metering' else {'chartOCI':chart_ref})
    inventory=sorted(object_identity(d) for d in objects)
    force_conflicts=[object_identity(d) for d in objects if allow_force and d['kind'] not in {'Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'}]
-   contract={'apiVersion':'delivery.re8ch.com/v1alpha1','kind':'ReleaseContract','metadata':{'name':name},'spec':{'authorityDomain':'observability-metering','target':{'cluster':'re8ch','namespace':namespace},'source':source,'provenance':{'repository':REPOSITORY,'workflow':WORKFLOW,'ref':'refs/heads/main','environment':ENVIRONMENT,'audience':AUDIENCE,'signer':SIGNER,'issuer':'https://token.actions.githubusercontent.com'},'authorization':{'fieldManager':'re8ch-release/'+name,'resources':sorted({(d['apiVersion'].split('/')[0] if '/' in d['apiVersion'] else 'core')+'/'+d['kind'] for d in objects}),'objectNames':sorted({d['metadata']['name'] for d in objects}),'allowClusterScoped':False,'requireExisting':True,'forceConflictObjects':force_conflicts},'inventory':{'digest':digest(canonical(inventory))},'lifecycle':{'prune':False,'healthTimeoutSeconds':300,'protectedKinds':['Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'],'deletionAllowlist':[]}}}
+   if name==agent_federation_release:force_conflicts=['gateway.networking.k8s.io/HTTPRoute/tenant-infrastructure/agent-federation-github-webhook']
+   contract={'apiVersion':'delivery.re8ch.com/v1alpha1','kind':'ReleaseContract','metadata':{'name':name},'spec':{'authorityDomain':'observability-metering','target':{'cluster':'re8ch','namespace':namespace},'source':source,'provenance':{'repository':REPOSITORY,'workflow':WORKFLOW,'ref':'refs/heads/main','environment':ENVIRONMENT,'audience':AUDIENCE,'signer':SIGNER,'issuer':'https://token.actions.githubusercontent.com'},'authorization':{'fieldManager':'re8ch-release/'+name,'resources':sorted({(d['apiVersion'].split('/')[0] if '/' in d['apiVersion'] else 'core')+'/'+d['kind'] for d in objects}),'objectNames':sorted({d['metadata']['name'] for d in objects}),'allowClusterScoped':False,'requireExisting':name!=agent_federation_release,'forceConflictObjects':force_conflicts},'inventory':{'digest':digest(canonical(inventory))},'lifecycle':{'prune':False,'healthTimeoutSeconds':300,'protectedKinds':['Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'],'deletionAllowlist':[]}}}
    compile_bundle(contract,body)
    (root/'contracts'/f'{name}.yaml').write_text(yaml.safe_dump(contract,sort_keys=False))
    cohort_deferred=[] if name in {postgresql_provider_release,agent_town_supervisor_release,'observability-chart-birfucate-metering-tenant-infrastructure'} else deferred
