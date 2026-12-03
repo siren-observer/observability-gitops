@@ -35,7 +35,7 @@ spec:
                 - r640
       containers:
       - name: controller
-        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:77cff2d86573d72b80051bc6aa46105f8763a99868e204a2a56a938517476625
+        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:f2b0543b64876d046764fec246745c8823c3046208a22165b87e6a7e422c60e5
         command:
         - python
         - /app/agent_federation_controller.py
@@ -203,7 +203,27 @@ spec:
     ports:
     - port: 8080
       protocol: TCP
+  - from:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ai-operations
+      podSelector:
+        matchLabels:
+          app: re8ch-release-journal
+    ports:
+    - port: 8080
+      protocol: TCP
   egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ai-operations
+      podSelector:
+        matchLabels:
+          app: re8ch-release-journal
+    ports:
+    - port: 19443
+      protocol: TCP
   - to:
     - namespaceSelector:
         matchLabels:

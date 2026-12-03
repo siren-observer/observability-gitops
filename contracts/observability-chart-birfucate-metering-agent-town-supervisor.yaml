@@ -9,14 +9,14 @@ spec:
     namespace: tenant-infrastructure
   source:
     renderer: kustomize
-    revision: git-chart@sha256:555579a5bf0f1ffe72305908ccc9dfa728b7555cdfeb6d25a7ffaeae6041684d
+    revision: git-chart@sha256:ed33f6b81f38d50f15e3adbfa91b347410889be6d104f174f87e39613f18c4b3
     repository: siren-observer/observability-gitops
     path: releases/observability-chart-birfucate-metering-agent-town-supervisor
     values:
     - path: releases/observability-chart-birfucate-metering-agent-town-supervisor/values.yaml
-      digest: sha256:15d6b480d588815bb59bc8b54ffce6f8e418db4a2639dae4fc4570bb195a2a26
+      digest: sha256:94d26cc3647a5b9a55f6afae984ee25b5175f300f973fbe801a6626ad117f410
     chart: clusters/re8ch/charts/birfucate-metering
-    chartDigest: sha256:555579a5bf0f1ffe72305908ccc9dfa728b7555cdfeb6d25a7ffaeae6041684d
+    chartDigest: sha256:ed33f6b81f38d50f15e3adbfa91b347410889be6d104f174f87e39613f18c4b3
   provenance:
     repository: siren-observer/observability-gitops
     workflow: .github/workflows/static-release.yml

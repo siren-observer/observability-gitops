@@ -26,6 +26,8 @@ postgresql_provider_release='observability-chart-birfucate-metering-postgresql-p
 postgresql_provider_identity='apps/Deployment/tenant-infrastructure/postgresql-provider'
 ai_operations_image='registry.re8ch.com/image/re8ch-ai-operations@sha256:77cff2d86573d72b80051bc6aa46105f8763a99868e204a2a56a938517476625'
 ai_operations_evidence={'image':ai_operations_image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/46981816288','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'200c747eba7cfb9163fbd4d4aa10a0af20438327'}
+agent_federation_image='registry.re8ch.com/image/re8ch-ai-operations@sha256:f2b0543b64876d046764fec246745c8823c3046208a22165b87e6a7e422c60e5'
+agent_federation_evidence={'image':agent_federation_image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/47207139184','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'b6e89e55ee557f8d089c710d8116f63de5dd0a7f'}
 agent_federation_release='observability-chart-birfucate-metering-agent-federation'
 agent_federation_identities={
  'apps/Deployment/tenant-infrastructure/agent-federation-controller',
@@ -69,6 +71,7 @@ for hr in source_docs:
  if hn=='birfucate-metering':
   values=json.loads(json.dumps(values));values.setdefault('tenantPlatform',{}).setdefault('tenantAPI',{})['image']=tenant_mcp_image
   if values['tenantPlatform']['image'] != ai_operations_image or values['tenantPlatform']['provider']['image'] != ai_operations_image:raise ValueError('AI operations images differ from reviewed source evidence')
+  if values['tenantPlatform']['agentFederation']['image'] != agent_federation_image:raise ValueError('Agent Federation image differs from reviewed source evidence')
   if values['tenantPlatform']['postgresqlProvider']['image'] != postgresql_provider_image:raise ValueError('PostgreSQL provider image differs from reviewed source evidence')
  values_bytes=yaml.safe_dump(values,sort_keys=False).encode()
  values_path=(chart_cache/f'{hn}-values.yaml') if requested_release else (p/'values.yaml')
@@ -134,7 +137,7 @@ for hr in source_docs:
    cohort_deferred=[] if name in {postgresql_provider_release,agent_town_supervisor_release,'observability-chart-birfucate-metering-tenant-infrastructure'} else deferred
    if name==agent_federation_release:cohort_deferred=[d for d in deferred if d['name']=='agent-federation-controller']
    lock={'apiVersion':'delivery.re8ch.com/locked-helm-render/v1alpha1','kind':'LockedHelmRender','metadata':{'name':name},'spec':{'chart':chart_ref,'version':version,'releaseName':spec.get('releaseName',hn),'namespace':namespace,'releaseNamespace':spec['targetNamespace'],'values':'values.yaml','valuesDigest':sha(values_bytes),'renderedResources':'resources.yaml','renderedResourcesDigest':sha(body),'helmRelease':{'namespace':hr['metadata']['namespace'],'name':hn},'helmDeclarationDigest':digest(canonical(spec)),'imagePins':images,'deferred':cohort_deferred}}
-   if hn=='birfucate-metering':lock['spec']['chartDigest']=chart_digest;lock['spec']['valuesFromEvidence']={'configMap':'flux-observability-system/tenant-mcp-image','key':'image','releaseRun':tenant_mcp_release_run,'sourceRevision':tenant_mcp_source_revision};lock['spec']['imageSourceEvidence']=[ai_operations_evidence,postgresql_provider_evidence]
+   if hn=='birfucate-metering':lock['spec']['chartDigest']=chart_digest;lock['spec']['valuesFromEvidence']={'configMap':'flux-observability-system/tenant-mcp-image','key':'image','releaseRun':tenant_mcp_release_run,'sourceRevision':tenant_mcp_source_revision};lock['spec']['imageSourceEvidence']=([agent_federation_evidence] if name==agent_federation_release else [ai_operations_evidence,postgresql_provider_evidence])
    (p/'source.yaml').write_text(yaml.safe_dump(lock,sort_keys=False))
    ledger.append({'release':name,'helmRelease':hn,'objects':len(objects),'deferred':cohort_deferred})
    print(name,len(objects),'runtime objects',len(cohort_deferred),'platform-owned')

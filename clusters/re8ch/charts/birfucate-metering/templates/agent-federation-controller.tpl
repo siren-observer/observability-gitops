@@ -40,7 +40,7 @@ spec:
                   - {key: kubernetes.io/hostname, operator: In, values: {{ .Values.tenantPlatform.placement.nodeNames | toJson }}}
       containers:
         - name: controller
-          image: {{ .Values.tenantPlatform.provider.image | quote }}
+          image: {{ default .Values.tenantPlatform.provider.image .Values.tenantPlatform.agentFederation.image | quote }}
           command: [python, /app/agent_federation_controller.py]
           env:
             - {name: IDENTITY_REST_URL, value: "http://supabase-identity-rest.supabase-identity.svc:3000"}
@@ -91,7 +91,15 @@ spec:
     - from:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
       ports: [{port: 8080, protocol: TCP}]
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ai-operations}}
+          podSelector: {matchLabels: {app: re8ch-release-journal}}
+      ports: [{port: 8080, protocol: TCP}]
   egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ai-operations}}
+          podSelector: {matchLabels: {app: re8ch-release-journal}}
+      ports: [{port: 19443, protocol: TCP}]
     - to:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: supabase-identity}}
           podSelector: {matchLabels: {app.kubernetes.io/component: rest}}
