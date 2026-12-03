@@ -229,6 +229,20 @@ spec:
               key: token
         - name: ADMIN_LISTEN_PORT
           value: '19450'
+        - name: DOUBAO_APP_ID
+          value: db_app_9kIh7uE
+        - name: DOUBAO_APP_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: tenant-doubao-auth
+              key: app-secret
+              optional: false
+        - name: DOUBAO_TOKEN_ENCRYPTION_KEY
+          valueFrom:
+            secretKeyRef:
+              name: tenant-doubao-auth
+              key: token-encryption-key
+              optional: false
         ports:
         - name: http
           containerPort: 19448
