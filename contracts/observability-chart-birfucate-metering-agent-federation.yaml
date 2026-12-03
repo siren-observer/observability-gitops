@@ -38,7 +38,8 @@ spec:
     - agent-federation-github-webhook
     allowClusterScoped: false
     requireExisting: true
-    forceConflictObjects: []
+    forceConflictObjects:
+    - gateway.networking.k8s.io/HTTPRoute/tenant-infrastructure/agent-federation-github-webhook
   inventory:
     digest: sha256:53d57841f787756b46f80aa117a209efef24dc2d2eb17ef57d30f761a2516ba1
   lifecycle:

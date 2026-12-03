@@ -212,6 +212,9 @@ def test_agent_federation_release_is_a_bounded_controller_cohort():
     assert contract["spec"]["authorization"]["objectNames"] == [
         "agent-federation-controller", "agent-federation-github-webhook",
     ]
+    assert contract["spec"]["authorization"]["forceConflictObjects"] == [
+        "gateway.networking.k8s.io/HTTPRoute/tenant-infrastructure/agent-federation-github-webhook",
+    ]
 
 
 def test_agent_town_supervisor_release_is_an_independent_bounded_cohort():
