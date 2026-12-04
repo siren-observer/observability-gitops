@@ -11,7 +11,7 @@ spec:
   values: values.yaml
   valuesDigest: sha256:cc56215bffa102388ff4b35a0dfd530686dee2cd8fb89c646952f62d3d99bf38
   renderedResources: resources.yaml
-  renderedResourcesDigest: sha256:67718628da8c2e0ddc5f2b9a051c173780a276b39a9f1c7d6f0d56313514856d
+  renderedResourcesDigest: sha256:c6069fac368eae3fc510353bcea2ee88bfe18170bcf21e93aa933aa627e55544
   helmRelease:
     namespace: flux-observability-system
     name: birfucate-metering
@@ -30,7 +30,7 @@ spec:
   - kind: NetworkPolicy
     name: agent-federation-controller
     reason: platform-owned-network-policy
-  chartDigest: sha256:f749f3b59348d1ea22f5f1884a762afe4d4f6c649ad79c3d01b08a2742fc676f
+  chartDigest: sha256:6ab8313eaf440e414bda59f42d35917ea29cdbfb6d6464c1fdd77f8234a3272a
   valuesFromEvidence:
     configMap: flux-observability-system/tenant-mcp-image
     key: image
