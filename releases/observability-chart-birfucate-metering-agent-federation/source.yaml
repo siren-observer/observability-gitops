@@ -9,13 +9,13 @@ spec:
   namespace: tenant-infrastructure
   releaseNamespace: observability-ai
   values: values.yaml
-  valuesDigest: sha256:9b0ff35b9a3d881f0fc46030b032cd9a76979914015c57956868ebace069234a
+  valuesDigest: sha256:cc56215bffa102388ff4b35a0dfd530686dee2cd8fb89c646952f62d3d99bf38
   renderedResources: resources.yaml
-  renderedResourcesDigest: sha256:e1b4faeadd60826126272016962dd4465a75811dea6b4e61cb29c84918406386
+  renderedResourcesDigest: sha256:67718628da8c2e0ddc5f2b9a051c173780a276b39a9f1c7d6f0d56313514856d
   helmRelease:
     namespace: flux-observability-system
     name: birfucate-metering
-  helmDeclarationDigest: sha256:f6fb5a16661399f57f5555c6bed3dd59a5e34a0950de6e8fe28f38b9172d7a5b
+  helmDeclarationDigest: sha256:e4968b5da952f7fdb9e951fde6d50491aa209fd13f3d673e479e9bc4c3c40b5b
   imagePins:
     registry.k8s.io/pause:3.10.1: registry.k8s.io/pause@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
     ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.153.0: ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator@sha256:71c80734e698e0a38039aeb5a6fad7129ca68eaa31eb262752c1e5015b319a24
@@ -34,10 +34,10 @@ spec:
   valuesFromEvidence:
     configMap: flux-observability-system/tenant-mcp-image
     key: image
-    releaseRun: https://github.com/re8ch/service-backend/actions/runs/47220627592
-    sourceRevision: cd248dea9991f93662117ebc0ead98aa260bc81b
+    releaseRun: https://github.com/re8ch/service-backend/actions/runs/47236082392
+    sourceRevision: 9bb5c7ea7ca22e1dd9cf2eaee450afb49ca75c09
   imageSourceEvidence:
-  - image: registry.re8ch.com/image/re8ch-ai-operations@sha256:7a775cd3f6770666e331849198040797e479ed2b46f63aa235d863d67738cf7f
-    releaseRun: https://github.com/re8ch/service-backend/actions/runs/47216701697
+  - image: registry.re8ch.com/image/re8ch-ai-operations@sha256:66bb7b2379aaa0c7db87fa72d597b84f408973a8ff47c27a62887d01714d7376
+    releaseRun: https://github.com/re8ch/service-backend/actions/runs/47245247723
     sourceRepository: https://github.com/re8ch/service-backend
-    sourceRevision: fb6d52bc7d3ef72c9042726f59cfebe157557986
+    sourceRevision: 6c2c53d11167f6e40aab9f66244032ebcd9574a4
