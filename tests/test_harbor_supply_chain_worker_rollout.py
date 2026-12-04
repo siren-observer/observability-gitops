@@ -5,14 +5,9 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = (
-    "ghcr.io/re8ch/harbor-supply-chain-worker@sha256:"
-    "173b7cb44f44c1229351f74bfbda6bc11005677c4b7a42ee460f1c62ae944f90"
+    "registry.re8ch.com/image/re8ch-harbor-supply-chain@sha256:"
+    "73c704456496e5f94a087223544f31b28530d0b7992aabc38081455e96d9ed48"
 )
-ANNOTATIONS = {
-    "delivery.re8ch.com/image-source": "re8ch/service-backend#4229",
-    "delivery.re8ch.com/removal-condition": "issue-4213-ready",
-    "delivery.re8ch.com/temporary-registry-exception": "issue-4226",
-}
 
 
 def deployments(path):
@@ -25,7 +20,7 @@ def deployments(path):
     ]
 
 
-def test_source_and_generated_release_lock_the_reviewed_worker():
+def test_source_and_generated_release_restore_last_ready_worker():
     source = deployments(ROOT / "clusters/re8ch/resources.yaml")
     release = deployments(
         ROOT / "releases/observability-domain-tenant-infrastructure/resources.yaml"
@@ -36,4 +31,7 @@ def test_source_and_generated_release_lock_the_reviewed_worker():
         containers = deployment["spec"]["template"]["spec"]["containers"]
         worker = next(item for item in containers if item["name"] == "worker")
         assert worker["image"] == IMAGE
-        assert deployment["metadata"]["annotations"] == ANNOTATIONS
+        annotations = deployment["metadata"].get("annotations", {})
+        assert "delivery.re8ch.com/image-source" not in annotations
+        assert "delivery.re8ch.com/removal-condition" not in annotations
+        assert "delivery.re8ch.com/temporary-registry-exception" not in annotations

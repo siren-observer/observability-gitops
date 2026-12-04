@@ -2,10 +2,6 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  annotations:
-    delivery.re8ch.com/image-source: re8ch/service-backend#4229
-    delivery.re8ch.com/removal-condition: issue-4213-ready
-    delivery.re8ch.com/temporary-registry-exception: issue-4226
   name: harbor-supply-chain
   namespace: tenant-infrastructure
 spec:
@@ -50,7 +46,7 @@ spec:
             name: tenant-registry-supply-chain
         - secretRef:
             name: harbor-supply-chain-provider
-        image: ghcr.io/re8ch/harbor-supply-chain-worker@sha256:173b7cb44f44c1229351f74bfbda6bc11005677c4b7a42ee460f1c62ae944f90
+        image: registry.re8ch.com/image/re8ch-harbor-supply-chain@sha256:73c704456496e5f94a087223544f31b28530d0b7992aabc38081455e96d9ed48
         livenessProbe:
           httpGet:
             path: /livez
