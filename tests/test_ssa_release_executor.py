@@ -427,3 +427,18 @@ def test_archive_path_or_extra_member_is_rejected(tmp_path):
     path.write_bytes(gzip.compress(raw.getvalue()))
     with pytest.raises(executor.Rejected, match="unexpected archive members"):
         executor.load_archive(path)
+
+
+@pytest.mark.parametrize('action',['reconcile','force-reconcile','reset','suspend','resume','rollback'])
+def test_retired_tenant_writer_rejects_all_actions_before_cache_or_external_calls(tmp_path,action):
+    import yaml
+    from types import SimpleNamespace
+    retired='observability-chart-birfucate-metering-tenant-infrastructure'
+    value=yaml.safe_load((ROOT/'contracts'/f'{retired}.yaml').read_text())
+    _,operation,bundle_path=prepare(tmp_path)
+    operation.update(action=action,releaseId=retired,target='re8ch/tenant-infrastructure',
+                     contractDigest=digest(canonical(value)),inventoryDigest=value['spec']['inventory']['digest'])
+    def forbidden(*a,**kw):pytest.fail('retired writer must reject before cache, signature or cluster access')
+    store=SimpleNamespace(result=forbidden,state=forbidden)
+    with pytest.raises(executor.Rejected,match='write fenced'):
+        executor.Executor(runner=forbidden,now=lambda:NOW).validate(value,operation,bundle_path,store)
