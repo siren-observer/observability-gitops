@@ -104,6 +104,8 @@ jobs:
             test "$(kubectl auth can-i "${request[@]}" -n "$TARGET_NAMESPACE")" = no
           done
           echo "KUBECONFIG=$kubeconfig" >> "$GITHUB_ENV"
+      - name: Install writer transaction dependency
+        run: python -m pip install --disable-pip-version-check 'PyYAML>=6.0.2'
       - name: Inject reviewed encrypted GitHub App Secrets
         env:
           SOPS_AGE_KEY: '${{ secrets.SOPS_AGE_KEY }}'
