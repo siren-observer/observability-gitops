@@ -95,10 +95,10 @@ def test_locked_renders_retain_postgresql_provider_source_evidence():
         lock = yaml.safe_load(source.read_text())
         if source.parent.name == AGENT_FEDERATION_RELEASE:
             assert lock["spec"]["imageSourceEvidence"] == [{
-                "image": "registry.re8ch.com/image/re8ch-ai-operations@sha256:7a775cd3f6770666e331849198040797e479ed2b46f63aa235d863d67738cf7f",
-                "releaseRun": "https://github.com/re8ch/service-backend/actions/runs/47216701697",
+                "image": "registry.re8ch.com/image/re8ch-ai-operations@sha256:66bb7b2379aaa0c7db87fa72d597b84f408973a8ff47c27a62887d01714d7376",
+                "releaseRun": "https://github.com/re8ch/service-backend/actions/runs/47245247723",
                 "sourceRepository": "https://github.com/re8ch/service-backend",
-                "sourceRevision": "fb6d52bc7d3ef72c9042726f59cfebe157557986",
+                "sourceRevision": "6c2c53d11167f6e40aab9f66244032ebcd9574a4",
             }]
             continue
         assert lock["spec"]["imageSourceEvidence"] == [{
@@ -188,7 +188,7 @@ def test_agent_federation_release_is_a_bounded_controller_cohort():
     }
     deployment = next(item for item in objects if item["kind"] == "Deployment")
     container = deployment["spec"]["template"]["spec"]["containers"][0]
-    assert container["image"] == "registry.re8ch.com/image/re8ch-ai-operations@sha256:7a775cd3f6770666e331849198040797e479ed2b46f63aa235d863d67738cf7f"
+    assert container["image"] == "registry.re8ch.com/image/re8ch-ai-operations@sha256:66bb7b2379aaa0c7db87fa72d597b84f408973a8ff47c27a62887d01714d7376"
     assert container["command"] == ["python", "/app/agent_federation_controller.py"]
     env = {item["name"]: item.get("value") for item in container["env"]}
     assert env["HTTP_PROXY"] == env["HTTPS_PROXY"] == (
