@@ -26,7 +26,7 @@ spec:
   selector: {matchLabels: {app: agent-federation-controller}}
   template:
     metadata:
-      annotations: {saas.re8ch.com/credential-rollout: agent-federation-collaboration-webhook-v1}
+      annotations: {saas.re8ch.com/credential-rollout: agent-federation-collaboration-webhook-v2}
       labels: {app: agent-federation-controller, saas.re8ch.com/tenant: platform}
     spec:
       serviceAccountName: agent-federation-controller
