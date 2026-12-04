@@ -12,6 +12,12 @@ NAMESPACE = 'tenant-infrastructure'
 NAME = 'bounded-cloud-ssa-writer'
 PROTOCOL = 'delivery.re8ch.com/writer-protocol'
 HELD = contextvars.ContextVar('cloud_ssa_writer_holder', default=None)
+RETAIN = contextvars.ContextVar('cloud_ssa_writer_retain', default=False)
+
+
+def retain_on_failed_result(result):
+    if HELD.get() and result.get('outcome') not in {'healthy', 'applied', 'rolled-back'}:
+        RETAIN.set(True)
 
 
 @contextlib.contextmanager
@@ -38,14 +44,20 @@ def hold(command, *, holder=None):
     command(['kubectl', '-n', NAMESPACE, 'patch', 'lease.coordination.k8s.io', NAME,
              '--type=merge', '-p', json.dumps(claim)])
     context_token = HELD.set(holder)
+    retain_token = RETAIN.set(False)
     try:
         yield holder
     except BaseException:
         HELD.reset(context_token)
+        RETAIN.reset(retain_token)
         # Mutation/transport outcome may be unknown. Never hand ownership to a peer.
         raise
     else:
+        retain = RETAIN.get()
+        RETAIN.reset(retain_token)
         HELD.reset(context_token)
+        if retain:
+            return
         current = json.loads(command(argv).stdout)
         if (current['metadata']['uid'] != uid or current.get('spec', {}).get('holderIdentity') != holder):
             raise ValueError('writer fence ownership changed; audited recovery required')

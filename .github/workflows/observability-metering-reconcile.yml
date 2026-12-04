@@ -265,7 +265,7 @@ jobs:
           if (( executor_status != 0 )); then exit "$executor_status"; fi
           jq -e '.outcome == "applied" or .outcome == "healthy" or .outcome == "degraded"' "$RUNNER_TEMP/result.json" >/dev/null
           RE8CH_WRITER_BODY
-          python operations/releases/shared_writer.py --contract "$CONTRACT" "$RUNNER_TEMP/shared-writer-body.sh"
+          python operations/releases/shared_writer.py --contract "$CONTRACT" "$RUNNER_TEMP/shared-writer-body.sh" --result "$RUNNER_TEMP/executor-result.json" --result "$RUNNER_TEMP/result.json"
       - name: Observe runtime health (read-only)
         if: always()
         run: python operations/releases/observe_runtime.py
