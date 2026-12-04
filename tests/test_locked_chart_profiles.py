@@ -23,7 +23,7 @@ def test_chart_runtime_contains_no_secret_rbac_or_cluster_authority():
 
     replay_releases={item['release-id'] for item in profile.replay_matrix()}
     assert 'observability-chart-birfucate-metering-postgresql-provider' in replay_releases
-    assert 'observability-chart-birfucate-metering-tenant-infrastructure' in replay_releases
+    assert 'observability-chart-birfucate-metering-tenant-infrastructure' not in replay_releases
     assert 'observability-chart-birfucate-metering-agent-federation' in replay_releases
     assert 'observability-chart-birfucate-metering-agent-town-supervisor' in replay_releases
 
@@ -68,3 +68,17 @@ def test_broker_forward_promotion_isolated_and_exact_takeover():
     other=ROOT/'releases/observability-chart-birfucate-metering-tenant-infrastructure/resources.yaml'
     assert image not in other.read_text()
     profile.validate_contract(ROOT/'contracts'/f'{name}.yaml')
+
+
+def test_only_retired_tenant_release_is_excluded_and_direct_publication_rejects():
+    retired='observability-chart-birfucate-metering-tenant-infrastructure'
+    assert profile.WRITE_FENCED=={retired}
+    actual={item['release-id'] for item in profile.replay_matrix()}
+    expected={path.stem for path in (ROOT/'contracts').glob('observability-*.yaml')} - {retired}
+    assert actual==expected
+    import subprocess
+    result=subprocess.run([sys.executable,str(ROOT/'operations/releases/profile.py'),
+                           '--contract',str(ROOT/'contracts'/f'{retired}.yaml')],
+                          capture_output=True,text=True)
+    assert result.returncode!=0 and 'release retired' in result.stderr
+    assert result.stdout==''
