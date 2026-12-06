@@ -11,6 +11,10 @@ declared scope, accepted digest, SSA result and separate runtime observation.
 This repository is the desired-state authority for RE8CH metrics, logs, alerts
 and metering. Siren product source remains product-owned.
 
+Siren focuses on [correlation and notification evidence](docs/siren-product-boundary.md).
+Reuse native provider interfaces; a separate Siren CLI awaits a demonstrated
+product operation that those interfaces cannot express.
+
 ## Authority
 
 - `clusters/re8ch` is the production root.
