@@ -6,11 +6,11 @@ metadata:
   namespace: tenant-infrastructure
 spec:
   replicas: 1
-  strategy:
-    type: Recreate
   selector:
     matchLabels:
       app: agent-federation-controller
+  strategy:
+    type: Recreate
   template:
     metadata:
       annotations:
@@ -19,11 +19,6 @@ spec:
         app: agent-federation-controller
         saas.re8ch.com/tenant: platform
     spec:
-      serviceAccountName: agent-federation-controller
-      imagePullSecrets:
-      - name: harbor-registry-pull
-      tolerations:
-      - operator: Exists
       affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
@@ -34,97 +29,102 @@ spec:
                 values:
                 - r640
       containers:
-      - name: controller
-        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:6e45caabada2e7c213a3bb70e09fb1392a7c4dad7369d5e2bdc1a5f4f124d341
-        command:
+      - command:
         - python
         - /app/agent_federation_controller.py
         env:
+        - name: AGENT_FEDERATION_DISPATCH_CONCURRENCY
+          value: '16'
         - name: IDENTITY_REST_URL
           value: http://supabase-identity-rest.supabase-identity.svc:3000
         - name: IDENTITY_SERVICE_KEY
           valueFrom:
             secretKeyRef:
-              name: tenant-provider-identity
               key: service-role-key
+              name: tenant-provider-identity
         - name: GITHUB_COLLABORATION_APP_ID
           valueFrom:
             secretKeyRef:
-              name: github-enterprise-collaboration-app
               key: app-id
+              name: github-enterprise-collaboration-app
         - name: GITHUB_COLLABORATION_PRIVATE_KEY
           valueFrom:
             secretKeyRef:
-              name: github-enterprise-collaboration-app
               key: private-key
+              name: github-enterprise-collaboration-app
         - name: GITHUB_DELIVERY_APP_ID
           valueFrom:
             secretKeyRef:
-              name: github-enterprise-delivery-app
               key: app-id
+              name: github-enterprise-delivery-app
         - name: GITHUB_DELIVERY_PRIVATE_KEY
           valueFrom:
             secretKeyRef:
-              name: github-enterprise-delivery-app
               key: private-key
+              name: github-enterprise-delivery-app
         - name: GITHUB_FEDERATION_WEBHOOK_SECRET
           valueFrom:
             secretKeyRef:
-              name: agent-federation-webhook
               key: secret
+              name: agent-federation-webhook
               optional: true
         - name: GITHUB_COLLABORATION_WEBHOOK_SECRET
           valueFrom:
             secretKeyRef:
-              name: agent-federation-collaboration-webhook
               key: secret
+              name: agent-federation-collaboration-webhook
               optional: true
         - name: AGENT_FEDERATION_REPOSITORIES
           value: re8ch/service-backend
         - name: AGENT_FEDERATION_INTAKE_LABEL
           value: agent-town
-        - name: AGENT_FEDERATION_DISPATCH_CONCURRENCY
-          value: '8'
         - name: HTTP_PROXY
           value: http://identity-egress-gitops-headless.egress-fabric.svc.cluster.local:17893
         - name: HTTPS_PROXY
           value: http://identity-egress-gitops-headless.egress-fabric.svc.cluster.local:17893
         - name: NO_PROXY
           value: 127.0.0.1,localhost,::1,.svc,.svc.cluster.local,.cluster.local,10.0.0.0/8,100.64.0.0/10,172.16.0.0/12,192.168.0.0/16
-        ports:
-        - name: http
-          containerPort: 8080
-        startupProbe:
-          httpGet:
-            path: /healthz
-            port: http
-          failureThreshold: 30
-          periodSeconds: 2
-        readinessProbe:
-          httpGet:
-            path: /healthz
-            port: http
-          failureThreshold: 3
-          periodSeconds: 10
+        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:142f560db3c00fc991744134f070dd74d4b8c95e826992e8b41613676c23b67c
         livenessProbe:
+          failureThreshold: 3
           httpGet:
             path: /healthz
             port: http
-          failureThreshold: 3
           periodSeconds: 30
+        name: controller
+        ports:
+        - containerPort: 8080
+          name: http
+        readinessProbe:
+          failureThreshold: 3
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 10
         resources:
-          requests:
-            cpu: 25m
-            memory: 64Mi
           limits:
             cpu: 500m
             memory: 256Mi
+          requests:
+            cpu: 25m
+            memory: 64Mi
         securityContext:
           allowPrivilegeEscalation: false
-          readOnlyRootFilesystem: true
           capabilities:
             drop:
             - ALL
+          readOnlyRootFilesystem: true
+        startupProbe:
+          failureThreshold: 30
+          httpGet:
+            path: /healthz
+            port: http
+          periodSeconds: 2
+      imagePullSecrets:
+      - name: harbor-registry-pull
+      serviceAccountName: agent-federation-controller
+      tolerations:
+      - operator: Exists
 ---
 apiVersion: cilium.io/v2
 kind: CiliumNetworkPolicy
@@ -149,12 +149,12 @@ metadata:
   name: agent-federation-controller
   namespace: tenant-infrastructure
 spec:
-  selector:
-    app: agent-federation-controller
   ports:
   - name: http
     port: 80
     targetPort: http
+  selector:
+    app: agent-federation-controller
 ---
 apiVersion: v1
 kind: ServiceAccount
@@ -168,36 +168,36 @@ metadata:
   name: agent-federation-github-webhook
   namespace: tenant-infrastructure
 spec:
+  hostnames:
+  - api.re8ch.com
   parentRefs:
   - name: re8ch-gateway-canary
     namespace: kube-system
     sectionName: api-https
-  hostnames:
-  - api.re8ch.com
   rules:
-  - matches:
+  - backendRefs:
+    - name: agent-federation-controller
+      port: 80
+    filters:
+    - type: URLRewrite
+      urlRewrite:
+        path:
+          replaceFullPath: /hooks/github
+          type: ReplaceFullPath
+    matches:
     - path:
         type: Exact
         value: /hooks/agent-federation/github
+  - backendRefs:
+    - name: agent-federation-controller
+      port: 80
     filters:
     - type: URLRewrite
       urlRewrite:
         path:
+          replaceFullPath: /hooks/github-app
           type: ReplaceFullPath
-          replaceFullPath: /hooks/github
-    backendRefs:
-    - name: agent-federation-controller
-      port: 80
-  - matches:
+    matches:
     - path:
         type: Exact
         value: /hooks/agent-federation/github-app
-    filters:
-    - type: URLRewrite
-      urlRewrite:
-        path:
-          type: ReplaceFullPath
-          replaceFullPath: /hooks/github-app
-    backendRefs:
-    - name: agent-federation-controller
-      port: 80

@@ -15,7 +15,7 @@ spec:
   helmRelease:
     namespace: flux-observability-system
     name: birfucate-metering
-  helmDeclarationDigest: sha256:30b72846a528e4ee751b56b78382bdc743d7f2c97071e6a1ef889841d73b6085
+  helmDeclarationDigest: sha256:426aa6c6b0be4fa7fc30111f4c6a7f42b8260228df061c854ca8c1e69c4c6bae
   imagePins:
     registry.k8s.io/pause:3.10.1: registry.k8s.io/pause@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
     ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.153.0: ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator@sha256:71c80734e698e0a38039aeb5a6fad7129ca68eaa31eb262752c1e5015b319a24

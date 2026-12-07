@@ -2594,6 +2594,29 @@ spec:
     remediation:
       retries: 3
       strategy: rollback
+  postRenderers:
+  - kustomize:
+      patches:
+      - target:
+          group: apps
+          version: v1
+          kind: Deployment
+          name: agent-federation-controller
+          namespace: tenant-infrastructure
+        patch: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: agent-federation-controller
+            namespace: tenant-infrastructure
+          spec:
+            template:
+              spec:
+                containers:
+                - name: controller
+                  env:
+                  - name: AGENT_FEDERATION_DISPATCH_CONCURRENCY
+                    value: "16"
   values:
     image:
       pullPolicy: IfNotPresent
@@ -2622,7 +2645,7 @@ spec:
         nodeNames:
         - r640
       agentFederation:
-        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:6e45caabada2e7c213a3bb70e09fb1392a7c4dad7369d5e2bdc1a5f4f124d341
+        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:142f560db3c00fc991744134f070dd74d4b8c95e826992e8b41613676c23b67c
       provider:
         databaseBindings:
         - database: anysite
