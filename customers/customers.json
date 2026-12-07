@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "product": "siren",
+  "publicStatusBase": "https://siren-observer.github.io/observability-gitops/customer-status",
+  "receiptWorkflow": "siren-customer-observe.yml",
+  "customers": [
+    {"id": "re8ch", "name": "Re8ch", "relationship": "customer"},
+    {"id": "atlantic", "name": "Atlantic", "relationship": "customer"}
+  ]
+}

@@ -1,24 +1,39 @@
-# RE8CH Observability GitOps
+# Siren · Correlation and notification
 
 <!-- gitops-status:start -->
-[![Reconcile](https://github.com/siren-observer/observability-gitops/actions/workflows/observability-metering-reconcile.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/observability-metering-reconcile.yml?query=branch%3Amain)
+[![Legacy customer delivery](https://github.com/siren-observer/observability-gitops/actions/workflows/observability-metering-reconcile.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/observability-metering-reconcile.yml?query=branch%3Amain)
 [![Contract validation](https://github.com/siren-observer/observability-gitops/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/validate.yml?query=branch%3Amain)
 
 A badge reports its latest workflow, not whole-domain health. Inspect the run's
 declared scope, accepted digest, SSA result and separate runtime observation.
 <!-- gitops-status:end -->
 
-This repository is the desired-state authority for RE8CH metrics, logs, alerts
-and metering. Siren product source remains product-owned.
+Siren is an independent observability product: correlation and notification
+evidence built from native Grafana, telemetry, IncidentRelay and Secretary
+components. Re8ch and Atlantic are customers. Product contracts and releases
+remain customer-independent; this repository holds reviewed integration and
+delivery declarations, while component implementation stays product-owned.
 
 Siren focuses on [correlation and notification evidence](docs/siren-product-boundary.md).
 IncidentRelay and Secretary are Siren components. Reuse native component
 CLI, MCP and API interfaces through the [data access contract](docs/native-data-access.md);
 Siren needs no separate umbrella CLI.
 
+## Customers
+
+| Customer | Native installation | Native reconcile | Live data read |
+| --- | --- | --- | --- |
+| **Re8ch** | [![Re8ch installation](https://img.shields.io/endpoint?url=https%3A%2F%2Fsiren-observer.github.io%2Fobservability-gitops%2Fcustomer-status%2Fre8ch-installation.json)](https://siren-observer.github.io/observability-gitops/customer-status/index.json) | [![Re8ch reconcile](https://img.shields.io/endpoint?url=https%3A%2F%2Fsiren-observer.github.io%2Fobservability-gitops%2Fcustomer-status%2Fre8ch-reconcile.json)](https://siren-observer.github.io/observability-gitops/customer-status/index.json) | [![Re8ch live-read](https://img.shields.io/endpoint?url=https%3A%2F%2Fsiren-observer.github.io%2Fobservability-gitops%2Fcustomer-status%2Fre8ch-live-read.json)](https://siren-observer.github.io/observability-gitops/customer-status/index.json) |
+| **Atlantic** | [![Atlantic installation](https://img.shields.io/endpoint?url=https%3A%2F%2Fsiren-observer.github.io%2Fobservability-gitops%2Fcustomer-status%2Fatlantic-installation.json)](https://siren-observer.github.io/observability-gitops/customer-status/index.json) | [![Atlantic reconcile](https://img.shields.io/endpoint?url=https%3A%2F%2Fsiren-observer.github.io%2Fobservability-gitops%2Fcustomer-status%2Fatlantic-reconcile.json)](https://siren-observer.github.io/observability-gitops/customer-status/index.json) | [![Atlantic live-read](https://img.shields.io/endpoint?url=https%3A%2F%2Fsiren-observer.github.io%2Fobservability-gitops%2Fcustomer-status%2Fatlantic-live-read.json)](https://siren-observer.github.io/observability-gitops/customer-status/index.json) |
+
+Badges report only their named component scope. Unknown and stale states remain
+explicit until qualified native evidence exists. Legacy delivery, native
+installation and current functional data reads are separate claims. See the
+[customer evidence contract](customers/README.md).
+
 ## Authority
 
-- `clusters/re8ch` is the production root.
+- `clusters/re8ch` is the current legacy customer integration root, not the product identity.
 - GitHub Actions and the bounded cloud SSA executor are the only delivery path.
 - Secret values, tenant/resource mappings and raw telemetry do not belong in
   Git, public Issues, Discussions, Wiki, Pages or Actions artifacts.
