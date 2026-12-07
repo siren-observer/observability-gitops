@@ -41,7 +41,7 @@ def test_changed_chart_values_require_new_locked_render(tmp_path,monkeypatch):
 
 def test_broker_forward_promotion_isolated_and_exact_takeover():
     name='observability-chart-birfucate-metering-agent-federation'
-    image='registry.re8ch.com/image/re8ch-ai-operations@sha256:66bb7b2379aaa0c7db87fa72d597b84f408973a8ff47c27a62887d01714d7376'
+    image='registry.re8ch.com/image/re8ch-ai-operations@sha256:6e45caabada2e7c213a3bb70e09fb1392a7c4dad7369d5e2bdc1a5f4f124d341'
     source=list(yaml.safe_load_all((ROOT/'clusters/re8ch/resources.yaml').read_text()))
     values=next(d for d in source if d and d['kind']=='HelmRelease' and d['metadata']['name']=='birfucate-metering')['spec']['values']['tenantPlatform']
     assert values['agentFederation']['image']==image
@@ -58,7 +58,7 @@ def test_broker_forward_promotion_isolated_and_exact_takeover():
     route=next(d for d in docs if d['kind']=='HTTPRoute')
     assert '/hooks/github-app' in json.dumps(route)
     evidence=yaml.safe_load((release/'source.yaml').read_text())['spec']['imageSourceEvidence']
-    assert evidence==[{'image':image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/47245247723','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'6c2c53d11167f6e40aab9f66244032ebcd9574a4'}]
+    assert evidence==[{'image':image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/47807270349','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'d2958f21b7dc682af1e60427b1556f32d5176007'}]
     contract=yaml.safe_load((ROOT/'contracts'/f'{name}.yaml').read_text())
     assert set(contract['spec']['authorization']['forceConflictObjects'])=={
         'apps/Deployment/tenant-infrastructure/agent-federation-controller',
