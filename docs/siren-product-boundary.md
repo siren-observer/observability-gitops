@@ -1,5 +1,8 @@
 # Siren correlation and notification boundary
 
+IncidentRelay and Secretary are Siren components. Their native delivery,
+responsibility and evidence capabilities are part of the product.
+
 Siren's product responsibility is to relate authorized operational evidence and
 make notification outcomes inspectable. Reuse the existing providers and their
 native APIs before introducing a product runtime or CLI. This repository owns
@@ -51,16 +54,17 @@ receiver invocation; it does not replace IncidentRelay delivery or ACK authority
 
 ## CLI decision
 
-A separate Siren CLI is deferred. Grafana resource administration, provider log
+Siren does not need a separate umbrella CLI. Component-level native clients
+and upstream MCP/API tools remain valid product entry points. Grafana resource administration, provider log
 queries/tail, and native Alertmanager operations should use compatible upstream
 clients/APIs. Do not create a generic Siren metrics/log-query wrapper merely to
 provide a branded executable.
 
-A CLI is warranted only after an Issue demonstrates a repeated, authorized
-Siren operation that existing native interfaces cannot express. Candidate gaps
+Additional component tooling requires an Issue demonstrating a repeated,
+authorized operation that existing native interfaces cannot express. Candidate gaps
 include explaining a cross-source association or inspecting the evidence for a
 notification outcome. These are product requirements to qualify, not published
-commands or implemented APIs. Any eventual CLI should be a thin client of the
+commands or implemented APIs. Any component CLI should be a thin client of the
 reviewed product contract, without another collector, scheduler, notification
 ledger or cluster writer.
 

@@ -12,8 +12,9 @@ This repository is the desired-state authority for RE8CH metrics, logs, alerts
 and metering. Siren product source remains product-owned.
 
 Siren focuses on [correlation and notification evidence](docs/siren-product-boundary.md).
-Reuse native provider interfaces; a separate Siren CLI awaits a demonstrated
-product operation that those interfaces cannot express.
+IncidentRelay and Secretary are Siren components. Reuse native component
+CLI, MCP and API interfaces through the [data access contract](docs/native-data-access.md);
+Siren needs no separate umbrella CLI.
 
 ## Authority
 
