@@ -26,7 +26,8 @@ REPLAY_AUDIENCE = "https://kube-api.re8ch.com/release-reconciler-observability-m
 
 # The exact Agent GitOps release owns this runtime now. Preserve the historical
 # artifact and role declarations, but never publish/replay this former writer.
-WRITE_FENCED = {"observability-chart-birfucate-metering-tenant-infrastructure"}
+WRITE_FENCED = {"observability-chart-birfucate-metering-tenant-infrastructure",
+                "observability-chart-birfucate-metering-agent-town-supervisor"}
 
 
 def sha256(path: Path) -> str:
@@ -138,7 +139,7 @@ def main() -> int:
         parser.error("--contract is required unless --replay-matrix is used")
     result = validate_contract(args.contract)
     if result["release-id"] in WRITE_FENCED:
-        raise ValueError("release retired to agent-runtime exact tenant API authority")
+        raise ValueError("release handed off to agent-runtime exact authority")
     if args.github_output:
         with args.github_output.open("a") as output:
             for key, value in result.items():
