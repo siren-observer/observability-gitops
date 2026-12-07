@@ -25,7 +25,7 @@ def test_chart_runtime_contains_no_secret_rbac_or_cluster_authority():
     assert 'observability-chart-birfucate-metering-postgresql-provider' in replay_releases
     assert 'observability-chart-birfucate-metering-tenant-infrastructure' not in replay_releases
     assert 'observability-chart-birfucate-metering-agent-federation' in replay_releases
-    assert 'observability-chart-birfucate-metering-agent-town-supervisor' in replay_releases
+    assert 'observability-chart-birfucate-metering-agent-town-supervisor' not in replay_releases
 
 def test_changed_chart_values_require_new_locked_render(tmp_path,monkeypatch):
     name='observability-chart-incidentrelay'
@@ -70,15 +70,15 @@ def test_broker_forward_promotion_isolated_and_exact_takeover():
     profile.validate_contract(ROOT/'contracts'/f'{name}.yaml')
 
 
-def test_only_retired_tenant_release_is_excluded_and_direct_publication_rejects():
-    retired='observability-chart-birfucate-metering-tenant-infrastructure'
-    assert profile.WRITE_FENCED=={retired}
+@pytest.mark.parametrize('retired', ['observability-chart-birfucate-metering-tenant-infrastructure', 'observability-chart-birfucate-metering-agent-town-supervisor'])
+def test_handed_off_releases_are_excluded_and_direct_publication_rejects(retired):
+    assert profile.WRITE_FENCED=={'observability-chart-birfucate-metering-tenant-infrastructure', 'observability-chart-birfucate-metering-agent-town-supervisor'}
     actual={item['release-id'] for item in profile.replay_matrix()}
-    expected={path.stem for path in (ROOT/'contracts').glob('observability-*.yaml')} - {retired}
+    expected={path.stem for path in (ROOT/'contracts').glob('observability-*.yaml')} - profile.WRITE_FENCED
     assert actual==expected
     import subprocess
     result=subprocess.run([sys.executable,str(ROOT/'operations/releases/profile.py'),
                            '--contract',str(ROOT/'contracts'/f'{retired}.yaml')],
                           capture_output=True,text=True)
-    assert result.returncode!=0 and 'release retired' in result.stderr
+    assert result.returncode!=0 and 'handed off to agent-runtime exact authority' in result.stderr
     assert result.stdout==''
