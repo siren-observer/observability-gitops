@@ -14,7 +14,7 @@ spec:
     path: releases/observability-chart-birfucate-metering-agent-federation
     values:
     - path: releases/observability-chart-birfucate-metering-agent-federation/values.yaml
-      digest: sha256:5c5ae02f28fc8c3a26121f09c370f3eb8e2e72e1960243c270c51335ccd56dd1
+      digest: sha256:fb9976fc7753360bb13dd2874f52d8eb2b0b3bf09e35bfd58a1a4d6bd5383db2
     chart: clusters/re8ch/charts/birfucate-metering
     chartDigest: sha256:e967526c05abba15a960c1b5e384f62b431f12a65d7413535d390f6a18c3b035
   provenance:
