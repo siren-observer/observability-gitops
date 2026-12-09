@@ -37,6 +37,12 @@ tenantPlatform:
     organizationsURL: ""
     usersURL: ""
     openAIAppsChallengeToken: ""
+    doubaoAuth:
+      enabled: false
+      appID: ""
+      credentialSecret: tenant-doubao-auth
+      appSecretKey: app-secret
+      tokenEncryptionKey: token-encryption-key
     # Enable only after scoped provider OAuth and the isolated credential image
     # have been verified. Evidence references are reviewed release prerequisites.
     collaboration:
@@ -51,12 +57,18 @@ tenantPlatform:
       validationRef: ""
     stalwartAdminEnabled: false
     stalwartBootstrapEnabled: false
+  agentFederation:
+    image: ""
   provider:
     enabled: false
     image: registry.re8ch.com/image/re8ch-ai-operations@sha256:IMAGE_REQUIRES_VERIFIED_DIGEST
     databaseBindings: []
     githubEnterpriseGovernance:
       enabled: false
+  postgresqlProvider:
+    enabled: false
+    image: registry.re8ch.com/image/re8ch-postgresql-provider@sha256:IMAGE_REQUIRES_VERIFIED_DIGEST
+    primaryHost: pg-re8ch-primary.pigsty-external.svc.cluster.local
   tenantReadinessPath: /readyz
   placement:
     nodeNames: [a1-wsl-zt, b1-wsl-zt]

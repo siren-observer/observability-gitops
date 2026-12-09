@@ -1,0 +1,21 @@
+name: Setup native GitOps CLI
+description: Build the pinned repository-owned artifact client
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      with:
+        repository: re8ch/service-backend
+        ref: 9ad408dcf927f0e476b5e358ab87ba548f7f3298
+        path: .gitops-cli-source
+        token: ${{ env.GH_TOKEN || github.token }}
+        sparse-checkout: operations/gitops-cli
+    - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5
+      with:
+        go-version-file: .gitops-cli-source/operations/gitops-cli/go.mod
+        cache-dependency-path: .gitops-cli-source/operations/gitops-cli/go.sum
+    - shell: bash
+      run: |
+        install -d "$RUNNER_TEMP/re8ch-gitops-cli"
+        go build -C .gitops-cli-source/operations/gitops-cli -trimpath -o "$RUNNER_TEMP/re8ch-gitops-cli/gitops" .
+        echo "$RUNNER_TEMP/re8ch-gitops-cli" >> "$GITHUB_PATH"

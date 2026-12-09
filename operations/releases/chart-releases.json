@@ -1,5 +1,17 @@
 [
   {
+    "release": "observability-chart-birfucate-metering-agent-federation",
+    "contract": "contracts/observability-chart-birfucate-metering-agent-federation.yaml",
+    "namespace": "tenant-infrastructure",
+    "objects": 5
+  },
+  {
+    "release": "observability-chart-birfucate-metering-agent-town-supervisor",
+    "contract": "contracts/observability-chart-birfucate-metering-agent-town-supervisor.yaml",
+    "namespace": "tenant-infrastructure",
+    "objects": 2
+  },
+  {
     "release": "observability-chart-birfucate-metering-kube-system",
     "contract": "contracts/observability-chart-birfucate-metering-kube-system.yaml",
     "namespace": "kube-system",
@@ -12,10 +24,16 @@
     "objects": 1
   },
   {
+    "release": "observability-chart-birfucate-metering-postgresql-provider",
+    "contract": "contracts/observability-chart-birfucate-metering-postgresql-provider.yaml",
+    "namespace": "tenant-infrastructure",
+    "objects": 1
+  },
+  {
     "release": "observability-chart-birfucate-metering-tenant-infrastructure",
     "contract": "contracts/observability-chart-birfucate-metering-tenant-infrastructure.yaml",
     "namespace": "tenant-infrastructure",
-    "objects": 25
+    "objects": 2
   },
   {
     "release": "observability-chart-birfucate-metering-toolhive-system",

@@ -396,20 +396,19 @@ metadata:
 ---
 apiVersion: v1
 data:
-  orgs.json: '{"orgs":[{"name":"RE8CH Platform","group":"re8ch:k8s-admins","role":"Admin"},{"name":"Qianwen","group":"re8ch:qwen-operators","role":"Viewer"},{"name":"Ledger","group":"re8ch:ledger-operators","role":"Viewer"},{"name":"Anycam","group":"re8ch:anycam-operators","role":"Viewer"},{"name":"Bench","group":"re8ch:bench-operators","role":"Viewer"},{"name":"Cardcat","group":"re8ch:cardcat-operators","role":"Viewer"}]}
+  orgs.json: '{"orgs":[{"name":"RE8CH Platform","group":"re8ch:k8s-admins","role":"Admin"},{"name":"Qianwen","group":"re8ch:qwen-operators","role":"Viewer"},{"name":"Ledger","group":"re8ch:ledger-operators","role":"Viewer"},{"name":"Anycam","group":"re8ch:anycam-operators","role":"Viewer"},{"name":"Bench","group":"re8ch:bench-operators","role":"Viewer"},{"name":"Cardcat","group":"re8ch:cardcat-operators","role":"Viewer"}],"serverAdmins":["harry@re8ch.com"]}
 
     '
-  sync.py: "import base64, json, os, urllib.error, urllib.request\nendpoint = \"http://re8ch-grafana.observability-system.svc.cluster.local:3000/api\"\
+  sync.py: "import base64, json, os, urllib.error, urllib.parse, urllib.request\nendpoint = \"http://re8ch-grafana.observability-system.svc.cluster.local:3000/api\"\
     \nauth = base64.b64encode((os.environ[\"GRAFANA_ADMIN_USER\"] + \":\" + os.environ[\"\
     GRAFANA_ADMIN_PASSWORD\"]).encode()).decode()\nheaders = {\"Authorization\": \"\
     Basic \" + auth, \"Content-Type\": \"application/json\"}\ndef request(path, method=\"\
     GET\", body=None):\n    data = json.dumps(body).encode() if body else None\n \
     \   return urllib.request.urlopen(urllib.request.Request(endpoint + path, data=data,\
-    \ headers=headers, method=method), timeout=15)\nexisting = {item[\"name\"] for\
-    \ item in json.load(request(\"/orgs\"))}\nfor org in json.load(open(\"/contract/orgs.json\"\
-    ))[\"orgs\"]:\n    if org[\"name\"] not in existing:\n        request(\"/orgs\"\
+    \ headers=headers, method=method), timeout=15)\ncontract = json.load(open(\"/contract/orgs.json\"))\nexisting = {item[\"name\"] for\
+    \ item in json.load(request(\"/orgs\"))}\nfor org in contract[\"orgs\"]:\n    if org[\"name\"] not in existing:\n        request(\"/orgs\"\
     , \"POST\", {\"name\": org[\"name\"]})\n        print(\"created Grafana org\"\
-    , org[\"name\"])\n"
+    , org[\"name\"])\nfor login in contract[\"serverAdmins\"]:\n    user = json.load(request(\"/users/lookup?loginOrEmail=\" + urllib.parse.quote(login, safe=\"\")))\n    if user.get(\"login\") != login and user.get(\"email\") != login:\n        raise RuntimeError(\"Grafana server-admin lookup returned a different identity\")\n    if not user.get(\"isGrafanaAdmin\", False):\n        request(\"/admin/users/%d/permissions\" % user[\"id\"], \"PUT\", {\"isGrafanaAdmin\": True})\n        print(\"promoted reviewed Grafana server admin\", login)\n"
 kind: ConfigMap
 metadata:
   labels:
@@ -835,294 +834,6 @@ kind: ConfigMap
 metadata:
   name: harbor-supply-chain-buildkit
   namespace: tenant-infrastructure
----
-apiVersion: v1
-kind: Secret
-metadata:
-  name: globalping-adoption
-  namespace: globalping-system
-sops:
-  age:
-  - enc: '-----BEGIN AGE ENCRYPTED FILE-----
-
-      YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBIV2JSV1pTTHJSMmJBbEps
-
-      NURTMzNISE9FemNnS25pK0Z1Qy8wbXJNWWhFCnpZaGZDYmtPSzc3SUN3OVRaeW1j
-
-      WVRmYzgvakVhNi8zTkZSZkhjYmJhWG8KLS0tIHFHRWxNaE9FcjhYT2lodzAyVUg2
-
-      TFlFWjZkdXlUbDBlOFRxRWcyeHZJOXcKSoqh/ZLYFVbYLhMrBpaP/LwCOKYt1Oy5
-
-      RlzRv5DT6LkbYEMSA6FyAJZ/JIrZ/wuQb9oHYcXfGR6cyLd19d7GvQ==
-
-      -----END AGE ENCRYPTED FILE-----
-
-      '
-    recipient: age1c7camhc8ql85t5u4hrjmsmkurfa0n0v7lg05espasa9fqapjz5vqql8lfj
-  encrypted_regex: ^(data|stringData)$
-  lastmodified: '2026-10-14T14:08:54Z'
-  mac: ENC[AES256_GCM,data:1MTK9kqPcHoRrv9HOsOIvj+7BcdjdKhdvBE2cRQz7Th79DGOaTmYpCBxxioOnvyrJJlAksErspCkhREVqUV2S43PFud+REZ/ZNdCEBayW9KBTEcp6E1f1pwJmU46V3GF5FT1i/zJgVAIjzh2rFoYo6zPpKC9QuIWrMHYr7gBsko=,iv:3skTR6oYmYCfXSb7B8It5kJ563aL5Gf7rAjXwoSXYpE=,tag:JmJeEpWgUKHxKXUhy52jGw==,type:str]
-  version: 3.13.3
-stringData:
-  GP_ADOPTION_TOKEN: ENC[AES256_GCM,data:b+hdLOkJB85O6nTlSYqjgYVidMgHa2QCr8VReMPZ+nU=,iv:tB82o3evFlf8hxm55DQAgq73go2KtVyzKSfJEMnCFGo=,tag:ARu0wSORPzVVmXpg5++kmg==,type:str]
-type: Opaque
----
-apiVersion: v1
-kind: Secret
-metadata:
-  name: incidentrelay-bootstrap-admin
-  namespace: incidentrelay
-sops:
-  age:
-  - enc: '-----BEGIN AGE ENCRYPTED FILE-----
-
-      YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSB4RHBvZGd1Yk9MSk1UYmNI
-
-      d1VYd1l3Wm50S0xPcm9JME9qZ0o1Z3d6dmhNCnhKOVdXVjVhbU8zV29wNjMvK1pD
-
-      M1NRcjJmV0RpZjh5M3RYWSs2ZE55d3MKLS0tIE9YcVFQRmh5Z3FlZlQwanB3djVj
-
-      Q01oenp2OTNiUHhLSnBJSTRNaWN4RUUKDcPJUzUfcTGOOVOpKl3BNErfePgOT2fJ
-
-      H51339AwlTnC5a3OXKgCxRi2n0sU6aS8zhdWV4VfK+AeYRs+ktwxhQ==
-
-      -----END AGE ENCRYPTED FILE-----
-
-      '
-    recipient: age1c7camhc8ql85t5u4hrjmsmkurfa0n0v7lg05espasa9fqapjz5vqql8lfj
-  encrypted_regex: ^(data|stringData)$
-  lastmodified: '2026-09-18T07:57:41Z'
-  mac: ENC[AES256_GCM,data:/x6+ENLGkrNlE9iFMUkuiYW+vb+84H1NFdHHG5KjPQTYNb4w0yQHBf4UByOY9kDbQHlPX3e1hhlYzRh3ec1fabbx9SC1jwqqJdcCtLR35pxSJSHuHftwDEp34TYIPhme1WlrCr9GM5EU8iq1z9OW+gWwD6MLHAwjzUwVXiFRwD4=,iv:dsceizCYrE0xyv0Kulgr1cIBPanM6Ohx6MDrn1CeYJY=,tag:NdtlWqRMmRbfs13XD4HjEg==,type:str]
-  version: 3.13.3
-stringData:
-  display-name: ENC[AES256_GCM,data:78Y/yhFOiakV,iv:p/5r4mCvDclCY1DLG7S2c7ryr50S83ffXNJOnfXPiGc=,tag:SQiH2YN7+XyGSDvydDFwLg==,type:str]
-  email: ENC[AES256_GCM,data:Bn+BjI1Y2bFRg4mMFgMF0Xw=,iv:BNWupptztvucA8T99JRyAJFbNT9HbYUW/s9ZTHwfShw=,tag:hDgBVsu7UHzmOTvcLgJNsw==,type:str]
-  password: ENC[AES256_GCM,data:pMAxvwl7sKiM8UYTxqZ8RhZXIaU46AiBMtZd9aVPM4rWWkGdbyknvA==,iv:DKIzl1atz98BaaTt+cm38AFYctJwhd23jI6q14SaXKQ=,tag:ljlsf/p3uc9dgjL2q1cBuQ==,type:str]
-  username: ENC[AES256_GCM,data:ZfltGYrC6YVk,iv:Gdz8bbUNrRTuRxboCYFPIRZNaAC01WheQ9sNNrumvhU=,tag:yD8TJVQf08t0YCe8L0Vflg==,type:str]
-type: Opaque
----
-apiVersion: v1
-kind: Secret
-metadata:
-  name: incidentrelay-config
-  namespace: incidentrelay
-sops:
-  age:
-  - enc: '-----BEGIN AGE ENCRYPTED FILE-----
-
-      YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSA5aWd4enVRdy92NWV0bHNE
-
-      dWp2WjFSTzNTaHdlQnA1MEVlYWhGZC8rbXg0CmpkU3RvZ256b2h2S3ZJMUdJeFJz
-
-      am0rem1mRDhkSDZqWk1mcWZpQytxOWsKLS0tIEZ4dTlod0k3bFNLTHVmWitaUFVU
-
-      ZVBJa3pNcS9rMFRBdjJWVW1FSnBFR3cKv97t/IqluzUF2EU+2RCLLfZAgMJlzS3R
-
-      991ZgrywvgMw0wToditAZy9ExSquAz+Yf0Y9kN6nedSTfmMBr6TQ0w==
-
-      -----END AGE ENCRYPTED FILE-----
-
-      '
-    recipient: age1c7camhc8ql85t5u4hrjmsmkurfa0n0v7lg05espasa9fqapjz5vqql8lfj
-  encrypted_regex: ^(data|stringData)$
-  lastmodified: '2026-09-18T07:57:41Z'
-  mac: ENC[AES256_GCM,data:XYbKD7muMYUzDJ20ww7AnOVkCx6obsAo6D0knTnSChn+qk2YuFtZPQaSUYNnaPF6W3fOLkL8aoE3h2reAgyeCCxkV8KfpNnE7th0w8J+YVgpniS4zWewdD/xYAcOk6dKoyX9EI9O6EMwjJoIDAXDuu5rs1fOeHhcwHiTOWS7n3k=,iv:VeKLE0ewzqS6du2Gyj0azHdsx3Wxx1npy9Tvn5ixGpE=,tag:cj/XokSJUzUelp2BbENdFg==,type:str]
-  version: 3.13.3
-stringData:
-  incidentrelay.conf: ENC[AES256_GCM,data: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,iv:DLoZmftoRm83V55GtCJ6bztCLmTljBTYI6DdjKUVLwo=,tag:5U2zheK62SThWsEi0EbCnA==,type:str]
-type: Opaque
----
-apiVersion: v1
-data:
-  critical: ENC[AES256_GCM,data:sQ34jixthVQJOyZgGYqj0b3ZU1O8slZgvBCVbwUtfiB9opEcx0yY9WjmNGd8sD2l4Sa3pSZQ46MpTfdGsOqMAyslMag6ts0zMxDe2AtuTte7xrg9EMCpYQ==,iv:5XEd5WtyO4oIhcKc0jltuiyN5HhCaPtZyD0r1PafQ1w=,tag:bgUZ1MbHZq+qsprFGIl4ww==,type:str]
-  info: ENC[AES256_GCM,data:Gq5rqjo4iGdaRnKSCqETKXYEltu35yYtXK+JAq8anbpSLmqWatuKRh+AVcx5TkTAW+hWklxHuwhPpRkvg8Qy1xFEv/SlgIQCFH+EppH/inLYmjTeepr/5w==,iv:L6VjxhFfTdwJMGBJ4JZisrmL5b87GgkSaTJ8JSr0JL8=,tag:DnstEmsalt/7T3R+IaOzMQ==,type:str]
-  warning: ENC[AES256_GCM,data:91ZYPzdEPPw/5LggzG7pNdsbp2dKhIjRvUb7wvgB3M/BWu+P6htvJUxUkdl7cYsnRiErUotpjt30E8XIInqL2QtZzH7s2L4uDIqoNsO21fjltFPlCVrJUw==,iv:qPhLHREO6vtx7qqH9II6KNv9V70s0VESG3mXGwfgq2Q=,tag:vyn/kYjDxITCJsYMo12XAQ==,type:str]
-kind: Secret
-metadata:
-  creationTimestamp: null
-  name: incidentrelay-alertmanager-tokens
-  namespace: observability-system
-sops:
-  age:
-  - enc: '-----BEGIN AGE ENCRYPTED FILE-----
-
-      YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBWZy8zMk9neDV3SVZEZCtJ
-
-      RHd1RWlDQ0RRcnZZc3lpL0QvMC9ZTVV6YzIwCmdySEN4QW5aTGQ2ME1uSWhIbEYy
-
-      ODJlWmRoY2tGSjVJMXdGdERsYnhVcXMKLS0tIFBKTzJ4Ynh2WDkwZzUvd3k4dGJP
-
-      R2RVVEx5dUtsNlpvc3hJaXgxd3hITUUK1g4yfyPYJMmSI0gHsldcpP7T2brJaIzd
-
-      brUFhNquhzDcLMa980gmrTk4r200vvscltDZvgdgEcKll23Zf+LNvw==
-
-      -----END AGE ENCRYPTED FILE-----
-
-      '
-    recipient: age1c7camhc8ql85t5u4hrjmsmkurfa0n0v7lg05espasa9fqapjz5vqql8lfj
-  encrypted_regex: ^(data|stringData)$
-  lastmodified: '2026-09-18T11:11:12Z'
-  mac: ENC[AES256_GCM,data:kQ9CAQOkCH5huxQnhpSwp+6NkmGSzgMWi5E+E7OJ8RA0BO+Db5f2aPMSCl5H9MBLYeq726u3qBcXjEStk7/I5LO+LUZPYTb7BKZ5UNCcHNnR+dyMKohFobtFE0GmIiyMMI6vuBnrS31TULs41zlPiBJ4WR66DYcQROUb7E2E6jE=,iv:W+w2LOnoek++oFgMenX6y6sjL1Ntzjph2P8KEYbVlFY=,tag:/3BOskv8Hiwk5pZSVnaIng==,type:str]
-  version: 3.13.3
----
-apiVersion: v1
-kind: Secret
-metadata:
-  labels:
-    app.kubernetes.io/part-of: re8ch-observability
-  name: re8ch-alertmanager-base
-  namespace: observability-system
-stringData:
-  alertmanager.yaml: "global:\n  resolve_timeout: 5m\nroute:\n  receiver: incidentrelay-warning\n\
-    \  group_by: [cluster, namespace, service, alertname]\n  group_wait: 2m\n  group_interval:\
-    \ 10m\n  repeat_interval: 4h\n  routes:\n    - receiver: incidentrelay-critical\n\
-    \      matchers: ['severity=~\"critical|high\"']\n      group_wait: 15s\n    \
-    \  group_interval: 5m\n      repeat_interval: 30m\n    - receiver: incidentrelay-info\n\
-    \      matchers: ['severity=\"info\"']\n      repeat_interval: 24h\nreceivers:\n\
-    \  - name: incidentrelay-critical\n    webhook_configs:\n      - url: http://secretary-alertmanager-intake.re8ch-secretary.svc.cluster.local/v1/integrations/alertmanager\n\
-    \        send_resolved: true\n        max_alerts: 100\n      - url: http://incidentrelay.incidentrelay.svc.cluster.local:8080/api/integrations/alertmanager\n\
-    \        send_resolved: true\n        max_alerts: 100\n        http_config:\n\
-    \          authorization:\n            type: Bearer\n            credentials_file:\
-    \ /etc/vm/secrets/incidentrelay-alertmanager-tokens/critical\n  - name: incidentrelay-warning\n\
-    \    webhook_configs:\n      - url: http://secretary-alertmanager-intake.re8ch-secretary.svc.cluster.local/v1/integrations/alertmanager\n\
-    \        send_resolved: true\n        max_alerts: 100\n      - url: http://incidentrelay.incidentrelay.svc.cluster.local:8080/api/integrations/alertmanager\n\
-    \        send_resolved: true\n        max_alerts: 100\n        http_config:\n\
-    \          authorization:\n            type: Bearer\n            credentials_file:\
-    \ /etc/vm/secrets/incidentrelay-alertmanager-tokens/warning\n  - name: incidentrelay-info\n\
-    \    webhook_configs:\n      - url: http://secretary-alertmanager-intake.re8ch-secretary.svc.cluster.local/v1/integrations/alertmanager\n\
-    \        send_resolved: true\n        max_alerts: 100\n      - url: http://incidentrelay.incidentrelay.svc.cluster.local:8080/api/integrations/alertmanager\n\
-    \        send_resolved: true\n        max_alerts: 100\n        http_config:\n\
-    \          authorization:\n            type: Bearer\n            credentials_file:\
-    \ /etc/vm/secrets/incidentrelay-alertmanager-tokens/info\n"
-type: Opaque
----
-apiVersion: v1
-kind: Secret
-metadata:
-  name: re8ch-grafana-admin
-  namespace: observability-system
-sops:
-  age:
-  - enc: '-----BEGIN AGE ENCRYPTED FILE-----
-
-      YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBMaUJQaW02Tis2ZkdydWZ0
-
-      TDQvdzVDNGJUNVBKdnRoZVlNQVpySFhwUWxBCkIvVHF2eFdCNGlqZFlJcDNNZHJW
-
-      eGkyZ0pxVTdldXNMTVF2K2ZESmJMeXMKLS0tIGpJeFN1cE4wa0E5dHdHZnpRc2Mx
-
-      NitHWmhoQmgzZTBvaXQ1K2JRcC81cTAKV8YyPRZGF+VR2fxuAKHK0+H63QyqHnwg
-
-      JcQPWI4SJNCRZyh26CGgSww2F0I6TsYFQ8QzEdJM5XPHc2MOeVYs/A==
-
-      -----END AGE ENCRYPTED FILE-----
-
-      '
-    recipient: age1c7camhc8ql85t5u4hrjmsmkurfa0n0v7lg05espasa9fqapjz5vqql8lfj
-  encrypted_regex: ^(data|stringData)$
-  lastmodified: '2026-09-20T19:21:00Z'
-  mac: ENC[AES256_GCM,data:/TdzEwfBTR/Iul+zQIgb6gvm+WEtDVI55AYi32lHS0pjVqkDh3obada5X87T/wBKMkSBTVPWYyIBDPr0YwP68bnXOUh+5l1XRWRqGACiI/yvvST3xi/XnxRhjrOr50MaMWpkPavYWN0QxRbe8Mk8ZJMnzTRgnxwnHscIVpKUxIQ=,iv:4n7PCD6ultGPwPNgEZA5hZj45tRVzpvFWTVQXTLQdCQ=,tag:sG5VyVUe7xYiCGUduj2ccw==,type:str]
-  version: 3.13.3
-stringData:
-  password: ENC[AES256_GCM,data:rvErhMH/p9OjQzh7EHKX+DpsDF68LBagJKXBCbVxbgz9wTg16YU7jLLk7ZTyqdf6lXmlKQqgbMOVtUUeYE/olA==,iv:mWaJ8VUPNLcpmIQ3CatDsejeTt0LgQkPdkSBph5+bvA=,tag:tZV/PRk86RCxvu3l+ZOiog==,type:str]
-  user: ENC[AES256_GCM,data:PnvLmks=,iv:HujhT8G+eqwMPgP3+yRoV5U2fVG6e/hcM4KGsqgTtVE=,tag:i9E+E8WiwXOX1CQLk6m7qw==,type:str]
-type: Opaque
----
-apiVersion: v1
-kind: Secret
-metadata:
-  name: re8ch-grafana-database
-  namespace: observability-system
-sops:
-  age:
-  - enc: '-----BEGIN AGE ENCRYPTED FILE-----
-
-      YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBMaUJQaW02Tis2ZkdydWZ0
-
-      TDQvdzVDNGJUNVBKdnRoZVlNQVpySFhwUWxBCkIvVHF2eFdCNGlqZFlJcDNNZHJW
-
-      eGkyZ0pxVTdldXNMTVF2K2ZESmJMeXMKLS0tIGpJeFN1cE4wa0E5dHdHZnpRc2Mx
-
-      NitHWmhoQmgzZTBvaXQ1K2JRcC81cTAKV8YyPRZGF+VR2fxuAKHK0+H63QyqHnwg
-
-      JcQPWI4SJNCRZyh26CGgSww2F0I6TsYFQ8QzEdJM5XPHc2MOeVYs/A==
-
-      -----END AGE ENCRYPTED FILE-----
-
-      '
-    recipient: age1c7camhc8ql85t5u4hrjmsmkurfa0n0v7lg05espasa9fqapjz5vqql8lfj
-  encrypted_regex: ^(data|stringData)$
-  lastmodified: '2026-09-20T19:21:00Z'
-  mac: ENC[AES256_GCM,data:/TdzEwfBTR/Iul+zQIgb6gvm+WEtDVI55AYi32lHS0pjVqkDh3obada5X87T/wBKMkSBTVPWYyIBDPr0YwP68bnXOUh+5l1XRWRqGACiI/yvvST3xi/XnxRhjrOr50MaMWpkPavYWN0QxRbe8Mk8ZJMnzTRgnxwnHscIVpKUxIQ=,iv:4n7PCD6ultGPwPNgEZA5hZj45tRVzpvFWTVQXTLQdCQ=,tag:sG5VyVUe7xYiCGUduj2ccw==,type:str]
-  version: 3.13.3
-stringData:
-  host: ENC[AES256_GCM,data:grdr5yAOWzmy8ytd0huuaAJMUME0P3QKGTKx1mzLbLUcDQO9sn5WKG+BjbcmsqoQNE7ghKJiTAs3aTdSAmqwyPFEalQ=,iv:aJFfQVqcVQthGHA8Irz+tEzt91zpqGsVMElf0esPCSw=,tag:SqOnITliWmrusLn1PmViHw==,type:str]
-  name: ENC[AES256_GCM,data:fKGybbe8kA==,iv:OZkBgZhSO07ctoh8tKS/axLJ8qz0hR0Rsmgb4Fm9lRM=,tag:INp0Qo7K8jMiEyAggIjC8Q==,type:str]
-  password: ENC[AES256_GCM,data:EGBB9fQGv+FvY+n9t3Eqm8+mm8VJeZbHF/DvH/Xoj9/QjJMXic/PnbWu6eu5af8kOg908/CdRaRb6KMQA5DGQQ==,iv:AtrzJEsajjK7+o9cdBSx6+U9AkIwY7+8BBvm+N+uEMQ=,tag:WlsWabO34T3vvJ0skFkTag==,type:str]
-  user: ENC[AES256_GCM,data:uSkqD+Fa1g==,iv:Bf7f7jyIB+pveFPK1YFA+i9xcMzrPmlGOVpmUBT2vC0=,tag:I8sBxIUkypC/hWrSKMCIxA==,type:str]
-type: Opaque
----
-apiVersion: v1
-kind: Secret
-metadata:
-  name: re8ch-grafana-renderer-auth
-  namespace: observability-system
-sops:
-  age:
-  - enc: '-----BEGIN AGE ENCRYPTED FILE-----
-
-      YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBMaUJQaW02Tis2ZkdydWZ0
-
-      TDQvdzVDNGJUNVBKdnRoZVlNQVpySFhwUWxBCkIvVHF2eFdCNGlqZFlJcDNNZHJW
-
-      eGkyZ0pxVTdldXNMTVF2K2ZESmJMeXMKLS0tIGpJeFN1cE4wa0E5dHdHZnpRc2Mx
-
-      NitHWmhoQmgzZTBvaXQ1K2JRcC81cTAKV8YyPRZGF+VR2fxuAKHK0+H63QyqHnwg
-
-      JcQPWI4SJNCRZyh26CGgSww2F0I6TsYFQ8QzEdJM5XPHc2MOeVYs/A==
-
-      -----END AGE ENCRYPTED FILE-----
-
-      '
-    recipient: age1c7camhc8ql85t5u4hrjmsmkurfa0n0v7lg05espasa9fqapjz5vqql8lfj
-  encrypted_regex: ^(data|stringData)$
-  lastmodified: '2026-09-20T19:21:00Z'
-  mac: ENC[AES256_GCM,data:/TdzEwfBTR/Iul+zQIgb6gvm+WEtDVI55AYi32lHS0pjVqkDh3obada5X87T/wBKMkSBTVPWYyIBDPr0YwP68bnXOUh+5l1XRWRqGACiI/yvvST3xi/XnxRhjrOr50MaMWpkPavYWN0QxRbe8Mk8ZJMnzTRgnxwnHscIVpKUxIQ=,iv:4n7PCD6ultGPwPNgEZA5hZj45tRVzpvFWTVQXTLQdCQ=,tag:sG5VyVUe7xYiCGUduj2ccw==,type:str]
-  version: 3.13.3
-stringData:
-  token: ENC[AES256_GCM,data:0syBWrJkxcIc1AOwJ2xsvNi5Dw6kqd35T93U/4UW9Bj/niv3/Nuvw8zFxmBuyRo5DaZlntMi/0i+abrLsue7XcpBPoCoegyhKuVLYKCX5LGqZeG2IMssuQ==,iv:c7JhyHp8vBhP6WHW+Z68IuH4eXPaccfNakzKAaZ2v/Q=,tag:utDqzmucUad5UcaGJ92hMw==,type:str]
-type: Opaque
----
-apiVersion: v1
-kind: Secret
-metadata:
-  name: incidentrelay-db-bootstrap
-  namespace: supabase-pg-re8ch
-sops:
-  age:
-  - enc: '-----BEGIN AGE ENCRYPTED FILE-----
-
-      YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSAvVGVkTHdUdUxqVzZ2a2dT
-
-      QkVLSE5PdXdiYTUrSlV4SzdHZEdUVHVudlZRCkZjSlM4SDdPWk16enBhTmdDRnVw
-
-      MS9BRWt1bEtIZnVnam9kNkxYeElpekEKLS0tIGVOUW1LTit0VUVHQWlxQ0tqS1Fv
-
-      eUdYL3Nsdnl0c3BDdjBDT0x5ZUJoZEUK+Bog8LhDkOwF1hKaAkPVrs5r+NTb1ejx
-
-      xgrYC/d2VcOwKwLHd2sufqvCn20B+M3AxFEps/OSHfaWTTROVKCNmQ==
-
-      -----END AGE ENCRYPTED FILE-----
-
-      '
-    recipient: age1c7camhc8ql85t5u4hrjmsmkurfa0n0v7lg05espasa9fqapjz5vqql8lfj
-  encrypted_regex: ^(data|stringData)$
-  lastmodified: '2026-09-18T07:57:41Z'
-  mac: ENC[AES256_GCM,data:rj0bcD7AP7B0nHP8Xti0I3ajQ8V1bvwDNiOVhcpmqT2GKImb6xHg4S+45HB9fxFhIxt01zROtRRQ8n7KtZhEmSHYU41kOQaiC8wTnUTxA0Rye4UfeNlSn9v1qq94FZwot2DBwiGLTDbRIgTP/bYrb7zMvq4+Nxu2PnLdja75keo=,iv:5VScxcYD+skSBGwEHpXNUjnZqZuzW/rPPpm8yIB2/dI=,tag:Urtru8FTZZ1uzkEMBGpXsw==,type:str]
-  version: 3.13.3
-stringData:
-  password: ENC[AES256_GCM,data:rvkEySHJ1DF86c4kNvw1OeGb1jgPKhIOgo/BTu6OOj5vhlukFMkiABEKf7EQWqNUbxaWKg+n++WoG5p6yWsSXmb3YYJ4AI5q,iv:TkIwgEKF43qpvgmpmFNXLUvAMWm3LxYyJvbVL9rWvFw=,tag:ibHzvchJmLuM1ESKId3EHA==,type:str]
-type: Opaque
 ---
 apiVersion: v1
 kind: Service
@@ -1609,6 +1320,7 @@ spec:
   template:
     metadata:
       annotations:
+        credentials.re8ch.com/grafana-openoauth-revision: 2026-12-02-issue-157-v1
         re8ch.com/recovery-revision: 2026-09-21-database-ready-v1
       labels:
         app.kubernetes.io/name: re8ch-grafana
@@ -1668,32 +1380,47 @@ spec:
               name: re8ch-grafana-database
         - name: GF_AUTH_GENERIC_OAUTH_ENABLED
           value: 'true'
+        - name: GF_AUTH_GENERIC_OAUTH_AUTH_STYLE
+          value: InHeader
         - name: GF_AUTH_GENERIC_OAUTH_NAME
-          value: RE8CH Dex
+          value: RE8CH User Hub
         - name: GF_AUTH_GENERIC_OAUTH_CLIENT_ID
-          value: re8ch-grafana
+          value: null
+          valueFrom:
+            secretKeyRef:
+              key: client-id
+              name: grafana-pg-identity-oauth
+        - name: GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: client-secret
+              name: grafana-pg-identity-oauth
         - name: GF_AUTH_GENERIC_OAUTH_USE_PKCE
           value: 'true'
         - name: GF_AUTH_GENERIC_OAUTH_SCOPES
-          value: openid profile email groups
+          value: openid profile email offline_access
         - name: GF_AUTH_GENERIC_OAUTH_AUTH_URL
-          value: https://dex.service.re8ch.com/auth
+          value: https://db-rw.re8ch.com/auth/v1/oauth/authorize
         - name: GF_AUTH_GENERIC_OAUTH_TOKEN_URL
-          value: https://dex.service.re8ch.com/token
+          value: https://db-rw.re8ch.com/auth/v1/oauth/token
         - name: GF_AUTH_GENERIC_OAUTH_API_URL
-          value: https://dex.service.re8ch.com/userinfo
+          value: https://db-rw.re8ch.com/auth/v1/oauth/userinfo
         - name: GF_AUTH_GENERIC_OAUTH_ALLOW_SIGN_UP
           value: 'true'
-        - name: GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH
-          value: contains(groups[*], 're8ch:k8s-admins') && 'Admin' || 'Viewer'
-        - name: GF_AUTH_GENERIC_OAUTH_ORG_ATTRIBUTE_PATH
-          value: contains(groups[*], 're8ch:k8s-admins') && 'RE8CH Platform' || contains(groups[*],
-            're8ch:qwen-operators') && 'Qianwen' || contains(groups[*], 're8ch:ledger-operators')
-            && 'Ledger' || contains(groups[*], 're8ch:anycam-operators') && 'Anycam'
-            || contains(groups[*], 're8ch:bench-operators') && 'Bench' || contains(groups[*],
-            're8ch:cardcat-operators') && 'Cardcat' || 'NoAccess'
-        - name: GF_AUTH_GENERIC_OAUTH_ORG_MAPPING
-          value: RE8CH Platform:1:Admin,Qianwen:Qianwen:Viewer,Ledger:Ledger:Viewer,Anycam:Anycam:Viewer,Bench:Bench:Viewer,Cardcat:Cardcat:Viewer
+        - name: GF_AUTH_GENERIC_OAUTH_EMAIL_ATTRIBUTE_PATH
+          value: email
+        - name: GF_AUTH_GENERIC_OAUTH_LOGIN_ATTRIBUTE_PATH
+          value: email
+        - name: GF_AUTH_GENERIC_OAUTH_USE_REFRESH_TOKEN
+          value: 'true'
+        - name: GF_AUTH_GENERIC_OAUTH_SKIP_ORG_ROLE_SYNC
+          value: 'true'
+        - name: GF_AUTH_GENERIC_OAUTH_VALIDATE_ID_TOKEN
+          value: 'true'
+        - name: GF_AUTH_GENERIC_OAUTH_JWK_SET_URL
+          value: https://db-rw.re8ch.com/auth/v1/.well-known/jwks.json
+        - name: GF_AUTH_OAUTH_ALLOW_INSECURE_EMAIL_LOOKUP
+          value: 'true'
         - name: GF_RENDERING_SERVER_URL
           value: http://re8ch-grafana-renderer.observability-system.svc.cluster.local:8081/render
         - name: GF_RENDERING_CALLBACK_URL
@@ -2867,6 +2594,29 @@ spec:
     remediation:
       retries: 3
       strategy: rollback
+  postRenderers:
+  - kustomize:
+      patches:
+      - target:
+          group: apps
+          version: v1
+          kind: Deployment
+          name: agent-federation-controller
+          namespace: tenant-infrastructure
+        patch: |
+          apiVersion: apps/v1
+          kind: Deployment
+          metadata:
+            name: agent-federation-controller
+            namespace: tenant-infrastructure
+          spec:
+            template:
+              spec:
+                containers:
+                - name: controller
+                  env:
+                  - name: AGENT_FEDERATION_DISPATCH_CONCURRENCY
+                    value: "16"
   values:
     image:
       pullPolicy: IfNotPresent
@@ -2890,10 +2640,12 @@ spec:
       enabled: false
     tenantPlatform:
       enabled: true
-      image: registry.re8ch.com/image/re8ch-ai-operations@sha256:efc3344c17f82b49c6d5c65376e51c02160acd9ea6aeac2b02c7c22d208b3fcd
+      image: registry.re8ch.com/image/re8ch-ai-operations@sha256:77cff2d86573d72b80051bc6aa46105f8763a99868e204a2a56a938517476625
       placement:
         nodeNames:
         - r640
+      agentFederation:
+        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:142f560db3c00fc991744134f070dd74d4b8c95e826992e8b41613676c23b67c
       provider:
         databaseBindings:
         - database: anysite
@@ -2909,7 +2661,11 @@ spec:
         enabled: true
         githubEnterpriseGovernance:
           enabled: true
-        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:efc3344c17f82b49c6d5c65376e51c02160acd9ea6aeac2b02c7c22d208b3fcd
+        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:77cff2d86573d72b80051bc6aa46105f8763a99868e204a2a56a938517476625
+      postgresqlProvider:
+        enabled: true
+        image: registry.re8ch.com/image/re8ch-postgresql-provider@sha256:740dc318d8df8347ad73dffe198f4a33d26806132fed967b019f19b9e7171ab8
+        primaryHost: pg-re8ch-primary.pigsty-external.svc.cluster.local
       state:
         size: 1Gi
         storageClassName: rbd-r640
@@ -2917,6 +2673,12 @@ spec:
         required: false
       tenantAPI:
         enabled: true
+        doubaoAuth:
+          enabled: true
+          appID: db_app_9kIh7uE
+          credentialSecret: tenant-doubao-auth
+          appSecretKey: app-secret
+          tokenEncryptionKey: token-encryption-key
         stalwartBootstrapEnabled: false
         collaboration:
           enabled: true
@@ -3771,11 +3533,14 @@ spec:
             - b1-wsl-zt
             - r640
     podAntiAffinity:
-      requiredDuringSchedulingIgnoredDuringExecution:
-      - labelSelector:
-          matchLabels:
-            app.kubernetes.io/name: re8ch-event-collector-collector
-        topologyKey: kubernetes.io/hostname
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: re8ch-event-collector-collector
+          topologyKey: kubernetes.io/hostname
+      requiredDuringSchedulingIgnoredDuringExecution: []
   config:
     exporters:
       otlphttp/logs:
@@ -3794,6 +3559,22 @@ spec:
         - action: upsert
           key: signal.type
           value: kubernetes.event
+      transform/evidence:
+        error_mode: propagate
+        log_statements:
+        - context: log
+          statements:
+          - keep_keys(log.attributes, ["k8s.resource.name"])
+          - flatten(log.body)
+          - keep_matching_keys(log.body, "^(type|object[.](apiVersion|kind|metadata[.](name|namespace|uid|creationTimestamp|ownerReferences[.][0-9]+[.](kind|uid|controller))|status[.](phase|failed|succeeded|(initContainerStatuses|containerStatuses)[.]([0-9]|[12][0-9]|3[01])[.](name|containerID|restartCount|state[.](terminated[.](exitCode|startedAt|finishedAt)|running[.]startedAt)))))$")
+      resource/evidence:
+        attributes:
+        - key: cluster
+          action: upsert
+          value: re8ch
+        - key: signal.type
+          action: upsert
+          value: job-evidence.snapshot
     receivers:
       k8sobjects:
         auth_type: serviceAccount
@@ -3801,6 +3582,20 @@ spec:
         - group: events.k8s.io
           mode: watch
           name: events
+      k8sobjects/evidence:
+        auth_type: serviceAccount
+        include_initial_state: true
+        objects:
+        - name: pods
+          mode: watch
+          namespaces: &id001
+          - supabase-identity
+          - re8ch-default
+          label_selector: batch.kubernetes.io/controller-uid
+        - name: jobs
+          group: batch
+          mode: watch
+          namespaces: *id001
     service:
       pipelines:
         logs:
@@ -3812,6 +3607,16 @@ spec:
           - batch
           receivers:
           - k8sobjects
+        logs/evidence:
+          receivers:
+          - k8sobjects/evidence
+          processors:
+          - memory_limiter
+          - transform/evidence
+          - resource/evidence
+          - batch
+          exporters:
+          - otlphttp/logs
   mode: deployment
   replicas: 2
   resources:
@@ -4228,6 +4033,7 @@ spec:
   externalLabels:
     cluster: re8ch
     environment: production
+    tenant: re8ch
   extraArgs:
     promscrape.maxScrapeSize: 64MB
     promscrape.streamParse: 'true'
@@ -4298,6 +4104,7 @@ spec:
   externalLabels:
     cluster: re8ch
     environment: production
+    tenant: re8ch
   extraArgs:
     promscrape.maxScrapeSize: 64MB
     promscrape.streamParse: 'true'
@@ -5542,7 +5349,7 @@ spec:
     port: metrics-pg
     scrapeTimeout: 20s
   - interval: 60s
-    port: metrics-pgbouncer
+    port: pgbouncer
     scrapeTimeout: 20s
   - interval: 60s
     port: metrics-patroni
@@ -5551,7 +5358,7 @@ spec:
     port: metrics-haproxy
     scrapeTimeout: 20s
   - interval: 60s
-    port: metrics-pgbackrest
+    port: pgbackrest
     scrapeTimeout: 20s
   namespaceSelector:
     matchNames:
@@ -5797,3 +5604,209 @@ spec:
   ref:
     digest: sha256:8bb521139db33f008c2a3c35546dcf2d5a583017b9487f6e9c8657124d43fdc9
   url: oci://ghcr.io/roxy-wi/incidentrelay-charts/incidentrelay
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: pigsty-pg-re8ch-exporters
+  namespace: qianwen-ops
+  labels:
+    app.kubernetes.io/name: pigsty-pg-re8ch-exporters
+    app.kubernetes.io/part-of: re8ch-observability
+spec:
+  ports:
+    - {name: metrics-pg, port: 9630, targetPort: metrics-pg}
+    - {name: pgbouncer, port: 9631, targetPort: pgbouncer}
+    - {name: metrics-patroni, port: 8008, targetPort: metrics-patroni}
+    - {name: metrics-haproxy, port: 9101, targetPort: metrics-haproxy}
+    - {name: pgbackrest, port: 9854, targetPort: pgbackrest}
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: pigsty-pg-re8ch-exporters
+  namespace: qianwen-ops
+  labels:
+    app.kubernetes.io/name: pigsty-pg-re8ch-exporters
+    app.kubernetes.io/part-of: re8ch-observability
+subsets:
+  - addresses:
+      - hostname: pg-re8ch-1
+        ip: 10.181.22.128
+    ports:
+      - {name: metrics-pg, port: 9630, protocol: TCP}
+      - {name: pgbouncer, port: 9631, protocol: TCP}
+      - {name: metrics-patroni, port: 8008, protocol: TCP}
+      - {name: metrics-haproxy, port: 9101, protocol: TCP}
+      - {name: pgbackrest, port: 9854, protocol: TCP}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: panel-pg-re8ch-primary-vmagent-config
+  namespace: qianwen-ops
+  labels:
+    app.kubernetes.io/name: panel-pg-re8ch-primary-vmagent
+    app.kubernetes.io/part-of: re8ch-observability
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 30s
+      scrape_timeout: 20s
+
+    scrape_configs:
+      - job_name: pigsty-pg-re8ch-exporters
+        static_configs:
+          - targets: ["10.181.22.128:9630"]
+            labels: &pg_re8ch_labels
+              ins: pg-re8ch-1
+              ip: 10.181.22.128
+              source: pigsty
+              cls: pg-re8ch
+              tenant: re8ch
+      - job_name: pigsty-pgbouncer-re8ch-exporters
+        static_configs:
+          - targets: ["10.181.22.128:9631"]
+            labels: *pg_re8ch_labels
+      - job_name: pigsty-patroni-re8ch-exporters
+        static_configs:
+          - targets: ["10.181.22.128:8008"]
+            labels: *pg_re8ch_labels
+      - job_name: pigsty-haproxy-re8ch-exporters
+        static_configs:
+          - targets: ["10.181.22.128:9101"]
+            labels: *pg_re8ch_labels
+      - job_name: pigsty-pgbackrest-re8ch-exporters
+        static_configs:
+          - targets: ["10.181.22.128:9854"]
+            labels: *pg_re8ch_labels
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: panel-pg-re8ch-primary-vmagent
+  namespace: qianwen-ops
+  labels:
+    app.kubernetes.io/name: panel-pg-re8ch-primary-vmagent
+    app.kubernetes.io/part-of: re8ch-observability
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: panel-pg-re8ch-primary-vmagent
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: panel-pg-re8ch-primary-vmagent
+        app.kubernetes.io/part-of: re8ch-observability
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      serviceAccountName: panel-victoria-metrics
+      nodeSelector:
+        kubernetes.io/hostname: suxunji
+        kubernetes.io/os: linux
+      tolerations:
+        - operator: Exists
+      containers:
+        - name: vmagent
+          image: docker.io/victoriametrics/vmagent:v1.142.0@sha256:9ad6ef1341ecdf015abc817ce200c0605793fc0a232656cea8f38cad6f06ace0
+          imagePullPolicy: IfNotPresent
+          args:
+            - -promscrape.config=/etc/vmagent/prometheus.yml
+            - -remoteWrite.url=http://panel-victoria-metrics.qianwen-ops.svc.cluster.local:8428/api/v1/write
+            - -httpListenAddr=:8430
+            - -promscrape.fileSDCheckInterval=30s
+          ports:
+            - {name: http, containerPort: 8430}
+          resources:
+            requests: {cpu: 10m, memory: 64Mi}
+            limits: {cpu: 150m, memory: 192Mi}
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          volumeMounts:
+            - {name: config, mountPath: /etc/vmagent, readOnly: true}
+      volumes:
+        - name: config
+          configMap:
+            name: panel-pg-re8ch-primary-vmagent-config
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: job-evidence-observer
+  namespace: supabase-identity
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - pods
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  verbs:
+  - get
+  - list
+  - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: job-evidence-observer
+  namespace: supabase-identity
+subjects:
+- kind: ServiceAccount
+  name: re8ch-event-collector
+  namespace: observability-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: job-evidence-observer
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: job-evidence-observer
+  namespace: re8ch-default
+rules:
+- apiGroups:
+  - ''
+  resources:
+  - pods
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - batch
+  resources:
+  - jobs
+  verbs:
+  - get
+  - list
+  - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: job-evidence-observer
+  namespace: re8ch-default
+subjects:
+- kind: ServiceAccount
+  name: re8ch-event-collector
+  namespace: observability-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: job-evidence-observer

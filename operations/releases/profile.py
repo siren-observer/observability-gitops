@@ -24,9 +24,10 @@ REPLAY_ENVIRONMENT = "release-reconciler-observability-metering"
 REPLAY_AUDIENCE = "https://kube-api.re8ch.com/release-reconciler-observability-metering"
 
 
-# The historical bundle includes workloads currently owned by agent-runtime.
-# Preserve its state for inspection while both scheduled and direct writes are fenced.
-WRITE_FENCED = {"observability-chart-birfucate-metering-tenant-infrastructure"}
+# The exact Agent GitOps release owns this runtime now. Preserve the historical
+# artifact and role declarations, but never publish/replay this former writer.
+WRITE_FENCED = {"observability-chart-birfucate-metering-tenant-infrastructure",
+                "observability-chart-birfucate-metering-agent-town-supervisor"}
 
 
 def sha256(path: Path) -> str:
@@ -137,6 +138,8 @@ def main() -> int:
     if args.contract is None:
         parser.error("--contract is required unless --replay-matrix is used")
     result = validate_contract(args.contract)
+    if result["release-id"] in WRITE_FENCED:
+        raise ValueError("release handed off to agent-runtime exact authority")
     if args.github_output:
         with args.github_output.open("a") as output:
             for key, value in result.items():

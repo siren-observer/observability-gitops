@@ -1,0 +1,36 @@
+{{- if and .Values.tenantPlatform.enabled .Values.tenantPlatform.postgresqlProvider.enabled }}
+apiVersion: tenancy.re8ch.com/v1alpha1
+kind: TenantServiceInstance
+metadata:
+  name: pg-re8ch
+  namespace: re8ch-default
+  labels:
+    app.kubernetes.io/part-of: birfucate-metering
+    tenancy.re8ch.com/tenant: re8ch
+  annotations:
+    tenancy.re8ch.com/idempotency-key: re8ch-pg-re8ch-authority-v1
+spec:
+  tenantRef: re8ch
+  serviceClass: database.postgresql.shared.v1
+  plan: standard
+  lifecycle: Requested
+  parameters: {}
+---
+apiVersion: tenancy.re8ch.com/v1alpha1
+kind: TenantServiceInstance
+metadata:
+  name: pg-identity
+  namespace: tenant-infrastructure
+  labels: {app.kubernetes.io/part-of: birfucate-metering, tenancy.re8ch.com/tenant: admin}
+  annotations: {tenancy.re8ch.com/idempotency-key: admin-pg-identity-native-mcp-v1}
+spec: {tenantRef: admin, serviceClass: database.postgresql.shared.v1, plan: standard, lifecycle: Requested, parameters: {}}
+---
+apiVersion: tenancy.re8ch.com/v1alpha1
+kind: TenantServiceInstance
+metadata:
+  name: pg-billing
+  namespace: tenant-infrastructure
+  labels: {app.kubernetes.io/part-of: birfucate-metering, tenancy.re8ch.com/tenant: admin}
+  annotations: {tenancy.re8ch.com/idempotency-key: admin-pg-billing-native-mcp-v1}
+spec: {tenantRef: admin, serviceClass: database.postgresql.shared.v1, plan: standard, lifecycle: Requested, parameters: {}}
+{{- end }}

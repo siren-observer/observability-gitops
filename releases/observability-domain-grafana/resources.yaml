@@ -18,6 +18,7 @@ spec:
   template:
     metadata:
       annotations:
+        credentials.re8ch.com/grafana-openoauth-revision: 2026-12-02-issue-157-v1
         observability.re8ch.com/datasources-sha256: 109bb493f5e728d61339812c392df717ba647e690cd986d4744fa5e4c129d09c
         re8ch.com/recovery-revision: 2026-09-21-database-ready-v1
       labels:
@@ -78,32 +79,47 @@ spec:
               name: re8ch-grafana-database
         - name: GF_AUTH_GENERIC_OAUTH_ENABLED
           value: 'true'
+        - name: GF_AUTH_GENERIC_OAUTH_AUTH_STYLE
+          value: InHeader
         - name: GF_AUTH_GENERIC_OAUTH_NAME
-          value: RE8CH Dex
+          value: RE8CH User Hub
         - name: GF_AUTH_GENERIC_OAUTH_CLIENT_ID
-          value: re8ch-grafana
+          value: null
+          valueFrom:
+            secretKeyRef:
+              key: client-id
+              name: grafana-pg-identity-oauth
+        - name: GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: client-secret
+              name: grafana-pg-identity-oauth
         - name: GF_AUTH_GENERIC_OAUTH_USE_PKCE
           value: 'true'
         - name: GF_AUTH_GENERIC_OAUTH_SCOPES
-          value: openid profile email groups
+          value: openid profile email offline_access
         - name: GF_AUTH_GENERIC_OAUTH_AUTH_URL
-          value: https://dex.service.re8ch.com/auth
+          value: https://db-rw.re8ch.com/auth/v1/oauth/authorize
         - name: GF_AUTH_GENERIC_OAUTH_TOKEN_URL
-          value: https://dex.service.re8ch.com/token
+          value: https://db-rw.re8ch.com/auth/v1/oauth/token
         - name: GF_AUTH_GENERIC_OAUTH_API_URL
-          value: https://dex.service.re8ch.com/userinfo
+          value: https://db-rw.re8ch.com/auth/v1/oauth/userinfo
         - name: GF_AUTH_GENERIC_OAUTH_ALLOW_SIGN_UP
           value: 'true'
-        - name: GF_AUTH_GENERIC_OAUTH_ROLE_ATTRIBUTE_PATH
-          value: contains(groups[*], 're8ch:k8s-admins') && 'Admin' || 'Viewer'
-        - name: GF_AUTH_GENERIC_OAUTH_ORG_ATTRIBUTE_PATH
-          value: contains(groups[*], 're8ch:k8s-admins') && 'RE8CH Platform' || contains(groups[*],
-            're8ch:qwen-operators') && 'Qianwen' || contains(groups[*], 're8ch:ledger-operators')
-            && 'Ledger' || contains(groups[*], 're8ch:anycam-operators') && 'Anycam'
-            || contains(groups[*], 're8ch:bench-operators') && 'Bench' || contains(groups[*],
-            're8ch:cardcat-operators') && 'Cardcat' || 'NoAccess'
-        - name: GF_AUTH_GENERIC_OAUTH_ORG_MAPPING
-          value: RE8CH Platform:1:Admin,Qianwen:Qianwen:Viewer,Ledger:Ledger:Viewer,Anycam:Anycam:Viewer,Bench:Bench:Viewer,Cardcat:Cardcat:Viewer
+        - name: GF_AUTH_GENERIC_OAUTH_EMAIL_ATTRIBUTE_PATH
+          value: email
+        - name: GF_AUTH_GENERIC_OAUTH_LOGIN_ATTRIBUTE_PATH
+          value: email
+        - name: GF_AUTH_GENERIC_OAUTH_USE_REFRESH_TOKEN
+          value: 'true'
+        - name: GF_AUTH_GENERIC_OAUTH_SKIP_ORG_ROLE_SYNC
+          value: 'true'
+        - name: GF_AUTH_GENERIC_OAUTH_VALIDATE_ID_TOKEN
+          value: 'true'
+        - name: GF_AUTH_GENERIC_OAUTH_JWK_SET_URL
+          value: https://db-rw.re8ch.com/auth/v1/.well-known/jwks.json
+        - name: GF_AUTH_OAUTH_ALLOW_INSECURE_EMAIL_LOOKUP
+          value: 'true'
         - name: GF_RENDERING_SERVER_URL
           value: http://re8ch-grafana-renderer.observability-system.svc.cluster.local:8081/render
         - name: GF_RENDERING_CALLBACK_URL
@@ -399,20 +415,27 @@ metadata:
 ---
 apiVersion: v1
 data:
-  orgs.json: '{"orgs":[{"name":"RE8CH Platform","group":"re8ch:k8s-admins","role":"Admin"},{"name":"Qianwen","group":"re8ch:qwen-operators","role":"Viewer"},{"name":"Ledger","group":"re8ch:ledger-operators","role":"Viewer"},{"name":"Anycam","group":"re8ch:anycam-operators","role":"Viewer"},{"name":"Bench","group":"re8ch:bench-operators","role":"Viewer"},{"name":"Cardcat","group":"re8ch:cardcat-operators","role":"Viewer"}]}
+  orgs.json: '{"orgs":[{"name":"RE8CH Platform","group":"re8ch:k8s-admins","role":"Admin"},{"name":"Qianwen","group":"re8ch:qwen-operators","role":"Viewer"},{"name":"Ledger","group":"re8ch:ledger-operators","role":"Viewer"},{"name":"Anycam","group":"re8ch:anycam-operators","role":"Viewer"},{"name":"Bench","group":"re8ch:bench-operators","role":"Viewer"},{"name":"Cardcat","group":"re8ch:cardcat-operators","role":"Viewer"}],"serverAdmins":["harry@re8ch.com"]}
 
     '
-  sync.py: "import base64, json, os, urllib.error, urllib.request\nendpoint = \"http://re8ch-grafana.observability-system.svc.cluster.local:3000/api\"\
+  sync.py: "import base64, json, os, urllib.error, urllib.parse, urllib.request\n\
+    endpoint = \"http://re8ch-grafana.observability-system.svc.cluster.local:3000/api\"\
     \nauth = base64.b64encode((os.environ[\"GRAFANA_ADMIN_USER\"] + \":\" + os.environ[\"\
     GRAFANA_ADMIN_PASSWORD\"]).encode()).decode()\nheaders = {\"Authorization\": \"\
     Basic \" + auth, \"Content-Type\": \"application/json\"}\ndef request(path, method=\"\
     GET\", body=None):\n    data = json.dumps(body).encode() if body else None\n \
     \   return urllib.request.urlopen(urllib.request.Request(endpoint + path, data=data,\
-    \ headers=headers, method=method), timeout=15)\nexisting = {item[\"name\"] for\
-    \ item in json.load(request(\"/orgs\"))}\nfor org in json.load(open(\"/contract/orgs.json\"\
-    ))[\"orgs\"]:\n    if org[\"name\"] not in existing:\n        request(\"/orgs\"\
-    , \"POST\", {\"name\": org[\"name\"]})\n        print(\"created Grafana org\"\
-    , org[\"name\"])\n"
+    \ headers=headers, method=method), timeout=15)\ncontract = json.load(open(\"/contract/orgs.json\"\
+    ))\nexisting = {item[\"name\"] for item in json.load(request(\"/orgs\"))}\nfor\
+    \ org in contract[\"orgs\"]:\n    if org[\"name\"] not in existing:\n        request(\"\
+    /orgs\", \"POST\", {\"name\": org[\"name\"]})\n        print(\"created Grafana\
+    \ org\", org[\"name\"])\nfor login in contract[\"serverAdmins\"]:\n    user =\
+    \ json.load(request(\"/users/lookup?loginOrEmail=\" + urllib.parse.quote(login,\
+    \ safe=\"\")))\n    if user.get(\"login\") != login and user.get(\"email\") !=\
+    \ login:\n        raise RuntimeError(\"Grafana server-admin lookup returned a\
+    \ different identity\")\n    if not user.get(\"isGrafanaAdmin\", False):\n   \
+    \     request(\"/admin/users/%d/permissions\" % user[\"id\"], \"PUT\", {\"isGrafanaAdmin\"\
+    : True})\n        print(\"promoted reviewed Grafana server admin\", login)\n"
 kind: ConfigMap
 metadata:
   labels:

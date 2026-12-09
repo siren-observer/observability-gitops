@@ -11,6 +11,8 @@ errors = []
 for doc in documents:
     meta = doc.get("metadata", {})
     identity = (doc.get("apiVersion"), doc.get("kind"), meta.get("namespace", ""), meta.get("name"))
+    if doc.get("kind") == "Secret" or "sops" in doc:
+        errors.append(f"portable Secret authority is forbidden in Observability GitOps source: {identity}")
     if identity in seen:
         errors.append(f"duplicate object: {identity}")
     seen.add(identity)

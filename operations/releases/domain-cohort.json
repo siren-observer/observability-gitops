@@ -1,6 +1,6 @@
 {
   "domain": "observability-metering",
-  "sourceObjects": 122,
+  "sourceObjects": 121,
   "releases": [
     {
       "name": "observability-domain-flux-system",
@@ -45,6 +45,12 @@
       "contract": "contracts/observability-domain-opencost.yaml"
     },
     {
+      "name": "observability-domain-qianwen-ops",
+      "namespace": "qianwen-ops",
+      "objects": 4,
+      "contract": "contracts/observability-domain-qianwen-ops.yaml"
+    },
+    {
       "name": "observability-domain-supabase-pg-re8ch",
       "namespace": "supabase-pg-re8ch",
       "objects": 1,
@@ -63,7 +69,7 @@
       "contract": "contracts/observability-domain-tenant-infrastructure.yaml"
     }
   ],
-  "publishableObjects": 93,
+  "publishableObjects": 97,
   "deferred": [
     {
       "identity": "apps/DaemonSet/observability-system/re8ch-node-storage-exporter",
@@ -94,42 +100,6 @@
       "reason": "one-shot-job-platform-owned"
     },
     {
-      "identity": "core/Secret/globalping-system/globalping-adoption",
-      "reason": "secret-provisioning"
-    },
-    {
-      "identity": "core/Secret/incidentrelay/incidentrelay-bootstrap-admin",
-      "reason": "secret-provisioning"
-    },
-    {
-      "identity": "core/Secret/incidentrelay/incidentrelay-config",
-      "reason": "secret-provisioning"
-    },
-    {
-      "identity": "core/Secret/observability-system/incidentrelay-alertmanager-tokens",
-      "reason": "secret-provisioning"
-    },
-    {
-      "identity": "core/Secret/observability-system/re8ch-alertmanager-base",
-      "reason": "secret-provisioning"
-    },
-    {
-      "identity": "core/Secret/observability-system/re8ch-grafana-admin",
-      "reason": "secret-provisioning"
-    },
-    {
-      "identity": "core/Secret/observability-system/re8ch-grafana-database",
-      "reason": "secret-provisioning"
-    },
-    {
-      "identity": "core/Secret/observability-system/re8ch-grafana-renderer-auth",
-      "reason": "secret-provisioning"
-    },
-    {
-      "identity": "core/Secret/supabase-pg-re8ch/incidentrelay-db-bootstrap",
-      "reason": "secret-provisioning"
-    },
-    {
       "identity": "helm.toolkit.fluxcd.io/HelmRelease/flux-observability-system/birfucate-metering",
       "reason": "helm-render"
     },
@@ -158,11 +128,27 @@
       "reason": "platform-owned-rbac"
     },
     {
+      "identity": "rbac.authorization.k8s.io/Role/re8ch-default/job-evidence-observer",
+      "reason": "platform-owned-rbac"
+    },
+    {
+      "identity": "rbac.authorization.k8s.io/Role/supabase-identity/job-evidence-observer",
+      "reason": "platform-owned-rbac"
+    },
+    {
       "identity": "rbac.authorization.k8s.io/RoleBinding/credential-broker/harbor-supply-chain-credentials",
       "reason": "platform-owned-rbac"
     },
     {
       "identity": "rbac.authorization.k8s.io/RoleBinding/qianwen-ops/retire-legacy-qianwen-grafana",
+      "reason": "platform-owned-rbac"
+    },
+    {
+      "identity": "rbac.authorization.k8s.io/RoleBinding/re8ch-default/job-evidence-observer",
+      "reason": "platform-owned-rbac"
+    },
+    {
+      "identity": "rbac.authorization.k8s.io/RoleBinding/supabase-identity/job-evidence-observer",
       "reason": "platform-owned-rbac"
     },
     {

@@ -20,10 +20,12 @@ serviceMonitor:
   enabled: false
 tenantPlatform:
   enabled: true
-  image: registry.re8ch.com/image/re8ch-ai-operations@sha256:efc3344c17f82b49c6d5c65376e51c02160acd9ea6aeac2b02c7c22d208b3fcd
+  image: registry.re8ch.com/image/re8ch-ai-operations@sha256:77cff2d86573d72b80051bc6aa46105f8763a99868e204a2a56a938517476625
   placement:
     nodeNames:
     - r640
+  agentFederation:
+    image: registry.re8ch.com/image/re8ch-ai-operations@sha256:7a775cd3f6770666e331849198040797e479ed2b46f63aa235d863d67738cf7f
   provider:
     databaseBindings:
     - database: anysite
@@ -39,7 +41,11 @@ tenantPlatform:
     enabled: true
     githubEnterpriseGovernance:
       enabled: true
-    image: registry.re8ch.com/image/re8ch-ai-operations@sha256:efc3344c17f82b49c6d5c65376e51c02160acd9ea6aeac2b02c7c22d208b3fcd
+    image: registry.re8ch.com/image/re8ch-ai-operations@sha256:77cff2d86573d72b80051bc6aa46105f8763a99868e204a2a56a938517476625
+  postgresqlProvider:
+    enabled: true
+    image: registry.re8ch.com/image/re8ch-postgresql-provider@sha256:740dc318d8df8347ad73dffe198f4a33d26806132fed967b019f19b9e7171ab8
+    primaryHost: pg-re8ch-primary.pigsty-external.svc.cluster.local
   state:
     size: 1Gi
     storageClassName: rbd-r640
@@ -47,6 +53,12 @@ tenantPlatform:
     required: false
   tenantAPI:
     enabled: true
+    doubaoAuth:
+      enabled: true
+      appID: db_app_9kIh7uE
+      credentialSecret: tenant-doubao-auth
+      appSecretKey: app-secret
+      tokenEncryptionKey: token-encryption-key
     stalwartBootstrapEnabled: false
     collaboration:
       enabled: true
@@ -62,7 +74,7 @@ tenantPlatform:
     organizationsURL: https://api.re8ch.com/auth/v2/organizations
     platformSessionURL: ''
     usersURL: https://api.re8ch.com/auth/v2/users
-    image: ghcr.io/re8ch/service-backend-tenant-mcp@sha256:76b83c4fe55e94870f61df42acd42539d67947e91dae2f43287abccaa7564a8b
+    image: registry.re8ch.com/image/re8ch-tenant-mcp@sha256:fb1c635486cb52cdcff636de001300afc9bd3f4db129bbc43512244dcf84567d
   tenantReadinessPath: /readyz
   tenants:
   - byocAllowed: true
