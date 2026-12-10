@@ -526,13 +526,13 @@ data:
     '
   re8ch-stateless.json: '{"annotations":{"list":[]},"editable":true,"panels":[{"id":1,"title":"Targets
     up","type":"stat","gridPos":{"h":4,"w":6,"x":0,"y":0},"targets":[{"refId":"A","expr":"sum(up{namespace=~\"$namespace\",service=~\"$service\"})"}]},{"id":2,"title":"Request
-    rate","type":"stat","gridPos":{"h":4,"w":6,"x":6,"y":0},"targets":[{"refId":"A","expr":"sum(re8ch:service:http_requests:rate5m{namespace=~\"$namespace\",service=~\"$service\"})"}]},{"id":3,"title":"5xx
-    ratio","type":"stat","gridPos":{"h":4,"w":6,"x":12,"y":0},"targets":[{"refId":"A","expr":"max(re8ch:service:http_errors:ratio5m{namespace=~\"$namespace\",service=~\"$service\"})"}]},{"id":4,"title":"p95
-    latency","type":"stat","gridPos":{"h":4,"w":6,"x":18,"y":0},"targets":[{"refId":"A","expr":"max(re8ch:service:http_latency:p95_5m{namespace=~\"$namespace\",service=~\"$service\"})"}]},{"id":5,"title":"RED
-    signals by service","type":"timeseries","gridPos":{"h":9,"w":12,"x":0,"y":4},"targets":[{"refId":"A","expr":"sum
+    rate","type":"stat","gridPos":{"h":4,"w":6,"x":6,"y":0},"datasource":{"type":"prometheus","uid":"re8ch-analytics"},"targets":[{"refId":"A","expr":"sum(re8ch:service:http_requests:rate5m{namespace=~\"$namespace\",service=~\"$service\"})"}]},{"id":3,"title":"5xx
+    ratio","type":"stat","gridPos":{"h":4,"w":6,"x":12,"y":0},"datasource":{"type":"prometheus","uid":"re8ch-analytics"},"targets":[{"refId":"A","expr":"max(re8ch:service:http_errors:ratio5m{namespace=~\"$namespace\",service=~\"$service\"})"}]},{"id":4,"title":"p95
+    latency","type":"stat","gridPos":{"h":4,"w":6,"x":18,"y":0},"datasource":{"type":"prometheus","uid":"re8ch-analytics"},"targets":[{"refId":"A","expr":"max(re8ch:service:http_latency:p95_5m{namespace=~\"$namespace\",service=~\"$service\"})"}]},{"id":5,"title":"RED
+    signals by service","type":"timeseries","gridPos":{"h":9,"w":12,"x":0,"y":4},"datasource":{"type":"prometheus","uid":"re8ch-analytics"},"targets":[{"refId":"A","expr":"sum
     by (namespace,service) (re8ch:service:http_requests:rate5m{namespace=~\"$namespace\",service=~\"$service\"})","legendFormat":"rps
     {{namespace}}/{{service}}"},{"refId":"B","expr":"max by (namespace,service) (re8ch:service:http_errors:ratio5m{namespace=~\"$namespace\",service=~\"$service\"})","legendFormat":"errors
-    {{namespace}}/{{service}}"}]},{"id":6,"title":"Latency and saturation","type":"timeseries","gridPos":{"h":9,"w":12,"x":12,"y":4},"targets":[{"refId":"A","expr":"re8ch:service:http_latency:p95_5m{namespace=~\"$namespace\",service=~\"$service\"}","legendFormat":"p95
+    {{namespace}}/{{service}}"}]},{"id":6,"title":"Latency and saturation","type":"timeseries","gridPos":{"h":9,"w":12,"x":12,"y":4},"datasource":{"type":"prometheus","uid":"re8ch-analytics"},"targets":[{"refId":"A","expr":"re8ch:service:http_latency:p95_5m{namespace=~\"$namespace\",service=~\"$service\"}","legendFormat":"p95
     {{service}}"},{"refId":"B","expr":"re8ch:service:saturation:max5m{namespace=~\"$namespace\",service=~\"$service\"}","legendFormat":"sat
     {{service}} {{resource}}"}]},{"id":7,"title":"Function cold starts and concurrency","type":"timeseries","gridPos":{"h":9,"w":12,"x":0,"y":13},"targets":[{"refId":"A","expr":"sum
     by (namespace,function) (rate(re8ch_function_cold_starts_total[5m]))","legendFormat":"cold
@@ -830,23 +830,24 @@ data:
     \  repeat_interval: 30m\n        annotations:\n          summary: A critical service\
     \ is degraded across multiple signals\n          runbook_url: https://github.com/re8ch/service-backend/blob/main/runbooks/observability/application-observability-contract.md\n\
     \        data:\n          - refId: A\n            relativeTimeRange: {from: 600,\
-    \ to: 0}\n            datasourceUid: ds-prometheus\n            model: {expr:\
+    \ to: 0}\n            datasourceUid: re8ch-analytics\n            model: {expr:\
     \ 're8ch:service:target_up:ratio{tier=\"critical\"}', instant: true, refId: A}\n\
     \          - refId: B\n            relativeTimeRange: {from: 600, to: 0}\n   \
-    \         datasourceUid: ds-prometheus\n            model: {expr: 're8ch:service:http_errors:ratio5m{tier=\"\
+    \         datasourceUid: re8ch-analytics\n            model: {expr: 're8ch:service:http_errors:ratio5m{tier=\"\
     critical\"}', instant: true, refId: B}\n          - refId: C\n            relativeTimeRange:\
-    \ {from: 600, to: 0}\n            datasourceUid: ds-prometheus\n            model:\
-    \ {expr: 're8ch:service:http_latency:p95_5m{tier=\"critical\"}', instant: true,\
-    \ refId: C}\n          - refId: D\n            datasourceUid: __expr__\n     \
-    \       model: {expression: A, reducer: last, refId: D, type: reduce}\n      \
-    \    - refId: E\n            datasourceUid: __expr__\n            model: {expression:\
-    \ B, reducer: last, refId: E, type: reduce}\n          - refId: F\n          \
-    \  datasourceUid: __expr__\n            model: {expression: C, reducer: last,\
-    \ refId: F, type: reduce}\n          - refId: G\n            datasourceUid: __expr__\n\
-    \            model: {expression: '($D < 0.99) && (($E > 0.05) || ($F > 1))', refId:\
-    \ G, type: math}\ncontactPoints:\n  - orgId: 1\n    name: RE8CH Alertmanager\n\
-    \    receivers:\n      - uid: re8ch-alertmanager\n        type: prometheus-alertmanager\n\
-    \        disableResolveMessage: false\n        settings:\n          url: http://vmalertmanager-re8ch-alertmanager.observability-system.svc.cluster.local:9093\n"
+    \ {from: 600, to: 0}\n            datasourceUid: re8ch-analytics\n           \
+    \ model: {expr: 're8ch:service:http_latency:p95_5m{tier=\"critical\"}', instant:\
+    \ true, refId: C}\n          - refId: D\n            datasourceUid: __expr__\n\
+    \            model: {expression: A, reducer: last, refId: D, type: reduce}\n \
+    \         - refId: E\n            datasourceUid: __expr__\n            model:\
+    \ {expression: B, reducer: last, refId: E, type: reduce}\n          - refId: F\n\
+    \            datasourceUid: __expr__\n            model: {expression: C, reducer:\
+    \ last, refId: F, type: reduce}\n          - refId: G\n            datasourceUid:\
+    \ __expr__\n            model: {expression: '($D < 0.99) && (($E > 0.05) || ($F\
+    \ > 1))', refId: G, type: math}\ncontactPoints:\n  - orgId: 1\n    name: RE8CH\
+    \ Alertmanager\n    receivers:\n      - uid: re8ch-alertmanager\n        type:\
+    \ prometheus-alertmanager\n        disableResolveMessage: false\n        settings:\n\
+    \          url: http://vmalertmanager-re8ch-alertmanager.observability-system.svc.cluster.local:9093\n"
 kind: ConfigMap
 metadata:
   labels:
@@ -1343,7 +1344,7 @@ spec:
     environment: production
     tenant: re8ch
   extraArgs:
-    promscrape.maxScrapeSize: 64MB
+    promscrape.maxScrapeSize: 256MB
     promscrape.streamParse: 'true'
     remoteWrite.maxDiskUsagePerURL: 10GB
   nodeScrapeSelector:
@@ -1413,7 +1414,7 @@ spec:
     environment: production
     tenant: re8ch
   extraArgs:
-    promscrape.maxScrapeSize: 64MB
+    promscrape.maxScrapeSize: 256MB
     promscrape.streamParse: 'true'
     remoteWrite.maxDiskUsagePerURL: 10GB
   nodeScrapeSelector:
@@ -1507,7 +1508,7 @@ spec:
   remoteRead:
     url: http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus
   remoteWrite:
-    url: http://vmsingle-re8ch-analytics.observability-system.svc:8429/api/v1/write
+    url: http://vmsingle-re8ch-analytics.observability-system.svc:8429
   replicaCount: 2
   resources:
     limits:
@@ -2099,7 +2100,8 @@ spec:
           }} on {{ $labels.node }} is nearly full.
         runbook_url: https://github.com/re8ch/service-backend/blob/main/platform/observability/README.md
         summary: Persistent volume is more than 85 percent full
-      expr: re8ch:pvc:used_ratio > 0.85
+      expr: kubelet_volume_stats_used_bytes / clamp_min(kubelet_volume_stats_capacity_bytes,
+        1) > 0.85
       for: 15m
       labels:
         alert_layer: prometheus
@@ -2269,8 +2271,11 @@ spec:
           elevated errors.'
         runbook_url: https://github.com/re8ch/service-backend/blob/main/runbooks/observability/application-observability-contract.md
         summary: Application HTTP 5xx ratio exceeds five percent
-      expr: re8ch:service:http_errors:ratio5m > 0.05 and on (cluster, namespace, service,
-        app, owner, tier) re8ch:service:http_requests:rate5m > 0.1
+      expr: (sum by (cluster, namespace, service, app, owner, tier) (rate(re8ch_http_server_requests_total{status_class="5xx"}[5m]))
+        / clamp_min(sum by (cluster, namespace, service, app, owner, tier) (rate(re8ch_http_server_requests_total[5m])),
+        0.001)) > 0.05 and on (cluster, namespace, service, app, owner, tier) sum
+        by (cluster, namespace, service, app, owner, tier) (rate(re8ch_http_server_requests_total[5m]))
+        > 0.1
       for: 10m
       labels:
         alert_layer: prometheus
@@ -2286,7 +2291,9 @@ spec:
           {{ $value }} seconds.'
         runbook_url: https://github.com/re8ch/service-backend/blob/main/runbooks/observability/application-observability-contract.md
         summary: Application p95 latency exceeds one second
-      expr: re8ch:service:http_latency:p95_5m > 1
+      expr: histogram_quantile(0.95, sum by (cluster, namespace, service, app, owner,
+        tier, le) (rate(re8ch_http_server_request_duration_seconds_bucket[5m]))) >
+        1
       for: 10m
       labels:
         alert_layer: prometheus
@@ -2302,7 +2309,8 @@ spec:
           }} is saturated.'
         runbook_url: https://github.com/re8ch/service-backend/blob/main/runbooks/observability/application-observability-contract.md
         summary: Application reports saturation above 90 percent
-      expr: re8ch:service:saturation:max5m > 0.90
+      expr: max by (cluster, namespace, service, app, owner, tier, resource) (max_over_time(re8ch_service_saturation_ratio[5m]))
+        > 0.90
       for: 15m
       labels:
         alert_layer: prometheus
@@ -2409,7 +2417,7 @@ metadata:
 spec:
   endpoints:
   - interval: 30s
-    port: web
+    port: http
     relabelConfigs:
     - replacement: observability
       targetLabel: signal_domain
