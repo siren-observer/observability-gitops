@@ -34,6 +34,14 @@ spec:
           value: http://vmsingle-re8ch-analytics.observability-system.svc:8429
         - name: PYTHONDONTWRITEBYTECODE
           value: '1'
+        - name: OPS_LENS_AUTH
+          value: required
+        - name: OPS_LENS_PUBLIC_URL
+          value: https://ops-lens.tools.re8ch.com
+        - name: OPS_LENS_OAUTH_CLIENT_ID
+          value: ''
+        - name: OPS_LENS_ORG_SCOPES
+          value: '{"admin": "*", "re8ch": "*"}'
         image: python:3.13-alpine@sha256:9ba6d8cbebf0fb6546ae71f2a1c14f6ffd2fdab83af7fa5669734ef30ad48844
         livenessProbe:
           httpGet:
@@ -343,17 +351,17 @@ data:
     .lines span{display:inline-flex;gap:6px;align-items:center;background:var(--card);border-radius:99px;padding:2px\
     \ 10px;margin:2px}\n.err{color:var(--red)}\n.tab{border-radius:8px 8px 0 0}\n\
     </style>\n</head>\n<body>\n<header>\n<h1>ops-lens \u89C2\u6D4B\u5206\u6790</h1>\n\
-    <div class=\"mute\">\u8F93\u5165\u4E00\u6761 PromQL/MetricsQL\uFF08\u7ED3\u679C\
-    \u9700\u4E3A\u4E00\u6761\u5E8F\u5217\uFF09\uFF0C\u5207\u6362\u805A\u5408\u7C92\
-    \u5EA6\uFF0C\u5728\u56FE\u4E0A\u753B\u9608\u503C\u7EBF\u5E76\u56DE\u6D4B\u544A\
-    \u8B66\u3002\u6240\u6709\u8BA1\u7B97\u53EA\u8BFB\uFF0C\u544A\u8B66\u89C4\u5219\
-    \u4EE5 YAML \u5F62\u5F0F\u4EA4\u7ED9 GitOps \u5BA1\u6838\u3002</div>\n<div class=\"\
-    row\">\n  <input id=\"expr\" value=\"sum(rate(pg_db_xact_total[5m]))\" aria-label=\"\
-    \u8868\u8FBE\u5F0F\">\n  <select id=\"ds\" aria-label=\"\u6570\u636E\u6E90\"><option\
-    \ value=\"raw\">\u539F\u59CB\uFF0890 \u5929\uFF09</option><option value=\"analytics\"\
-    >\u5206\u6790\u5E93\uFF08180 \u5929\uFF09</option></select>\n  <select id=\"range\"\
-    \ aria-label=\"\u65F6\u95F4\u8303\u56F4\"><option>1d</option><option>3d</option><option\
-    \ selected>7d</option><option>14d</option><option>30d</option><option>90d</option></select>\n\
+    <div class=\"mute\" id=\"who\"></div>\n<div class=\"mute\">\u8F93\u5165\u4E00\u6761\
+    \ PromQL/MetricsQL\uFF08\u7ED3\u679C\u9700\u4E3A\u4E00\u6761\u5E8F\u5217\uFF09\
+    \uFF0C\u5207\u6362\u805A\u5408\u7C92\u5EA6\uFF0C\u5728\u56FE\u4E0A\u753B\u9608\
+    \u503C\u7EBF\u5E76\u56DE\u6D4B\u544A\u8B66\u3002\u6240\u6709\u8BA1\u7B97\u53EA\
+    \u8BFB\uFF0C\u544A\u8B66\u89C4\u5219\u4EE5 YAML \u5F62\u5F0F\u4EA4\u7ED9 GitOps\
+    \ \u5BA1\u6838\u3002</div>\n<div class=\"row\">\n  <input id=\"expr\" value=\"\
+    sum(rate(pg_db_xact_total[5m]))\" aria-label=\"\u8868\u8FBE\u5F0F\">\n  <select\
+    \ id=\"ds\" aria-label=\"\u6570\u636E\u6E90\"><option value=\"raw\">\u539F\u59CB\
+    \uFF0890 \u5929\uFF09</option><option value=\"analytics\">\u5206\u6790\u5E93\uFF08\
+    180 \u5929\uFF09</option></select>\n  <select id=\"range\" aria-label=\"\u65F6\
+    \u95F4\u8303\u56F4\"><option>1d</option><option>3d</option><option selected>7d</option><option>14d</option><option>30d</option><option>90d</option></select>\n\
     \  <button id=\"go\">\u67E5\u8BE2</button>\n</div>\n<div class=\"row\" role=\"\
     toolbar\" aria-label=\"\u805A\u5408\u7C92\u5EA6\">\n  <span class=\"mute\">\u805A\
     \u5408\u7C92\u5EA6</span>\n  <button data-iv=\"5m\">5 \u5206\u949F</button><button\
@@ -401,9 +409,18 @@ data:
     const bars=ch.addSeries(LC.CandlestickSeries,{upColor:C.red,downColor:C.green,borderUpColor:C.red,borderDownColor:C.green,wickUpColor:C.red,wickDownColor:C.green});\n\
     const mean=ch.addSeries(LC.LineSeries,{color:C.blue,lineWidth:1,priceLineVisible:false,lastValueVisible:false});\n\
     const marks=LC.createSeriesMarkers(bars,[]);\nlet iv='1h',placing=false,lines=[],plines=[];\n\
-    const key=()=>'ops-lens-lines:'+$('expr').value;\nasync function api(tool,params){const\
-    \ u='api/'+tool+'?'+new URLSearchParams(params);const r=await fetch(u);const j=await\
-    \ r.json();if(!r.ok)throw new Error(j.error||r.status);return j}\nconst base=()=>({expr:$('expr').value,datasource:$('ds').value,start:'now-'+$('range').value});\n\
+    const key=()=>'ops-lens-lines:'+$('expr').value;\nconst login=()=>{location.href='login?next='+encodeURIComponent(location.pathname+location.search)};\n\
+    async function api(tool,params){const u='api/'+tool+'?'+new URLSearchParams(params);const\
+    \ r=await fetch(u,{credentials:'same-origin'});if(r.status===401){login();throw\
+    \ new Error('\u9700\u8981\u767B\u5F55 Re8ch')}const j=await r.json();if(!r.ok)throw\
+    \ new Error(j.error||r.status);return j}\nfetch('api/whoami',{credentials:'same-origin'}).then(async\
+    \ r=>{const j=await r.json().catch(()=>({}));const w=$('who');\n  if(r.status===401){w.innerHTML='\u672A\
+    \u767B\u5F55 \xB7 <a href=\"login\">\u7528 Re8ch \u8D26\u53F7\u767B\u5F55</a>';return}\n\
+    \  if(!r.ok){w.textContent=j.error||'\u65E0\u6743\u8BBF\u95EE';return}\n  if(j.auth==='off'){w.textContent='\u96C6\
+    \u7FA4\u5185\u8BBF\u95EE\uFF08\u672A\u542F\u7528\u767B\u5F55\uFF09';return}\n\
+    \  w.innerHTML=esc(j.email||'\u5DF2\u767B\u5F55')+' \xB7 \u7EC4\u7EC7 '+esc((j.orgs||[]).join(',\
+    \ '))+(j.restricted?' \xB7 \u53D7\u9650\u89C6\u56FE':'')+' \xB7 <a href=\"logout\"\
+    >\u9000\u51FA</a>'});\nconst base=()=>({expr:$('expr').value,datasource:$('ds').value,start:'now-'+$('range').value});\n\
     function loadLines(){try{lines=JSON.parse(localStorage.getItem(key())||'[]')}catch(e){lines=[]}drawLines()}\n\
     function saveLines(){try{localStorage.setItem(key(),JSON.stringify(lines))}catch(e){}}\n\
     function drawLines(){plines.forEach(p=>bars.removePriceLine(p));plines=lines.map(v=>bars.createPriceLine({price:v,color:C.amber,lineWidth:2,lineStyle:2,axisLabelVisible:true,title:'\u7EBF\
@@ -2034,20 +2051,63 @@ data:
     \ only:\n  * POST /mcp      MCP (streamable HTTP, JSON responses) tools for agents\n\
     \  * GET  /api/...  the same tools as JSON for the browser page\n  * GET  /  \
     \       a chart page (Lightweight Charts by TradingView)\nand a CLI:  python3\
-    \ ops_lens.py call <tool> '<json arguments>'\n\nEvery tool only reads from the\
-    \ configured datasources. Alert rules are\nreturned as YAML for review through\
-    \ GitOps; nothing is written anywhere.\n\"\"\"\nimport json\nimport math\nimport\
-    \ os\nimport random\nimport statistics as st\nimport sys\nimport time\nimport\
-    \ urllib.parse\nimport urllib.request\nfrom http.server import BaseHTTPRequestHandler,\
-    \ ThreadingHTTPServer\n\nVERSION = \"0.1.0\"\nDATASOURCES = {\n    \"raw\": os.environ.get(\"\
-    OPS_LENS_RAW_URL\",\n                          \"http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus\"\
+    \ ops_lens.py call <tool> '<json arguments>'\n\nWhen OPS_LENS_OAUTH_CLIENT_ID\
+    \ is set, /mcp and /api require a Re8ch OAuth\nsession (browser cookie from /login,\
+    \ or an Authorization: Bearer token), and\neach organization's visibility comes\
+    \ from OPS_LENS_ORG_SCOPES.\n\nEvery tool only reads from the configured datasources.\
+    \ Alert rules are\nreturned as YAML for review through GitOps; nothing is written\
+    \ anywhere.\n\"\"\"\nimport base64\nimport hashlib\nimport http.cookies\nimport\
+    \ json\nimport math\nimport os\nimport random\nimport secrets\nimport statistics\
+    \ as st\nimport sys\nimport threading\nimport time\nimport urllib.parse\nimport\
+    \ urllib.request\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\
+    \nVERSION = \"0.2.0\"\nDATASOURCES = {\n    \"raw\": os.environ.get(\"OPS_LENS_RAW_URL\"\
+    ,\n                          \"http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus\"\
     ),\n    \"analytics\": os.environ.get(\"OPS_LENS_ANALYTICS_URL\",\n          \
     \                      \"http://vmsingle-re8ch-analytics.observability-system.svc:8429\"\
     ),\n}\nSTATIC_DIR = os.environ.get(\"OPS_LENS_STATIC\", os.path.dirname(os.path.abspath(__file__)))\n\
     MAX_POINTS = 11000          # vmselect default -search.maxPointsPerTimeseries\
     \ is 30k\nMAX_SERIES = 200\nQUERY_TIMEOUT = float(os.environ.get(\"OPS_LENS_QUERY_TIMEOUT\"\
     , \"50\"))\n_STATS = {\"calls\": {}, \"errors\": {}, \"started\": time.time()}\n\
-    \n\nclass ToolError(Exception):\n    pass\n\n\n# -----------------------------------------------------------------\
+    \n# ------------------------------------------------------------------ identity\n\
+    # Login reuses the Re8ch OAuth IdP (pg-identity). The token is never verified\n\
+    # locally: the membership RPC is served by PostgREST, which validates the JWT,\n\
+    # so a token that yields memberships is a valid, active Re8ch session.\nISSUER\
+    \ = os.environ.get(\"OPS_LENS_ISSUER\", \"https://db-rw.re8ch.com/auth/v1\").rstrip(\"\
+    /\")\nCLIENT_ID = os.environ.get(\"OPS_LENS_OAUTH_CLIENT_ID\", \"\")\nPUBLIC_URL\
+    \ = os.environ.get(\"OPS_LENS_PUBLIC_URL\", \"\").rstrip(\"/\")\nMEMBERSHIP_URL\
+    \ = os.environ.get(\n    \"OPS_LENS_MEMBERSHIP_URL\",\n    \"http://supabase-identity-rest-ro.supabase-identity.svc:3000/rpc/my_tenant_runtime_memberships\"\
+    )\nAUTH_MODE = os.environ.get(\"OPS_LENS_AUTH\", \"required\" if CLIENT_ID else\
+    \ \"off\")\n# Data visibility is owned by the organization that operates this\
+    \ app: each\n# organization maps to \"*\" (everything) or a list of VictoriaMetrics\
+    \ series\n# selectors passed as extra_filters[]. Organizations not listed see\
+    \ nothing.\nORG_SCOPES = json.loads(os.environ.get(\"OPS_LENS_ORG_SCOPES\", '{\"\
+    admin\": \"*\", \"re8ch\": \"*\"}'))\n_SESSIONS = {}\n_SESSION_TTL = 60\n_REQ\
+    \ = threading.local()\n\n\nclass AuthError(Exception):\n    pass\n\n\ndef _jwt_claims(token):\n\
+    \    try:\n        part = token.split(\".\")[1]\n        return json.loads(base64.urlsafe_b64decode(part\
+    \ + \"=\" * (-len(part) % 4)))\n    except (IndexError, ValueError):\n       \
+    \ return {}\n\n\ndef resolve_identity(token):\n    \"\"\"Return {\"sub\",\"email\"\
+    ,\"orgs\",\"filters\"}; filters None means unrestricted.\"\"\"\n    if not token:\n\
+    \        raise AuthError(\"login required\")\n    key = hashlib.sha256(token.encode()).hexdigest()\n\
+    \    hit = _SESSIONS.get(key)\n    if hit and hit[0] > time.time():\n        return\
+    \ hit[1]\n    req = urllib.request.Request(MEMBERSHIP_URL, headers={\n       \
+    \ \"Authorization\": \"Bearer \" + token, \"Accept\": \"application/json\"})\n\
+    \    try:\n        with urllib.request.urlopen(req, timeout=5) as r:\n       \
+    \     rows = json.load(r)\n    except urllib.error.HTTPError as e:\n        raise\
+    \ AuthError(\"Re8ch session rejected (%s)\" % e.code)\n    except OSError as e:\n\
+    \        raise AuthError(\"identity service unreachable: %s\" % e)\n    orgs =\
+    \ sorted({m.get(\"tenant_ref\") for m in rows if m.get(\"tenant_ref\")})\n   \
+    \ filters, unrestricted = [], False\n    for org in orgs:\n        scope = ORG_SCOPES.get(org)\n\
+    \        if scope == \"*\":\n            unrestricted = True\n        elif isinstance(scope,\
+    \ list):\n            filters += [f for f in scope if isinstance(f, str) and f]\n\
+    \    if not unrestricted and not filters:\n        raise AuthError(\"none of your\
+    \ organizations (%s) has access to ops-lens data\" % \", \".join(orgs or [\"none\"\
+    ]))\n    claims = _jwt_claims(token)\n    ident = {\"sub\": claims.get(\"sub\"\
+    ), \"email\": claims.get(\"email\"), \"orgs\": orgs,\n             \"filters\"\
+    : None if unrestricted else sorted(set(filters))}\n    exp = min(time.time() +\
+    \ _SESSION_TTL, float(claims.get(\"exp\") or time.time() + _SESSION_TTL))\n  \
+    \  if len(_SESSIONS) > 2000:\n        _SESSIONS.clear()\n    _SESSIONS[key] =\
+    \ (exp, ident)\n    return ident\n\n\ndef _b64url(b):\n    return base64.urlsafe_b64encode(b).rstrip(b\"\
+    =\").decode()\n\n\nclass ToolError(Exception):\n    pass\n\n\n# -----------------------------------------------------------------\
     \ time utils\ndef parse_duration(s):\n    if isinstance(s, (int, float)):\n  \
     \      return float(s)\n    s = str(s).strip()\n    units = {\"s\": 1, \"m\":\
     \ 60, \"h\": 3600, \"d\": 86400, \"w\": 604800}\n    if s and s[-1] in units:\n\
@@ -2072,8 +2132,10 @@ data:
     \    return start, end, step\n\n\n# -----------------------------------------------------------------\
     \ data access\ndef prom_range(expr, start, end, step, ds=\"raw\"):\n    base =\
     \ DATASOURCES.get(ds)\n    if not base:\n        raise ToolError(\"unknown datasource\
-    \ %r; use one of %s\" % (ds, sorted(DATASOURCES)))\n    q = urllib.parse.urlencode({\"\
-    query\": expr, \"start\": int(start), \"end\": int(end), \"step\": int(step)})\n\
+    \ %r; use one of %s\" % (ds, sorted(DATASOURCES)))\n    params = [(\"query\",\
+    \ expr), (\"start\", int(start)), (\"end\", int(end)), (\"step\", int(step))]\n\
+    \    filters = getattr(_REQ, \"filters\", None)\n    if filters is not None:\n\
+    \        params += [(\"extra_filters[]\", f) for f in filters]\n    q = urllib.parse.urlencode(params)\n\
     \    req = urllib.request.Request(base.rstrip(\"/\") + \"/api/v1/query_range?\"\
     \ + q,\n                                 headers={\"User-Agent\": \"re8ch-ops-lens/\"\
     \ + VERSION})\n    try:\n        with urllib.request.urlopen(req, timeout=QUERY_TIMEOUT)\
@@ -2637,22 +2699,95 @@ data:
     \    server_version = \"re8ch-ops-lens/\" + VERSION\n\n    def log_message(self,\
     \ fmt, *a):\n        if os.environ.get(\"OPS_LENS_ACCESS_LOG\"):\n           \
     \ super().log_message(fmt, *a)\n\n    def _send(self, code, body, ctype=\"application/json\"\
-    ):\n        data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()\n\
-    \        self.send_response(code)\n        self.send_header(\"Content-Type\",\
-    \ ctype)\n        self.send_header(\"Content-Length\", str(len(data)))\n     \
-    \   self.send_header(\"Cache-Control\", \"no-store\")\n        self.end_headers()\n\
-    \        self.wfile.write(data)\n\n    def do_GET(self):\n        path = urllib.parse.urlparse(self.path)\n\
-    \        if path.path == \"/healthz\":\n            return self._send(200, {\"\
-    ok\": True, \"version\": VERSION})\n        if path.path == \"/metrics\":\n  \
-    \          lines = [\"# TYPE ops_lens_tool_calls_total counter\"]\n          \
-    \  lines += ['ops_lens_tool_calls_total{tool=\"%s\"} %d' % kv for kv in _STATS[\"\
-    calls\"].items()]\n            lines += [\"# TYPE ops_lens_tool_errors_total counter\"\
-    ]\n            lines += ['ops_lens_tool_errors_total{tool=\"%s\"} %d' % kv for\
-    \ kv in _STATS[\"errors\"].items()]\n            lines += [\"ops_lens_start_time_seconds\
+    , headers=()):\n        data = body if isinstance(body, bytes) else json.dumps(body,\
+    \ ensure_ascii=False).encode()\n        self.send_response(code)\n        self.send_header(\"\
+    Content-Type\", ctype)\n        self.send_header(\"Content-Length\", str(len(data)))\n\
+    \        self.send_header(\"Cache-Control\", \"no-store\")\n        self.send_header(\"\
+    X-Content-Type-Options\", \"nosniff\")\n        self.send_header(\"Referrer-Policy\"\
+    , \"no-referrer\")\n        for k, v in headers:\n            self.send_header(k,\
+    \ v)\n        self.end_headers()\n        self.wfile.write(data)\n\n    def _redirect(self,\
+    \ location, cookies=()):\n        self._send(302, b\"\", \"text/plain\", [(\"\
+    Location\", location)] + [(\"Set-Cookie\", c) for c in cookies])\n\n    def _cookie(self,\
+    \ name):\n        jar = http.cookies.SimpleCookie()\n        try:\n          \
+    \  jar.load(self.headers.get(\"Cookie\") or \"\")\n        except http.cookies.CookieError:\n\
+    \            return \"\"\n        return jar[name].value if name in jar else \"\
+    \"\n\n    def _token(self):\n        auth = self.headers.get(\"Authorization\"\
+    ) or \"\"\n        if auth.lower().startswith(\"bearer \"):\n            return\
+    \ auth[7:].strip()\n        return self._cookie(\"ol_at\")\n\n    def _authorize(self):\n\
+    \        \"\"\"Set request scope; return None if allowed, else send 401/403 and\
+    \ return False.\"\"\"\n        _REQ.filters = None\n        _REQ.ident = None\n\
+    \        if AUTH_MODE == \"off\":\n            return None\n        try:\n   \
+    \         ident = resolve_identity(self._token())\n        except AuthError as\
+    \ e:\n            code = 403 if \"has access\" in str(e) else 401\n          \
+    \  hdr = [(\"WWW-Authenticate\", 'Bearer realm=\"re8ch\", resource_metadata=\"\
+    %s/.well-known/oauth-protected-resource\"' % PUBLIC_URL)]\n            self._send(code,\
+    \ {\"error\": str(e), \"login\": \"login\"}, headers=hdr)\n            return\
+    \ False\n        _REQ.filters = ident[\"filters\"]\n        _REQ.ident = ident\n\
+    \        return None\n\n    def _base_url(self):\n        if PUBLIC_URL:\n   \
+    \         return PUBLIC_URL\n        return \"https://\" + (self.headers.get(\"\
+    Host\") or \"localhost\")\n\n    def _login(self, query):\n        if not CLIENT_ID:\n\
+    \            return self._send(503, {\"error\": \"OAuth client is not configured\"\
+    })\n        verifier = _b64url(secrets.token_bytes(32))\n        state = _b64url(secrets.token_bytes(16))\n\
+    \        nxt = (urllib.parse.parse_qs(query).get(\"next\") or [\"/\"])[0]\n  \
+    \      if not nxt.startswith(\"/\") or nxt.startswith(\"//\"):\n            nxt\
+    \ = \"/\"\n        challenge = _b64url(hashlib.sha256(verifier.encode()).digest())\n\
+    \        q = urllib.parse.urlencode({\n            \"response_type\": \"code\"\
+    , \"client_id\": CLIENT_ID, \"redirect_uri\": self._base_url() + \"/callback\"\
+    ,\n            \"scope\": \"openid email profile\", \"state\": state,\n      \
+    \      \"code_challenge\": challenge, \"code_challenge_method\": \"S256\"})\n\
+    \        pk = \"%s.%s.%s\" % (state, verifier, _b64url(nxt.encode()))\n      \
+    \  return self._redirect(ISSUER + \"/oauth/authorize?\" + q, [\n            \"\
+    ol_pkce=%s; Path=/callback; Max-Age=600; HttpOnly; Secure; SameSite=Lax\" % pk])\n\
+    \n    def _callback(self, query):\n        qs = urllib.parse.parse_qs(query)\n\
+    \        if \"error\" in qs:\n            return self._send(400, {\"error\": \"\
+    login failed: \" + qs[\"error\"][0]})\n        try:\n            state, verifier,\
+    \ nxt = self._cookie(\"ol_pkce\").split(\".\")\n            nxt = base64.urlsafe_b64decode(nxt\
+    \ + \"=\" * (-len(nxt) % 4)).decode()\n        except ValueError:\n          \
+    \  return self._send(400, {\"error\": \"login expired; start again at /login\"\
+    })\n        if not secrets.compare_digest(state, (qs.get(\"state\") or [\"\"])[0]):\n\
+    \            return self._send(400, {\"error\": \"state mismatch\"})\n       \
+    \ body = urllib.parse.urlencode({\n            \"grant_type\": \"authorization_code\"\
+    , \"code\": (qs.get(\"code\") or [\"\"])[0],\n            \"redirect_uri\": self._base_url()\
+    \ + \"/callback\", \"client_id\": CLIENT_ID,\n            \"code_verifier\": verifier}).encode()\n\
+    \        req = urllib.request.Request(ISSUER + \"/oauth/token\", data=body, headers={\n\
+    \            \"Content-Type\": \"application/x-www-form-urlencoded\", \"Accept\"\
+    : \"application/json\"})\n        try:\n            with urllib.request.urlopen(req,\
+    \ timeout=10) as r:\n                tok = json.load(r)\n        except urllib.error.HTTPError\
+    \ as e:\n            return self._send(400, {\"error\": \"token exchange failed\
+    \ (%s)\" % e.code})\n        except OSError as e:\n            return self._send(502,\
+    \ {\"error\": \"identity service unreachable: %s\" % e})\n        at = tok.get(\"\
+    access_token\") or \"\"\n        ttl = int(tok.get(\"expires_in\") or 3600)\n\
+    \        return self._redirect(nxt if nxt.startswith(\"/\") and not nxt.startswith(\"\
+    //\") else \"/\", [\n            \"ol_at=%s; Path=/; Max-Age=%d; HttpOnly; Secure;\
+    \ SameSite=Lax\" % (at, ttl),\n            \"ol_pkce=; Path=/callback; Max-Age=0;\
+    \ HttpOnly; Secure; SameSite=Lax\"])\n\n    def do_GET(self):\n        path =\
+    \ urllib.parse.urlparse(self.path)\n        if path.path == \"/healthz\":\n  \
+    \          return self._send(200, {\"ok\": True, \"version\": VERSION})\n    \
+    \    if path.path == \"/metrics\" and self.headers.get(\"X-Forwarded-For\"):\n\
+    \            return self._send(404, {\"error\": \"not found\"})\n        if path.path\
+    \ == \"/metrics\":\n            lines = [\"# TYPE ops_lens_tool_calls_total counter\"\
+    ]\n            lines += ['ops_lens_tool_calls_total{tool=\"%s\"} %d' % kv for\
+    \ kv in _STATS[\"calls\"].items()]\n            lines += [\"# TYPE ops_lens_tool_errors_total\
+    \ counter\"]\n            lines += ['ops_lens_tool_errors_total{tool=\"%s\"} %d'\
+    \ % kv for kv in _STATS[\"errors\"].items()]\n            lines += [\"ops_lens_start_time_seconds\
     \ %d\" % _STATS[\"started\"]]\n            return self._send(200, (\"\\n\".join(lines)\
-    \ + \"\\n\").encode(), \"text/plain; version=0.0.4\")\n        if path.path.startswith(\"\
-    /api/\"):\n            args = {k: v[0] for k, v in urllib.parse.parse_qs(path.query).items()}\n\
-    \            for k in (\"exprs\", \"candidates\"):\n                if k in args:\n\
+    \ + \"\\n\").encode(), \"text/plain; version=0.0.4\")\n        if path.path ==\
+    \ \"/login\":\n            return self._login(path.query)\n        if path.path\
+    \ == \"/callback\":\n            return self._callback(path.query)\n        if\
+    \ path.path == \"/logout\":\n            return self._redirect(\"/\", [\"ol_at=;\
+    \ Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax\"])\n        if path.path\
+    \ == \"/.well-known/oauth-protected-resource\":\n            return self._send(200,\
+    \ {\"resource\": self._base_url() + \"/mcp\", \"authorization_servers\": [ISSUER],\n\
+    \                                    \"bearer_methods_supported\": [\"header\"\
+    ], \"scopes_supported\": [\"openid\", \"email\"]})\n        if path.path == \"\
+    /api/whoami\":\n            if self._authorize() is False:\n                return\n\
+    \            ident = _REQ.ident or {\"orgs\": [], \"email\": None}\n         \
+    \   return self._send(200, {\"auth\": AUTH_MODE, \"email\": ident.get(\"email\"\
+    ), \"orgs\": ident.get(\"orgs\"),\n                                    \"restricted\"\
+    : _REQ.filters is not None})\n        if path.path.startswith(\"/api/\"):\n  \
+    \          if self._authorize() is False:\n                return\n          \
+    \  args = {k: v[0] for k, v in urllib.parse.parse_qs(path.query).items()}\n  \
+    \          for k in (\"exprs\", \"candidates\"):\n                if k in args:\n\
     \                    args[k] = json.loads(args[k])\n            for k in (\"low\"\
     , \"high\", \"z\"):\n                if k in args:\n                    args[k]\
     \ = float(args[k])\n            try:\n                return self._send(200, call_tool(path.path[5:],\
@@ -2666,26 +2801,26 @@ data:
     : \"missing static file\"})\n        return self._send(404, {\"error\": \"not\
     \ found\"})\n\n    def do_POST(self):\n        if urllib.parse.urlparse(self.path).path\
     \ != \"/mcp\":\n            return self._send(404, {\"error\": \"not found\"})\n\
-    \        n = int(self.headers.get(\"Content-Length\") or 0)\n        if n > 1\
-    \ << 20:\n            return self._send(413, {\"error\": \"request too large\"\
-    })\n        try:\n            msg = json.loads(self.rfile.read(n) or b\"{}\")\n\
-    \        except ValueError:\n            return self._send(400, {\"jsonrpc\":\
-    \ \"2.0\", \"id\": None, \"error\": {\"code\": -32700, \"message\": \"parse error\"\
-    }})\n        if isinstance(msg, list):\n            out = [r for r in (mcp_handle(m)\
-    \ for m in msg) if r is not None]\n            return self._send(200, out) if\
-    \ out else self._send(202, b\"\")\n        r = mcp_handle(msg)\n        return\
-    \ self._send(202, b\"\") if r is None else self._send(200, r)\n\n    def do_DELETE(self):\n\
-    \        return self._send(405, {\"error\": \"sessions are not used\"})\n\n\n\
-    def main(argv):\n    if len(argv) >= 2 and argv[1] == \"call\":\n        args\
-    \ = json.loads(argv[3]) if len(argv) > 3 else {}\n        try:\n            print(json.dumps(call_tool(argv[2],\
-    \ args), ensure_ascii=False, indent=1))\n        except ToolError as e:\n    \
-    \        print(json.dumps({\"error\": str(e)}))\n            return 1\n      \
-    \  return 0\n    if len(argv) >= 2 and argv[1] == \"list\":\n        print(\"\\\
-    n\".join(TOOLS))\n        return 0\n    port = int(os.environ.get(\"OPS_LENS_PORT\"\
-    , \"8080\"))\n    srv = ThreadingHTTPServer((\"0.0.0.0\", port), Handler)\n  \
-    \  srv.daemon_threads = True\n    print(\"ops-lens %s listening on :%d\" % (VERSION,\
-    \ port), flush=True)\n    srv.serve_forever()\n    return 0\n\n\nif __name__ ==\
-    \ \"__main__\":\n    random.seed(0)\n    sys.exit(main(sys.argv))\n"
+    \        if self._authorize() is False:\n            return\n        n = int(self.headers.get(\"\
+    Content-Length\") or 0)\n        if n > 1 << 20:\n            return self._send(413,\
+    \ {\"error\": \"request too large\"})\n        try:\n            msg = json.loads(self.rfile.read(n)\
+    \ or b\"{}\")\n        except ValueError:\n            return self._send(400,\
+    \ {\"jsonrpc\": \"2.0\", \"id\": None, \"error\": {\"code\": -32700, \"message\"\
+    : \"parse error\"}})\n        if isinstance(msg, list):\n            out = [r\
+    \ for r in (mcp_handle(m) for m in msg) if r is not None]\n            return\
+    \ self._send(200, out) if out else self._send(202, b\"\")\n        r = mcp_handle(msg)\n\
+    \        return self._send(202, b\"\") if r is None else self._send(200, r)\n\n\
+    \    def do_DELETE(self):\n        return self._send(405, {\"error\": \"sessions\
+    \ are not used\"})\n\n\ndef main(argv):\n    if len(argv) >= 2 and argv[1] ==\
+    \ \"call\":\n        args = json.loads(argv[3]) if len(argv) > 3 else {}\n   \
+    \     try:\n            print(json.dumps(call_tool(argv[2], args), ensure_ascii=False,\
+    \ indent=1))\n        except ToolError as e:\n            print(json.dumps({\"\
+    error\": str(e)}))\n            return 1\n        return 0\n    if len(argv) >=\
+    \ 2 and argv[1] == \"list\":\n        print(\"\\n\".join(TOOLS))\n        return\
+    \ 0\n    port = int(os.environ.get(\"OPS_LENS_PORT\", \"8080\"))\n    srv = ThreadingHTTPServer((\"\
+    0.0.0.0\", port), Handler)\n    srv.daemon_threads = True\n    print(\"ops-lens\
+    \ %s listening on :%d\" % (VERSION, port), flush=True)\n    srv.serve_forever()\n\
+    \    return 0\n\n\nif __name__ == \"__main__\":\n    random.seed(0)\n    sys.exit(main(sys.argv))\n"
 kind: ConfigMap
 metadata:
   labels:
@@ -3536,6 +3671,30 @@ kind: ServiceAccount
 metadata:
   name: re8ch-fair-value-controller
   namespace: observability-system
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  labels:
+    app.kubernetes.io/name: ops-lens
+    app.kubernetes.io/part-of: re8ch-observability
+  name: ops-lens-public
+  namespace: observability-system
+spec:
+  hostnames:
+  - ops-lens.tools.re8ch.com
+  parentRefs:
+  - name: re8ch-gateway-canary
+    namespace: kube-system
+    sectionName: tools-wildcard-https
+  rules:
+  - backendRefs:
+    - name: ops-lens
+      port: 8080
+    matches:
+    - path:
+        type: PathPrefix
+        value: /
 ---
 apiVersion: opentelemetry.io/v1beta1
 kind: OpenTelemetryCollector
