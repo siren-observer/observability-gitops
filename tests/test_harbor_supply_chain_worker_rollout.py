@@ -6,7 +6,11 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = (
     "registry.re8ch.com/image/re8ch-harbor-supply-chain@sha256:"
-    "73c704456496e5f94a087223544f31b28530d0b7992aabc38081455e96d9ed48"
+    "01357a1e70ee7b33c68cc12d75beadac5e2db6ae19c9df1b4cc9ae00a695965c"
+)
+REVOKE_URL = (
+    "http://re8ch-catalog-runtime.tenant-infrastructure.svc.cluster.local:19448"
+    "/internal/source-credentials/revoke"
 )
 
 
@@ -30,7 +34,45 @@ def test_source_and_generated_release_restore_last_ready_worker():
     for deployment in (source[0], release[0]):
         containers = deployment["spec"]["template"]["spec"]["containers"]
         worker = next(item for item in containers if item["name"] == "worker")
+        buildkit = next(item for item in containers if item["name"] == "buildkit")
         assert worker["image"] == IMAGE
+        env = {item["name"]: item.get("value") for item in worker["env"]}
+        assert env["SOURCE_CREDENTIAL_REVOKE_URL"] == REVOKE_URL
+        assert (
+            env["SOURCE_CREDENTIAL_REVOKE_TOKEN_FILE"]
+            == "/var/run/secrets/re8ch-source-cleanup/token"
+        )
+        worker_mounts = {item["name"]: item for item in worker["volumeMounts"]}
+        assert worker_mounts["source-cleanup-identity"] == {
+            "name": "source-cleanup-identity",
+            "mountPath": "/var/run/secrets/re8ch-source-cleanup",
+            "readOnly": True,
+        }
+        assert "api-access" in worker_mounts
+        assert all(
+            item["name"] != "source-cleanup-identity"
+            for item in buildkit["volumeMounts"]
+        )
+        volumes = {
+            item["name"]: item
+            for item in deployment["spec"]["template"]["spec"]["volumes"]
+        }
+        assert "api-access" in volumes
+        assert volumes["source-cleanup-identity"] == {
+            "name": "source-cleanup-identity",
+            "projected": {
+                "defaultMode": 288,
+                "sources": [
+                    {
+                        "serviceAccountToken": {
+                            "audience": "re8ch-source-cleanup",
+                            "expirationSeconds": 600,
+                            "path": "token",
+                        }
+                    }
+                ],
+            },
+        }
         annotations = deployment["metadata"].get("annotations", {})
         assert "delivery.re8ch.com/image-source" not in annotations
         assert "delivery.re8ch.com/removal-condition" not in annotations
