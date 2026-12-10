@@ -381,6 +381,7 @@ rules:
   resources:
   - deployments
   resourceNames:
+  - ops-lens
   - re8ch-fair-value-controller
   verbs:
   - get
@@ -391,6 +392,7 @@ rules:
   resources:
   - configmaps
   resourceNames:
+  - ops-lens-code
   - re8ch-fair-value-controller-code
   - re8ch-fair-value-controller-config
   - re8ch-notification-receiver-catalog
@@ -428,6 +430,7 @@ rules:
   resources:
   - services
   resourceNames:
+  - ops-lens
   - re8ch-fair-value-controller
   - re8ch-node-storage-exporter
   verbs:
@@ -567,6 +570,7 @@ rules:
   - kube-state-metrics
   - opencost-exporter
   - opencost-kube-state-metrics
+  - ops-lens
   - pigsty-postgresql
   - re8ch-fair-value-controller
   - re8ch-node-storage

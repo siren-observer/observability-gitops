@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ops-lens 观测分析</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#e9e8f2);--mute:light-dark(#5f6470,#9a9db0);--line:light-dark(#e6e7ec,#23253a);--blue:light-dark(#1d2bd8,#7f8cff);--red:#e0313f;--green:#159a6e;--card:light-dark(#f6f7fb,#14162a)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,"Noto Sans SC",system-ui,sans-serif}
+header,main{max-width:1280px;margin:0 auto;padding:14px 18px}
+h1{font-size:22px;margin:0 0 4px}
+.mute{color:var(--mute);font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+input,select,button,textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:38px;padding:0 10px}
+textarea{padding:8px;width:100%;min-height:90px;font:13px/1.45 ui-monospace,Menlo,monospace}
+#expr{flex:1 1 420px;font-family:ui-monospace,Menlo,monospace}
+button{cursor:pointer;font-weight:600}
+button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+#chart{height:440px;border:1px solid var(--line);border-radius:10px;position:relative}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+section{border-top:1px solid var(--line);padding-top:10px;margin-top:14px}
+h2{font-size:17px;margin:0 0 6px}
+pre{background:var(--card);border-radius:8px;padding:10px;overflow:auto;max-height:320px;font-size:12.5px}
+table{border-collapse:collapse;font-size:13px;width:100%}
+td,th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:right;white-space:nowrap}
+td:first-child,th:first-child{text-align:left}
+.lines span{display:inline-flex;gap:6px;align-items:center;background:var(--card);border-radius:99px;padding:2px 10px;margin:2px}
+.err{color:var(--red)}
+.tab{border-radius:8px 8px 0 0}
+</style>
+</head>
+<body>
+<header>
+<h1>ops-lens 观测分析</h1>
+<div class="mute">输入一条 PromQL/MetricsQL（结果需为一条序列），切换聚合粒度，在图上画阈值线并回测告警。所有计算只读，告警规则以 YAML 形式交给 GitOps 审核。</div>
+<div class="row">
+  <input id="expr" value="sum(rate(pg_db_xact_total[5m]))" aria-label="表达式">
+  <select id="ds" aria-label="数据源"><option value="raw">原始（90 天）</option><option value="analytics">分析库（180 天）</option></select>
+  <select id="range" aria-label="时间范围"><option>1d</option><option>3d</option><option selected>7d</option><option>14d</option><option>30d</option><option>90d</option></select>
+  <button id="go">查询</button>
+</div>
+<div class="row" role="toolbar" aria-label="聚合粒度">
+  <span class="mute">聚合粒度</span>
+  <button data-iv="5m">5 分钟</button><button data-iv="1h" class="on">1 小时</button><button data-iv="4h">4 小时</button><button data-iv="1d">1 天</button>
+  <span class="mute" style="margin-left:12px">画线</span>
+  <button id="addLine">点图加水平线</button><span id="lines" class="lines"></span>
+</div>
+</header>
+<main>
+<div id="chart"></div>
+<div class="mute" id="status">就绪</div>
+
+<div class="grid">
+<section>
+<h2>阈值 / 区间告警回测</h2>
+<div class="row">
+  <select id="mode"><option value="above">高于上线</option><option value="below">低于下线</option><option value="outside">离开区间</option><option value="inside">进入区间</option></select>
+  <label>下线 <input id="low" size="8" inputmode="decimal"></label>
+  <label>上线 <input id="high" size="8" inputmode="decimal"></label>
+  <label>持续 <input id="for" size="5" value="10m"></label>
+  <button id="bt">回测</button>
+</div>
+<div id="btOut" class="mute">画两条线会自动填入上下线。</div>
+<pre id="yaml" hidden></pre>
+</section>
+<section>
+<h2>序列画像</h2>
+<div id="sum" class="mute">查询后显示趋势、变点、异常和最匹配的分布。</div>
+</section>
+</div>
+
+<section>
+<h2>相关性（水平值与差分）</h2>
+<div class="mute">每行一个 名称=表达式。差分相关高才说明“一起动”，只有水平值相关高通常是共同的状态切换。</div>
+<textarea id="corrIn">tps=sum(rate(pg_db_xact_total[5m]))
+rollback=sum(rate(pg_db_xact_rollback[5m]))
+locks=sum(pg_lock_count)
+blkread=sum(rate(pg_db_blks_read[5m]))</textarea>
+<div class="row"><button id="corrGo">计算相关性</button></div>
+<div id="corrOut"></div>
+</section>
+
+<section>
+<h2>多客户 / 多实例对比</h2>
+<div class="row"><input id="peerExpr" style="flex:1 1 420px" value="sum by (datname) (rate(pg_db_xact_total[5m]))"><input id="peerBy" size="10" value="datname"><button id="peerGo">对比</button></div>
+<div id="peerOut"></div>
+</section>
+<p class="mute">图表由 <a href="https://www.tradingview.com/">TradingView</a> Lightweight Charts™ 绘制（Apache-2.0；Copyright © TradingView, Inc.）。</p>
+</main>
+<script src="lwc.js"></script>
+<script>if(!window.LightweightCharts)document.write('<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@5.3.0/dist/lightweight-charts.standalone.production.js" integrity="sha384-qGyrXqhWsMe1Lr86L5fJi0yolgjPNWh66KdDZpqJs28GQzwhNfqrIi26VP6NJ0EP" crossorigin="anonymous"><\/script>')</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dark=matchMedia('(prefers-color-scheme: dark)').matches;
+const C={bg:dark?'#0d0e18':'#fff',ink:dark?'#e9e8f2':'#14110f',line:dark?'#23253a':'#eceef3',blue:dark?'#7f8cff':'#1d2bd8',red:'#e0313f',green:'#159a6e',amber:'#f59e0b'};
+const LC=window.LightweightCharts;
+const ch=LC.createChart($('chart'),{autoSize:true,layout:{background:{color:C.bg},textColor:C.ink,attributionLogo:true},grid:{vertLines:{color:C.line},horzLines:{color:C.line}},timeScale:{timeVisible:true,secondsVisible:false}});
+const bars=ch.addSeries(LC.CandlestickSeries,{upColor:C.red,downColor:C.green,borderUpColor:C.red,borderDownColor:C.green,wickUpColor:C.red,wickDownColor:C.green});
+const mean=ch.addSeries(LC.LineSeries,{color:C.blue,lineWidth:1,priceLineVisible:false,lastValueVisible:false});
+const marks=LC.createSeriesMarkers(bars,[]);
+let iv='1h',placing=false,lines=[],plines=[];
+const key=()=>'ops-lens-lines:'+$('expr').value;
+async function api(tool,params){const u='api/'+tool+'?'+new URLSearchParams(params);const r=await fetch(u);const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j}
+const base=()=>({expr:$('expr').value,datasource:$('ds').value,start:'now-'+$('range').value});
+function loadLines(){try{lines=JSON.parse(localStorage.getItem(key())||'[]')}catch(e){lines=[]}drawLines()}
+function saveLines(){try{localStorage.setItem(key(),JSON.stringify(lines))}catch(e){}}
+function drawLines(){plines.forEach(p=>bars.removePriceLine(p));plines=lines.map(v=>bars.createPriceLine({price:v,color:C.amber,lineWidth:2,lineStyle:2,axisLabelVisible:true,title:'线'}));
+  $('lines').innerHTML=lines.map((v,i)=>`<span>${esc(v)} <button data-del="${i}" aria-label="删除">×</button></span>`).join('');
+  const s=[...lines].sort((a,b)=>a-b);if(s.length>=2){$('low').value=s[0];$('high').value=s[s.length-1]}else if(s.length===1){$('high').value=s[0];$('low').value=s[0]}}
+$('lines').addEventListener('click',e=>{const i=e.target.dataset.del;if(i!=null){lines.splice(+i,1);saveLines();drawLines()}});
+$('addLine').addEventListener('click',()=>{placing=!placing;$('addLine').classList.toggle('on',placing)});
+ch.subscribeClick(p=>{if(!placing||!p.point)return;const v=bars.coordinateToPrice(p.point.y);if(v==null)return;lines.push(+v.toPrecision(4));saveLines();drawLines();placing=false;$('addLine').classList.remove('on')});
+async function load(){$('status').textContent='查询中…';
+  try{const d=await api('get_candles',{...base(),interval:iv});
+    bars.setData(d.bars.map(b=>({time:b.time,open:b.open,high:b.high,low:b.low,close:b.close})));
+    mean.setData(d.bars.map(b=>({time:b.time,value:b.mean})));ch.timeScale().fitContent();
+    $('status').textContent=`${d.bars.length} 根 · 趋势 ${d.trend.direction}（每天 ${d.trend.theil_sen_slope_per_day??'–'}，p=${d.trend.p_value??'–'}）`;
+    loadLines();summary()}catch(e){$('status').innerHTML='<span class="err">'+esc(e.message)+'</span>'}}
+async function summary(){$('sum').textContent='计算中…';
+  try{const [s,f]=await Promise.all([api('get_series_summary',base()),api('get_distribution_fit',base()).catch(e=>({error:e.message}))]);
+    const ms=[...s.change_points.map(t=>({time:Math.floor(Date.parse(t)/1000/ivs())*ivs(),position:'belowBar',color:C.blue,shape:'square',text:'变点'})),
+      ...s.anomalies.episodes.map(e=>({time:Math.floor(Date.parse(e.peak_at)/1000/ivs())*ivs(),position:e.peak_z>0?'aboveBar':'belowBar',color:C.red,shape:e.peak_z>0?'arrowDown':'arrowUp',text:'异常'}))].sort((a,b)=>a.time-b.time);
+    marks.setMarkers(ms);
+    const seg=s.segments.map(x=>`<tr><td>${esc(x.start.slice(5,16))} → ${esc(x.end.slice(5,16))}</td><td>${esc(x.median)}</td><td>${esc(x.p95)}</td></tr>`).join('');
+    $('sum').innerHTML=`<p>中位数 ${esc(s.stats.median)}，P95 ${esc(s.stats.p95)}，偏度 ${esc(s.stats.skew)}；趋势 <b>${esc(s.trend.direction)}</b>；${s.anomalies.episodes.length} 段异常（|z|≥4）；${s.gaps.length} 处缺口。</p>`+
+      (f.error?`<p class="err">${esc(f.error)}</p>`:`<p>最匹配的分布：<b>${esc(f.verdict.best_distribution)}</b>（${f.verdict.consistent_with_best?'检验未拒绝':'检验拒绝，说明不是单一稳定分布'}）；最匹配的趋势模型：<b>${esc(f.verdict.best_trend_model)}</b>。</p>`)+
+      `<table><tr><th>分段</th><th>中位数</th><th>P95</th></tr>${seg}</table>`}catch(e){$('sum').innerHTML='<span class="err">'+esc(e.message)+'</span>'}}
+const ivs=()=>({'5m':300,'1h':3600,'4h':14400,'1d':86400})[iv];
+document.querySelectorAll('[data-iv]').forEach(b=>b.addEventListener('click',()=>{iv=b.dataset.iv;document.querySelectorAll('[data-iv]').forEach(x=>x.classList.toggle('on',x===b));load()}));
+$('go').addEventListener('click',load);$('expr').addEventListener('keydown',e=>{if(e.key==='Enter')load()});
+$('bt').addEventListener('click',async()=>{$('btOut').textContent='回测中…';
+  try{const p={...base(),mode:$('mode').value,for:$('for').value};if($('low').value!=='')p.low=$('low').value;if($('high').value!=='')p.high=$('high').value;
+    const d=await api('generate_alert_rule',p),b=d.backtest;
+    $('btOut').innerHTML=`过去 ${esc($('range').value)} 会触发 <b>${b.would_fire}</b> 次（每天 ${esc(b.per_day)}），间隔很近的合并后是 <b>${b.incidents}</b> 起事件，另有 ${b.breaches_shorter_than_for} 次越线短于持续时间；越线时间占比 ${esc((b.time_in_breach_fraction*100).toFixed(2))}%。`;
+    $('yaml').hidden=false;$('yaml').textContent=d.vmrule_yaml;
+    marks.setMarkers(b.firings.map(f=>({time:Math.floor(Date.parse(f.start)/1000/ivs())*ivs(),position:'aboveBar',color:C.amber,shape:'circle',text:'告警'})))}catch(e){$('btOut').innerHTML='<span class="err">'+esc(e.message)+'</span>'}});
+$('corrGo').addEventListener('click',async()=>{$('corrOut').textContent='计算中…';
+  const ex={};$('corrIn').value.split('\n').map(l=>l.trim()).filter(Boolean).forEach((l,i)=>{const k=l.indexOf('=');if(k>0&&!l.slice(0,k).includes('('))ex[l.slice(0,k).trim()]=l.slice(k+1).trim();else ex['s'+i]=l});
+  try{const d=await api('get_correlations',{exprs:JSON.stringify(ex),datasource:$('ds').value,start:'now-'+$('range').value});
+    $('corrOut').innerHTML=`<table><tr><th>A — B</th><th>水平 Pearson</th><th>水平 Spearman</th><th>差分 Spearman</th><th>最佳滞后</th><th>有效样本</th><th>解读</th></tr>`+
+      d.pairs.map(p=>`<tr><td>${esc(p.a)} — ${esc(p.b)}</td><td>${esc(p.level.pearson)}</td><td>${esc(p.level.spearman)}</td><td>${esc(p.diff.spearman)}</td><td>${esc(p.diff.best_lag_steps)}</td><td>${esc(p.n_effective)}</td><td style="text-align:left;white-space:normal">${esc(p.reading)}</td></tr>`).join('')+'</table>'}catch(e){$('corrOut').innerHTML='<span class="err">'+esc(e.message)+'</span>'}});
+$('peerGo').addEventListener('click',async()=>{$('peerOut').textContent='计算中…';
+  try{const d=await api('get_peer_comparison',{expr:$('peerExpr').value,by:$('peerBy').value,datasource:$('ds').value,start:'now-'+$('range').value});
+    $('peerOut').innerHTML=`<table><tr><th>对象</th><th>偏离分</th><th>中位数</th><th>P95</th><th>变异系数</th><th>趋势/天</th><th>变点</th></tr>`+
+      d.peers.map(p=>`<tr><td>${esc(p.peer)}</td><td>${esc(p.outlier_score)}</td><td>${esc(p.median)}</td><td>${esc(p.p95)}</td><td>${esc(p.cv)}</td><td>${esc(p.trend_per_day)}</td><td>${esc(p.shifts.map(s=>s.slice(5,13)).join(' '))}</td></tr>`).join('')+'</table>'}catch(e){$('peerOut').innerHTML='<span class="err">'+esc(e.message)+'</span>'}});
+load();
+}
+</script>
+</body>
+</html>

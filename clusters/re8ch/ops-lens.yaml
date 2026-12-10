@@ -1,0 +1,122 @@
+# ops-lens: read-only statistical analysis (correlation, distribution and trend
+# models, change points, peer comparison, alert backtests) over the Re8ch
+# metric stores. Serves MCP at /mcp, JSON at /api/<tool> and a chart page at /.
+# Code ships in the ops-lens-code ConfigMap generated from ./ops-lens/.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app.kubernetes.io/name: ops-lens
+    app.kubernetes.io/part-of: re8ch-observability
+  name: ops-lens
+  namespace: observability-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ops-lens
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ops-lens
+        app.kubernetes.io/part-of: re8ch-observability
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - command:
+        - python3
+        - /app/ops_lens.py
+        env:
+        - name: OPS_LENS_PORT
+          value: '8080'
+        - name: OPS_LENS_STATIC
+          value: /app
+        - name: OPS_LENS_RAW_URL
+          value: http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus
+        - name: OPS_LENS_ANALYTICS_URL
+          value: http://vmsingle-re8ch-analytics.observability-system.svc:8429
+        - name: PYTHONDONTWRITEBYTECODE
+          value: '1'
+        image: python:3.13-alpine@sha256:9ba6d8cbebf0fb6546ae71f2a1c14f6ffd2fdab83af7fa5669734ef30ad48844
+        livenessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          initialDelaySeconds: 10
+          periodSeconds: 30
+        name: ops-lens
+        ports:
+        - containerPort: 8080
+          name: http
+        readinessProbe:
+          httpGet:
+            path: /healthz
+            port: http
+          initialDelaySeconds: 3
+          periodSeconds: 10
+        resources:
+          limits:
+            cpu: '1'
+            memory: 384Mi
+          requests:
+            cpu: 25m
+            memory: 64Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          runAsUser: 65532
+          seccompProfile:
+            type: RuntimeDefault
+        volumeMounts:
+        - mountPath: /app
+          name: code
+          readOnly: true
+        - mountPath: /tmp
+          name: tmp
+      nodeSelector:
+        kubernetes.io/hostname: r640
+      volumes:
+      - configMap:
+          defaultMode: 365
+          name: ops-lens-code
+        name: code
+      - emptyDir:
+          sizeLimit: 16Mi
+        name: tmp
+---
+apiVersion: v1
+kind: Service
+metadata:
+  labels:
+    app.kubernetes.io/name: ops-lens
+    app.kubernetes.io/part-of: re8ch-observability
+  name: ops-lens
+  namespace: observability-system
+spec:
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
+  selector:
+    app.kubernetes.io/name: ops-lens
+  type: ClusterIP
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMServiceScrape
+metadata:
+  labels:
+    observability.re8ch.com/managed: 'true'
+  name: ops-lens
+  namespace: observability-system
+spec:
+  endpoints:
+  - interval: 60s
+    path: /metrics
+    port: http
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ops-lens

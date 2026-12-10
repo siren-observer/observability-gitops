@@ -1,6 +1,19 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources: [resources.yaml, toolchain-scrapes.yaml]
+resources: [resources.yaml, toolchain-scrapes.yaml, ops-lens.yaml]
+configMapGenerator:
+  - name: ops-lens-code
+    namespace: observability-system
+    options:
+      disableNameSuffixHash: true
+      labels:
+        app.kubernetes.io/name: ops-lens
+        app.kubernetes.io/part-of: re8ch-observability
+    files:
+      - ops-lens/ops_lens.py
+      - ops-lens/index.html
+      - ops-lens/lightweight-charts.standalone.production.js
+      - ops-lens/LICENSE.lightweight-charts
 patches:
   # These two-replica services require separate hosts. B1 is the second
   # serving node and carries the explicit storage-coordinator taint; A1 is
