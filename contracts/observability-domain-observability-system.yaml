@@ -63,6 +63,8 @@ spec:
     - opencost-kube-state-metrics
     - opencost-kubelet
     - opencost-kubelet-cadvisor
+    - ops-lens
+    - ops-lens-code
     - pigsty-postgresql
     - re8ch
     - re8ch-alertmanager
@@ -95,13 +97,16 @@ spec:
     allowClusterScoped: false
     requireExisting: true
     forceConflictObjects:
+    - apps/Deployment/observability-system/ops-lens
     - apps/Deployment/observability-system/re8ch-fair-value-controller
+    - core/ConfigMap/observability-system/ops-lens-code
     - core/ConfigMap/observability-system/re8ch-fair-value-controller-code
     - core/ConfigMap/observability-system/re8ch-fair-value-controller-config
     - core/ConfigMap/observability-system/re8ch-notification-receiver-catalog
     - core/ConfigMap/observability-system/re8ch-observability-dashboards
     - core/ConfigMap/observability-system/re8ch-observability-datasources
     - core/ConfigMap/observability-system/re8ch-observability-grafana-alerts
+    - core/Service/observability-system/ops-lens
     - core/Service/observability-system/re8ch-fair-value-controller
     - core/Service/observability-system/re8ch-node-storage-exporter
     - core/ServiceAccount/observability-system/re8ch-event-collector
@@ -135,6 +140,7 @@ spec:
     - operator.victoriametrics.com/VMServiceScrape/observability-system/kube-state-metrics
     - operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-exporter
     - operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-kube-state-metrics
+    - operator.victoriametrics.com/VMServiceScrape/observability-system/ops-lens
     - operator.victoriametrics.com/VMServiceScrape/observability-system/pigsty-postgresql
     - operator.victoriametrics.com/VMServiceScrape/observability-system/re8ch-fair-value-controller
     - operator.victoriametrics.com/VMServiceScrape/observability-system/re8ch-node-storage
@@ -150,7 +156,7 @@ spec:
     - operator.victoriametrics.com/VMStaticScrape/observability-system/hubble-metrics
     - operator.victoriametrics.com/VTCluster/observability-system/re8ch-traces
   inventory:
-    digest: sha256:8ee95f76a75c3edef47e6e1dc9b56ba7ab6772773edadaf118a4c64f77fac5f7
+    digest: sha256:4fadb34536bf7e1d1c3f8aa8a45da3db918f5c3836d7bc4ac36fe867dbae73b3
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300
