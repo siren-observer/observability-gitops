@@ -71,10 +71,21 @@ def iso(t):
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
 
 
+def fmt_dur(sec):
+    sec = int(sec)
+    for unit, n in (("d", 86400), ("h", 3600), ("m", 60)):
+        if sec >= n and sec % n == 0:
+            return "%d%s" % (sec // n, unit)
+    return "%ds" % sec
+
+
 def window(args, default_range="7d", default_step=None, max_points=MAX_POINTS):
     now = time.time()
     end = parse_time(args.get("end"), now)
-    start = end - parse_duration(default_range) if args.get("start") is None else parse_time(args["start"], now)
+    if args.get("start") is not None:
+        start = parse_time(args["start"], now)
+    else:
+        start = end - parse_duration(args.get("range") or default_range)
     if end <= start:
         raise ToolError("end must be after start")
     step = args.get("step") or default_step
@@ -793,8 +804,28 @@ def tool_compare_peers(args):
         for k in ("median", "p95", "cv"):
             x[k] = r6(x[k])
     rows.sort(key=lambda x: -(x["outlier_score"] or 0))
-    return {"expr": expr, "by": by, "start": iso(start), "end": iso(end), "peers": rows,
-            "note": "peer_z uses median and MAD across peers; |z| >= 3 is unusual for that peer group."}
+    # Shifts that many peers share at the same time point to a common cause
+    # (platform, node, exporter) rather than to one peer.
+    tol = 2 * step
+    times = sorted({parse_time(t) for x in rows for t in x["shifts"]})
+    clusters = []
+    for t in times:
+        if clusters and t - clusters[-1][-1] <= tol:
+            clusters[-1].append(t)
+        else:
+            clusters.append([t])
+    shared = []
+    for c in clusters:
+        who = sorted({x["peer"] for x in rows if any(c[0] - tol <= parse_time(t) <= c[-1] + tol for t in x["shifts"])})
+        if len(who) >= max(3, 0.3 * len(rows)):
+            shared.append({"at": iso(round(st.median(c) / step) * step), "peers": len(who), "share": r6(len(who) / len(rows)), "names": who[:12]})
+    shared.sort(key=lambda x: -x["peers"])
+    limit = int(args.get("limit", 15))
+    return {"expr": expr, "by": by, "start": iso(start), "end": iso(end), "peer_count": len(rows),
+            "shared_shifts": shared[:8], "peers": rows[:limit],
+            "note": ("peer_z uses median and MAD across peers; |z| >= 3 is unusual for that peer group. "
+                     "shared_shifts lists level shifts that at least 30%% of peers have within %s, "
+                     "which points to a common cause rather than a single peer.") % fmt_dur(tol)}
 
 
 def tool_search_root_cause(args):
@@ -841,7 +872,8 @@ def tool_search_root_cause(args):
                 if not inside or len(before) < 3:
                     continue
                 scale = mad(before) or (st.pstdev(before) or 0) or (mad(b) or 1)
-                lifts.append((st.median(inside) - st.median(before)) / scale * (1 if (ep["peak_z"] or 0) > 0 else -1))
+                z = (st.median(inside) - st.median(before)) / scale * (1 if (ep["peak_z"] or 0) > 0 else -1)
+                lifts.append(max(-1000.0, min(1000.0, z)))
             lift = st.median(lifts) if lifts else None
             c_cps = [r["points"][c][0] for c in change_points([p[1] for p in r["points"]], min_size=max(4, len(r["points"]) // 40))] if len(r["points"]) > 12 else []
             co = sum(1 for x in t_cps if any(abs(x - y) <= 2 * step for y in c_cps))
@@ -892,6 +924,14 @@ def tool_generate_alert_rule(args):
         else:
             cur = None
     fired = [e for e in episodes if e["last"] - e["first"] + step >= hold]
+    # Firings separated by less than the merge gap are one incident for a person on call.
+    gap = parse_duration(args["merge_gap"]) if args.get("merge_gap") else max(hold, 1800.0)
+    incidents = []
+    for e in fired:
+        if incidents and e["first"] - incidents[-1][1] <= gap:
+            incidents[-1][1] = e["last"] + step
+        else:
+            incidents.append([e["first"], e["last"] + step])
     days = (end - start) / 86400
     name = args.get("name") or "OpsLensThreshold"
     sev = args.get("severity", "warning")
@@ -903,6 +943,8 @@ def tool_generate_alert_rule(args):
         json.dumps(args.get("summary", "%s %s" % (mode, promql))), len(fired), days)
     return {"expr": expr, "condition": promql, "for_seconds": hold, "backtest": {
         "start": iso(start), "end": iso(end), "step_seconds": step, "would_fire": len(fired),
+        "incidents": len(incidents), "incident_spans": [{"start": iso(a), "end": iso(b)} for a, b in incidents[:20]],
+        "merge_gap_seconds": gap,
         "per_day": r6(len(fired) / days if days else None),
         "breaches_shorter_than_for": len(episodes) - len(fired),
         "time_in_breach_fraction": r6(sum(e["last"] - e["first"] + step for e in episodes) / (end - start)),
@@ -921,6 +963,7 @@ RANGE_PROPS = {
     "datasource": {"type": "string", "enum": ["raw", "analytics"], "description": "raw = vmselect (90d), analytics = vmsingle with recording rules (180d)"},
     "start": {"type": "string", "description": "RFC3339, unix seconds, or now-<dur> such as now-7d"},
     "end": {"type": "string", "description": "RFC3339, unix seconds, or now"},
+    "range": {"type": "string", "description": "lookback before end, such as 14d; ignored when start is given"},
     "step": {"type": "string", "description": "sample step such as 5m; chosen automatically when omitted"},
 }
 
@@ -948,13 +991,15 @@ TOOLS = {
                              schema({"exprs": EXPRS, "coincidence": {"type": "string"}, "max_per_series": {"type": "integer"}}, ["exprs"])),
     "get_peer_comparison": (tool_compare_peers, "Compare one signal across peers (customers, databases, nodes): level, tail, variability and trend, scored against the peer median.",
                             schema({"expr": {"type": "string", "description": "expression returning one series per peer"},
-                                    "by": {"type": "string", "description": "label that names the peer, e.g. datname or tenant"}}, ["expr", "by"])),
+                                    "by": {"type": "string", "description": "label that names the peer, e.g. datname or tenant"},
+                                    "limit": {"type": "integer", "description": "peers to return, most unusual first (default 15)"}}, ["expr", "by"])),
     "search_root_cause": (tool_search_root_cause, "Rank candidate signals by association with a target's anomalies: lagged change correlation, lift during anomalies and shared change points.",
                           schema({"target": EXPR, "candidates": EXPRS, "z": {"type": "number"}, "max_lag_steps": {"type": "integer"}}, ["target", "candidates"])),
     "generate_alert_rule": (tool_generate_alert_rule, "Backtest a threshold or range alert (above, below, outside, inside) over history and return a VMRule YAML for GitOps review.",
                             schema({"expr": EXPR, "mode": {"type": "string", "enum": ["above", "below", "outside", "inside"]},
                                     "low": {"type": "number"}, "high": {"type": "number"}, "for": {"type": "string"},
-                                    "name": {"type": "string"}, "severity": {"type": "string"}, "summary": {"type": "string"}}, ["expr", "mode"])),
+                                    "name": {"type": "string"}, "severity": {"type": "string"}, "summary": {"type": "string"},
+                                    "merge_gap": {"type": "string", "description": "firings closer than this count as one incident (default max(for, 30m))"}}, ["expr", "mode"])),
 }
 
 
@@ -962,6 +1007,11 @@ def call_tool(name, args):
     if name not in TOOLS:
         raise ToolError("unknown tool %r" % name)
     _STATS["calls"][name] = _STATS["calls"].get(name, 0) + 1
+    allowed = TOOLS[name][2]["properties"]
+    unknown = sorted(set(args or {}) - set(allowed))
+    if unknown:
+        _STATS["errors"][name] = _STATS["errors"].get(name, 0) + 1
+        raise ToolError("unknown argument(s) %s; allowed: %s" % (", ".join(unknown), ", ".join(sorted(allowed))))
     try:
         return TOOLS[name][0](args or {})
     except ToolError:

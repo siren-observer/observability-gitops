@@ -442,10 +442,11 @@ data:
     \u4E2D\u2026';\n  try{const p={...base(),mode:$('mode').value,for:$('for').value};if($('low').value!=='')p.low=$('low').value;if($('high').value!=='')p.high=$('high').value;\n\
     \    const d=await api('generate_alert_rule',p),b=d.backtest;\n    $('btOut').innerHTML=`\u8FC7\
     \u53BB ${esc($('range').value)} \u4F1A\u89E6\u53D1 <b>${b.would_fire}</b> \u6B21\
-    \uFF08\u6BCF\u5929 ${esc(b.per_day)}\uFF09\uFF0C\u53E6\u6709 ${b.breaches_shorter_than_for}\
-    \ \u6B21\u8D8A\u7EBF\u77ED\u4E8E\u6301\u7EED\u65F6\u95F4\uFF1B\u8D8A\u7EBF\u65F6\
-    \u95F4\u5360\u6BD4 ${esc((b.time_in_breach_fraction*100).toFixed(2))}%\u3002`;\n\
-    \    $('yaml').hidden=false;$('yaml').textContent=d.vmrule_yaml;\n    marks.setMarkers(b.firings.map(f=>({time:Math.floor(Date.parse(f.start)/1000/ivs())*ivs(),position:'aboveBar',color:C.amber,shape:'circle',text:'\u544A\
+    \uFF08\u6BCF\u5929 ${esc(b.per_day)}\uFF09\uFF0C\u95F4\u9694\u5F88\u8FD1\u7684\
+    \u5408\u5E76\u540E\u662F <b>${b.incidents}</b> \u8D77\u4E8B\u4EF6\uFF0C\u53E6\u6709\
+    \ ${b.breaches_shorter_than_for} \u6B21\u8D8A\u7EBF\u77ED\u4E8E\u6301\u7EED\u65F6\
+    \u95F4\uFF1B\u8D8A\u7EBF\u65F6\u95F4\u5360\u6BD4 ${esc((b.time_in_breach_fraction*100).toFixed(2))}%\u3002\
+    `;\n    $('yaml').hidden=false;$('yaml').textContent=d.vmrule_yaml;\n    marks.setMarkers(b.firings.map(f=>({time:Math.floor(Date.parse(f.start)/1000/ivs())*ivs(),position:'aboveBar',color:C.amber,shape:'circle',text:'\u544A\
     \u8B66'})))}catch(e){$('btOut').innerHTML='<span class=\"err\">'+esc(e.message)+'</span>'}});\n\
     $('corrGo').addEventListener('click',async()=>{$('corrOut').textContent='\u8BA1\
     \u7B97\u4E2D\u2026';\n  const ex={};$('corrIn').value.split('\\n').map(l=>l.trim()).filter(Boolean).forEach((l,i)=>{const\
@@ -2057,14 +2058,18 @@ data:
     \ parse_duration(s[4:])\n    try:\n        return float(s)\n    except ValueError:\n\
     \        pass\n    from datetime import datetime\n    return datetime.fromisoformat(s.replace(\"\
     Z\", \"+00:00\")).timestamp()\n\n\ndef iso(t):\n    return time.strftime(\"%Y-%m-%dT%H:%M:%SZ\"\
-    , time.gmtime(t))\n\n\ndef window(args, default_range=\"7d\", default_step=None,\
-    \ max_points=MAX_POINTS):\n    now = time.time()\n    end = parse_time(args.get(\"\
-    end\"), now)\n    start = end - parse_duration(default_range) if args.get(\"start\"\
-    ) is None else parse_time(args[\"start\"], now)\n    if end <= start:\n      \
-    \  raise ToolError(\"end must be after start\")\n    step = args.get(\"step\"\
-    ) or default_step\n    step = parse_duration(step) if step else max(30.0, math.ceil((end\
-    \ - start) / 600))\n    if (end - start) / step > max_points:\n        step =\
-    \ math.ceil((end - start) / max_points)\n    return start, end, step\n\n\n# -----------------------------------------------------------------\
+    , time.gmtime(t))\n\n\ndef fmt_dur(sec):\n    sec = int(sec)\n    for unit, n\
+    \ in ((\"d\", 86400), (\"h\", 3600), (\"m\", 60)):\n        if sec >= n and sec\
+    \ % n == 0:\n            return \"%d%s\" % (sec // n, unit)\n    return \"%ds\"\
+    \ % sec\n\n\ndef window(args, default_range=\"7d\", default_step=None, max_points=MAX_POINTS):\n\
+    \    now = time.time()\n    end = parse_time(args.get(\"end\"), now)\n    if args.get(\"\
+    start\") is not None:\n        start = parse_time(args[\"start\"], now)\n    else:\n\
+    \        start = end - parse_duration(args.get(\"range\") or default_range)\n\
+    \    if end <= start:\n        raise ToolError(\"end must be after start\")\n\
+    \    step = args.get(\"step\") or default_step\n    step = parse_duration(step)\
+    \ if step else max(30.0, math.ceil((end - start) / 600))\n    if (end - start)\
+    \ / step > max_points:\n        step = math.ceil((end - start) / max_points)\n\
+    \    return start, end, step\n\n\n# -----------------------------------------------------------------\
     \ data access\ndef prom_range(expr, start, end, step, ds=\"raw\"):\n    base =\
     \ DATASOURCES.get(ds)\n    if not base:\n        raise ToolError(\"unknown datasource\
     \ %r; use one of %s\" % (ds, sorted(DATASOURCES)))\n    q = urllib.parse.urlencode({\"\
@@ -2423,29 +2428,43 @@ data:
     \       zs = [abs(v) for k, v in x.items() if k.endswith(\"_peer_z\") and v is\
     \ not None]\n        x[\"outlier_score\"] = r6(max(zs) if zs else 0)\n       \
     \ for k in (\"median\", \"p95\", \"cv\"):\n            x[k] = r6(x[k])\n    rows.sort(key=lambda\
-    \ x: -(x[\"outlier_score\"] or 0))\n    return {\"expr\": expr, \"by\": by, \"\
-    start\": iso(start), \"end\": iso(end), \"peers\": rows,\n            \"note\"\
-    : \"peer_z uses median and MAD across peers; |z| >= 3 is unusual for that peer\
-    \ group.\"}\n\n\ndef tool_search_root_cause(args):\n    \"\"\"Rank candidate signals\
-    \ by how well they explain a target's anomalies.\"\"\"\n    target = req(args,\
-    \ \"target\")\n    cands = req(args, \"candidates\")\n    ds = args.get(\"datasource\"\
-    , \"raw\")\n    start, end, step = window(args, \"3d\")\n    max_lag = int(args.get(\"\
-    max_lag_steps\", 6))\n    tpts = one_series(target, start, end, step, ds)\n  \
-    \  tdict = dict(tpts)\n    t_an = robust_anomalies(tpts, z=float(args.get(\"z\"\
-    , 4)))\n    t_cps = [tpts[c][0] for c in change_points([p[1] for p in tpts], min_size=max(4,\
-    \ len(tpts) // 40))]\n    an_times = set()\n    for e in t_an[\"episodes\"]:\n\
-    \        a, b = parse_time(e[\"start\"]), parse_time(e[\"end\"])\n        an_times\
-    \ |= {t for t in tdict if a <= t <= b}\n    rows = []\n    cand_list = cands.items()\
-    \ if isinstance(cands, dict) else [(c, c) for c in cands]\n    for name, e in\
-    \ list(cand_list)[:20]:\n        try:\n            res = prom_range(e, start,\
-    \ end, step, ds)\n        except ToolError as ex:\n            rows.append({\"\
-    candidate\": name, \"error\": str(ex)})\n            continue\n        for r in\
-    \ res[:25]:\n            label = name if len(res) == 1 else \"%s{%s}\" % (name,\
-    \ label_str(r[\"labels\"]))\n            cd = dict(r[\"points\"])\n          \
-    \  ts = sorted(set(cd) & set(tdict))\n            if len(ts) < 12:\n         \
-    \       continue\n            a = [tdict[t] for t in ts]\n            b = [cd[t]\
-    \ for t in ts]\n            da = diff_contiguous(ts, a, step)\n            db\
-    \ = diff_contiguous(ts, b, step)\n            ok = [i for i in range(len(da))\
+    \ x: -(x[\"outlier_score\"] or 0))\n    # Shifts that many peers share at the\
+    \ same time point to a common cause\n    # (platform, node, exporter) rather than\
+    \ to one peer.\n    tol = 2 * step\n    times = sorted({parse_time(t) for x in\
+    \ rows for t in x[\"shifts\"]})\n    clusters = []\n    for t in times:\n    \
+    \    if clusters and t - clusters[-1][-1] <= tol:\n            clusters[-1].append(t)\n\
+    \        else:\n            clusters.append([t])\n    shared = []\n    for c in\
+    \ clusters:\n        who = sorted({x[\"peer\"] for x in rows if any(c[0] - tol\
+    \ <= parse_time(t) <= c[-1] + tol for t in x[\"shifts\"])})\n        if len(who)\
+    \ >= max(3, 0.3 * len(rows)):\n            shared.append({\"at\": iso(round(st.median(c)\
+    \ / step) * step), \"peers\": len(who), \"share\": r6(len(who) / len(rows)), \"\
+    names\": who[:12]})\n    shared.sort(key=lambda x: -x[\"peers\"])\n    limit =\
+    \ int(args.get(\"limit\", 15))\n    return {\"expr\": expr, \"by\": by, \"start\"\
+    : iso(start), \"end\": iso(end), \"peer_count\": len(rows),\n            \"shared_shifts\"\
+    : shared[:8], \"peers\": rows[:limit],\n            \"note\": (\"peer_z uses median\
+    \ and MAD across peers; |z| >= 3 is unusual for that peer group. \"\n        \
+    \             \"shared_shifts lists level shifts that at least 30%% of peers have\
+    \ within %s, \"\n                     \"which points to a common cause rather\
+    \ than a single peer.\") % fmt_dur(tol)}\n\n\ndef tool_search_root_cause(args):\n\
+    \    \"\"\"Rank candidate signals by how well they explain a target's anomalies.\"\
+    \"\"\n    target = req(args, \"target\")\n    cands = req(args, \"candidates\"\
+    )\n    ds = args.get(\"datasource\", \"raw\")\n    start, end, step = window(args,\
+    \ \"3d\")\n    max_lag = int(args.get(\"max_lag_steps\", 6))\n    tpts = one_series(target,\
+    \ start, end, step, ds)\n    tdict = dict(tpts)\n    t_an = robust_anomalies(tpts,\
+    \ z=float(args.get(\"z\", 4)))\n    t_cps = [tpts[c][0] for c in change_points([p[1]\
+    \ for p in tpts], min_size=max(4, len(tpts) // 40))]\n    an_times = set()\n \
+    \   for e in t_an[\"episodes\"]:\n        a, b = parse_time(e[\"start\"]), parse_time(e[\"\
+    end\"])\n        an_times |= {t for t in tdict if a <= t <= b}\n    rows = []\n\
+    \    cand_list = cands.items() if isinstance(cands, dict) else [(c, c) for c in\
+    \ cands]\n    for name, e in list(cand_list)[:20]:\n        try:\n           \
+    \ res = prom_range(e, start, end, step, ds)\n        except ToolError as ex:\n\
+    \            rows.append({\"candidate\": name, \"error\": str(ex)})\n        \
+    \    continue\n        for r in res[:25]:\n            label = name if len(res)\
+    \ == 1 else \"%s{%s}\" % (name, label_str(r[\"labels\"]))\n            cd = dict(r[\"\
+    points\"])\n            ts = sorted(set(cd) & set(tdict))\n            if len(ts)\
+    \ < 12:\n                continue\n            a = [tdict[t] for t in ts]\n  \
+    \          b = [cd[t] for t in ts]\n            da = diff_contiguous(ts, a, step)\n\
+    \            db = diff_contiguous(ts, b, step)\n            ok = [i for i in range(len(da))\
     \ if da[i] is not None and db[i] is not None]\n            dif = pair_stats([da[i]\
     \ for i in ok], [db[i] for i in ok], max_lag) if len(ok) >= 12 else {}\n     \
     \       lifts = []\n            for ep in t_an[\"episodes\"]:\n              \
@@ -2454,12 +2473,13 @@ data:
     \ a0 <= t <= a1]\n                before = [cd[t] for t in ts if a0 - 4 * span\
     \ - 2 * step <= t < a0 - step]\n                if not inside or len(before) <\
     \ 3:\n                    continue\n                scale = mad(before) or (st.pstdev(before)\
-    \ or 0) or (mad(b) or 1)\n                lifts.append((st.median(inside) - st.median(before))\
-    \ / scale * (1 if (ep[\"peak_z\"] or 0) > 0 else -1))\n            lift = st.median(lifts)\
-    \ if lifts else None\n            c_cps = [r[\"points\"][c][0] for c in change_points([p[1]\
-    \ for p in r[\"points\"]], min_size=max(4, len(r[\"points\"]) // 40))] if len(r[\"\
-    points\"]) > 12 else []\n            co = sum(1 for x in t_cps if any(abs(x -\
-    \ y) <= 2 * step for y in c_cps))\n            score = abs(dif.get(\"best_lag_spearman\"\
+    \ or 0) or (mad(b) or 1)\n                z = (st.median(inside) - st.median(before))\
+    \ / scale * (1 if (ep[\"peak_z\"] or 0) > 0 else -1)\n                lifts.append(max(-1000.0,\
+    \ min(1000.0, z)))\n            lift = st.median(lifts) if lifts else None\n \
+    \           c_cps = [r[\"points\"][c][0] for c in change_points([p[1] for p in\
+    \ r[\"points\"]], min_size=max(4, len(r[\"points\"]) // 40))] if len(r[\"points\"\
+    ]) > 12 else []\n            co = sum(1 for x in t_cps if any(abs(x - y) <= 2\
+    \ * step for y in c_cps))\n            score = abs(dif.get(\"best_lag_spearman\"\
     ) or 0) + min(abs(lift or 0), 5) / 5 + (0.3 * co / max(1, len(t_cps)))\n     \
     \       rows.append({\"candidate\": label, \"score\": r6(score), \"diff_spearman\"\
     : dif.get(\"spearman\"),\n                         \"best_lag_steps\": dif.get(\"\
@@ -2495,10 +2515,15 @@ data:
     \            cur[\"last\"] = t\n            cur[\"peak\"] = max(cur[\"peak\"],\
     \ v) if mode != \"below\" else min(cur[\"peak\"], v)\n        else:\n        \
     \    cur = None\n    fired = [e for e in episodes if e[\"last\"] - e[\"first\"\
-    ] + step >= hold]\n    days = (end - start) / 86400\n    name = args.get(\"name\"\
-    ) or \"OpsLensThreshold\"\n    sev = args.get(\"severity\", \"warning\")\n   \
-    \ rule = (\"apiVersion: operator.victoriametrics.com/v1beta1\\nkind: VMRule\\\
-    nmetadata:\\n  name: %s\\n\"\n            \"  namespace: observability-system\\\
+    ] + step >= hold]\n    # Firings separated by less than the merge gap are one\
+    \ incident for a person on call.\n    gap = parse_duration(args[\"merge_gap\"\
+    ]) if args.get(\"merge_gap\") else max(hold, 1800.0)\n    incidents = []\n   \
+    \ for e in fired:\n        if incidents and e[\"first\"] - incidents[-1][1] <=\
+    \ gap:\n            incidents[-1][1] = e[\"last\"] + step\n        else:\n   \
+    \         incidents.append([e[\"first\"], e[\"last\"] + step])\n    days = (end\
+    \ - start) / 86400\n    name = args.get(\"name\") or \"OpsLensThreshold\"\n  \
+    \  sev = args.get(\"severity\", \"warning\")\n    rule = (\"apiVersion: operator.victoriametrics.com/v1beta1\\\
+    nkind: VMRule\\nmetadata:\\n  name: %s\\n\"\n            \"  namespace: observability-system\\\
     nspec:\\n  groups:\\n  - name: ops-lens.%s\\n    rules:\\n\"\n            \" \
     \   - alert: %s\\n      expr: %s\\n      for: %ds\\n      labels:\\n        severity:\
     \ %s\\n        owner: platform-observability\\n\"\n            \"        signal_domain:\
@@ -2508,12 +2533,14 @@ data:
     , \"%s %s\" % (mode, promql))), len(fired), days)\n    return {\"expr\": expr,\
     \ \"condition\": promql, \"for_seconds\": hold, \"backtest\": {\n        \"start\"\
     : iso(start), \"end\": iso(end), \"step_seconds\": step, \"would_fire\": len(fired),\n\
-    \        \"per_day\": r6(len(fired) / days if days else None),\n        \"breaches_shorter_than_for\"\
-    : len(episodes) - len(fired),\n        \"time_in_breach_fraction\": r6(sum(e[\"\
-    last\"] - e[\"first\"] + step for e in episodes) / (end - start)),\n        \"\
-    firings\": [{\"start\": iso(e[\"first\"]), \"end\": iso(e[\"last\"] + step), \"\
-    peak\": r6(e[\"peak\"])} for e in fired[:50]]},\n        \"vmrule_yaml\": rule,\n\
-    \        \"note\": \"Review and commit the VMRule through observability-gitops;\
+    \        \"incidents\": len(incidents), \"incident_spans\": [{\"start\": iso(a),\
+    \ \"end\": iso(b)} for a, b in incidents[:20]],\n        \"merge_gap_seconds\"\
+    : gap,\n        \"per_day\": r6(len(fired) / days if days else None),\n      \
+    \  \"breaches_shorter_than_for\": len(episodes) - len(fired),\n        \"time_in_breach_fraction\"\
+    : r6(sum(e[\"last\"] - e[\"first\"] + step for e in episodes) / (end - start)),\n\
+    \        \"firings\": [{\"start\": iso(e[\"first\"]), \"end\": iso(e[\"last\"\
+    ] + step), \"peak\": r6(e[\"peak\"])} for e in fired[:50]]},\n        \"vmrule_yaml\"\
+    : rule,\n        \"note\": \"Review and commit the VMRule through observability-gitops;\
     \ ops-lens never writes alert rules.\"}\n\n\ndef req(args, k):\n    if args.get(k)\
     \ in (None, \"\", [], {}):\n        raise ToolError(\"missing required argument\
     \ %r\" % k)\n    return args[k]\n\n\nRANGE_PROPS = {\n    \"datasource\": {\"\
@@ -2521,59 +2548,69 @@ data:
     \ = vmselect (90d), analytics = vmsingle with recording rules (180d)\"},\n   \
     \ \"start\": {\"type\": \"string\", \"description\": \"RFC3339, unix seconds,\
     \ or now-<dur> such as now-7d\"},\n    \"end\": {\"type\": \"string\", \"description\"\
-    : \"RFC3339, unix seconds, or now\"},\n    \"step\": {\"type\": \"string\", \"\
-    description\": \"sample step such as 5m; chosen automatically when omitted\"},\n\
-    }\n\n\ndef schema(props, required):\n    p = dict(RANGE_PROPS)\n    p.update(props)\n\
-    \    return {\"type\": \"object\", \"properties\": p, \"required\": required,\
-    \ \"additionalProperties\": False}\n\n\nEXPR = {\"type\": \"string\", \"description\"\
-    : \"PromQL/MetricsQL expression returning one series\"}\nEXPRS = {\"description\"\
-    : \"object of name -> expression (or a list)\", \"anyOf\": [\n    {\"type\": \"\
-    object\", \"additionalProperties\": {\"type\": \"string\"}}, {\"type\": \"array\"\
-    , \"items\": {\"type\": \"string\"}}]}\n\nTOOLS = {\n    \"get_series_summary\"\
-    : (tool_get_series_summary, \"Describe one metric series: distribution stats,\
-    \ trend (Theil-Sen, Mann-Kendall), level shifts, robust anomalies, gaps and daily\
-    \ autocorrelation.\",\n                           schema({\"expr\": EXPR}, [\"\
-    expr\"])),\n    \"get_candles\": (tool_get_candles, \"Aggregate one series into\
-    \ interval bars (first/max/min/last/mean) for multi-scale charts, e.g. interval\
-    \ 1h, 4h, 1d.\",\n                    schema({\"expr\": EXPR, \"interval\": {\"\
-    type\": \"string\", \"description\": \"bar width, e.g. 1h\"}}, [\"expr\"])),\n\
-    \    \"get_correlations\": (tool_get_correlations, \"Correlate 2-12 series on\
-    \ levels and first differences, with lag scan, effective sample size and a plain\
-    \ reading of each pair.\",\n                         schema({\"exprs\": EXPRS,\
-    \ \"max_lag_steps\": {\"type\": \"integer\"}}, [\"exprs\"])),\n    \"get_distribution_fit\"\
-    : (tool_get_distribution_fit, \"Test which distribution (normal, lognormal, gamma,\
-    \ exponential, uniform) and which trend model (constant, linear, exponential,\
-    \ step, daily seasonal) best describe a series.\",\n                         \
-    \    schema({\"expr\": EXPR}, [\"expr\"])),\n    \"search_change_points\": (tool_search_change_points,\
-    \ \"Find level shifts in one or more series and report shifts that coincide across\
-    \ series.\",\n                             schema({\"exprs\": EXPRS, \"coincidence\"\
-    : {\"type\": \"string\"}, \"max_per_series\": {\"type\": \"integer\"}}, [\"exprs\"\
-    ])),\n    \"get_peer_comparison\": (tool_compare_peers, \"Compare one signal across\
-    \ peers (customers, databases, nodes): level, tail, variability and trend, scored\
-    \ against the peer median.\",\n                            schema({\"expr\": {\"\
-    type\": \"string\", \"description\": \"expression returning one series per peer\"\
-    },\n                                    \"by\": {\"type\": \"string\", \"description\"\
-    : \"label that names the peer, e.g. datname or tenant\"}}, [\"expr\", \"by\"])),\n\
-    \    \"search_root_cause\": (tool_search_root_cause, \"Rank candidate signals\
-    \ by association with a target's anomalies: lagged change correlation, lift during\
-    \ anomalies and shared change points.\",\n                          schema({\"\
-    target\": EXPR, \"candidates\": EXPRS, \"z\": {\"type\": \"number\"}, \"max_lag_steps\"\
-    : {\"type\": \"integer\"}}, [\"target\", \"candidates\"])),\n    \"generate_alert_rule\"\
-    : (tool_generate_alert_rule, \"Backtest a threshold or range alert (above, below,\
-    \ outside, inside) over history and return a VMRule YAML for GitOps review.\"\
-    ,\n                            schema({\"expr\": EXPR, \"mode\": {\"type\": \"\
-    string\", \"enum\": [\"above\", \"below\", \"outside\", \"inside\"]},\n      \
-    \                              \"low\": {\"type\": \"number\"}, \"high\": {\"\
-    type\": \"number\"}, \"for\": {\"type\": \"string\"},\n                      \
-    \              \"name\": {\"type\": \"string\"}, \"severity\": {\"type\": \"string\"\
-    }, \"summary\": {\"type\": \"string\"}}, [\"expr\", \"mode\"])),\n}\n\n\ndef call_tool(name,\
-    \ args):\n    if name not in TOOLS:\n        raise ToolError(\"unknown tool %r\"\
-    \ % name)\n    _STATS[\"calls\"][name] = _STATS[\"calls\"].get(name, 0) + 1\n\
-    \    try:\n        return TOOLS[name][0](args or {})\n    except ToolError:\n\
+    : \"RFC3339, unix seconds, or now\"},\n    \"range\": {\"type\": \"string\", \"\
+    description\": \"lookback before end, such as 14d; ignored when start is given\"\
+    },\n    \"step\": {\"type\": \"string\", \"description\": \"sample step such as\
+    \ 5m; chosen automatically when omitted\"},\n}\n\n\ndef schema(props, required):\n\
+    \    p = dict(RANGE_PROPS)\n    p.update(props)\n    return {\"type\": \"object\"\
+    , \"properties\": p, \"required\": required, \"additionalProperties\": False}\n\
+    \n\nEXPR = {\"type\": \"string\", \"description\": \"PromQL/MetricsQL expression\
+    \ returning one series\"}\nEXPRS = {\"description\": \"object of name -> expression\
+    \ (or a list)\", \"anyOf\": [\n    {\"type\": \"object\", \"additionalProperties\"\
+    : {\"type\": \"string\"}}, {\"type\": \"array\", \"items\": {\"type\": \"string\"\
+    }}]}\n\nTOOLS = {\n    \"get_series_summary\": (tool_get_series_summary, \"Describe\
+    \ one metric series: distribution stats, trend (Theil-Sen, Mann-Kendall), level\
+    \ shifts, robust anomalies, gaps and daily autocorrelation.\",\n             \
+    \              schema({\"expr\": EXPR}, [\"expr\"])),\n    \"get_candles\": (tool_get_candles,\
+    \ \"Aggregate one series into interval bars (first/max/min/last/mean) for multi-scale\
+    \ charts, e.g. interval 1h, 4h, 1d.\",\n                    schema({\"expr\":\
+    \ EXPR, \"interval\": {\"type\": \"string\", \"description\": \"bar width, e.g.\
+    \ 1h\"}}, [\"expr\"])),\n    \"get_correlations\": (tool_get_correlations, \"\
+    Correlate 2-12 series on levels and first differences, with lag scan, effective\
+    \ sample size and a plain reading of each pair.\",\n                         schema({\"\
+    exprs\": EXPRS, \"max_lag_steps\": {\"type\": \"integer\"}}, [\"exprs\"])),\n\
+    \    \"get_distribution_fit\": (tool_get_distribution_fit, \"Test which distribution\
+    \ (normal, lognormal, gamma, exponential, uniform) and which trend model (constant,\
+    \ linear, exponential, step, daily seasonal) best describe a series.\",\n    \
+    \                         schema({\"expr\": EXPR}, [\"expr\"])),\n    \"search_change_points\"\
+    : (tool_search_change_points, \"Find level shifts in one or more series and report\
+    \ shifts that coincide across series.\",\n                             schema({\"\
+    exprs\": EXPRS, \"coincidence\": {\"type\": \"string\"}, \"max_per_series\": {\"\
+    type\": \"integer\"}}, [\"exprs\"])),\n    \"get_peer_comparison\": (tool_compare_peers,\
+    \ \"Compare one signal across peers (customers, databases, nodes): level, tail,\
+    \ variability and trend, scored against the peer median.\",\n                \
+    \            schema({\"expr\": {\"type\": \"string\", \"description\": \"expression\
+    \ returning one series per peer\"},\n                                    \"by\"\
+    : {\"type\": \"string\", \"description\": \"label that names the peer, e.g. datname\
+    \ or tenant\"},\n                                    \"limit\": {\"type\": \"\
+    integer\", \"description\": \"peers to return, most unusual first (default 15)\"\
+    }}, [\"expr\", \"by\"])),\n    \"search_root_cause\": (tool_search_root_cause,\
+    \ \"Rank candidate signals by association with a target's anomalies: lagged change\
+    \ correlation, lift during anomalies and shared change points.\",\n          \
+    \                schema({\"target\": EXPR, \"candidates\": EXPRS, \"z\": {\"type\"\
+    : \"number\"}, \"max_lag_steps\": {\"type\": \"integer\"}}, [\"target\", \"candidates\"\
+    ])),\n    \"generate_alert_rule\": (tool_generate_alert_rule, \"Backtest a threshold\
+    \ or range alert (above, below, outside, inside) over history and return a VMRule\
+    \ YAML for GitOps review.\",\n                            schema({\"expr\": EXPR,\
+    \ \"mode\": {\"type\": \"string\", \"enum\": [\"above\", \"below\", \"outside\"\
+    , \"inside\"]},\n                                    \"low\": {\"type\": \"number\"\
+    }, \"high\": {\"type\": \"number\"}, \"for\": {\"type\": \"string\"},\n      \
+    \                              \"name\": {\"type\": \"string\"}, \"severity\"\
+    : {\"type\": \"string\"}, \"summary\": {\"type\": \"string\"},\n             \
+    \                       \"merge_gap\": {\"type\": \"string\", \"description\"\
+    : \"firings closer than this count as one incident (default max(for, 30m))\"}},\
+    \ [\"expr\", \"mode\"])),\n}\n\n\ndef call_tool(name, args):\n    if name not\
+    \ in TOOLS:\n        raise ToolError(\"unknown tool %r\" % name)\n    _STATS[\"\
+    calls\"][name] = _STATS[\"calls\"].get(name, 0) + 1\n    allowed = TOOLS[name][2][\"\
+    properties\"]\n    unknown = sorted(set(args or {}) - set(allowed))\n    if unknown:\n\
     \        _STATS[\"errors\"][name] = _STATS[\"errors\"].get(name, 0) + 1\n    \
-    \    raise\n    except Exception as e:  # noqa: BLE001 - report, never crash the\
-    \ server\n        _STATS[\"errors\"][name] = _STATS[\"errors\"].get(name, 0) +\
-    \ 1\n        raise ToolError(\"%s: %s\" % (type(e).__name__, e))\n\n\n# ===================================================================\
+    \    raise ToolError(\"unknown argument(s) %s; allowed: %s\" % (\", \".join(unknown),\
+    \ \", \".join(sorted(allowed))))\n    try:\n        return TOOLS[name][0](args\
+    \ or {})\n    except ToolError:\n        _STATS[\"errors\"][name] = _STATS[\"\
+    errors\"].get(name, 0) + 1\n        raise\n    except Exception as e:  # noqa:\
+    \ BLE001 - report, never crash the server\n        _STATS[\"errors\"][name] =\
+    \ _STATS[\"errors\"].get(name, 0) + 1\n        raise ToolError(\"%s: %s\" % (type(e).__name__,\
+    \ e))\n\n\n# ===================================================================\
     \ MCP\ndef mcp_handle(msg):\n    mid = msg.get(\"id\")\n    method = msg.get(\"\
     method\")\n    if method == \"initialize\":\n        return {\"jsonrpc\": \"2.0\"\
     , \"id\": mid, \"result\": {\n            \"protocolVersion\": (msg.get(\"params\"\

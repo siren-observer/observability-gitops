@@ -135,7 +135,7 @@ $('go').addEventListener('click',load);$('expr').addEventListener('keydown',e=>{
 $('bt').addEventListener('click',async()=>{$('btOut').textContent='回测中…';
   try{const p={...base(),mode:$('mode').value,for:$('for').value};if($('low').value!=='')p.low=$('low').value;if($('high').value!=='')p.high=$('high').value;
     const d=await api('generate_alert_rule',p),b=d.backtest;
-    $('btOut').innerHTML=`过去 ${esc($('range').value)} 会触发 <b>${b.would_fire}</b> 次（每天 ${esc(b.per_day)}），另有 ${b.breaches_shorter_than_for} 次越线短于持续时间；越线时间占比 ${esc((b.time_in_breach_fraction*100).toFixed(2))}%。`;
+    $('btOut').innerHTML=`过去 ${esc($('range').value)} 会触发 <b>${b.would_fire}</b> 次（每天 ${esc(b.per_day)}），间隔很近的合并后是 <b>${b.incidents}</b> 起事件，另有 ${b.breaches_shorter_than_for} 次越线短于持续时间；越线时间占比 ${esc((b.time_in_breach_fraction*100).toFixed(2))}%。`;
     $('yaml').hidden=false;$('yaml').textContent=d.vmrule_yaml;
     marks.setMarkers(b.firings.map(f=>({time:Math.floor(Date.parse(f.start)/1000/ivs())*ivs(),position:'aboveBar',color:C.amber,shape:'circle',text:'告警'})))}catch(e){$('btOut').innerHTML='<span class="err">'+esc(e.message)+'</span>'}});
 $('corrGo').addEventListener('click',async()=>{$('corrOut').textContent='计算中…';
