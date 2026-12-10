@@ -34,6 +34,7 @@ td:first-child,th:first-child{text-align:left}
 <body>
 <header>
 <h1>ops-lens 观测分析</h1>
+<div class="mute" id="who"></div>
 <div class="mute">输入一条 PromQL/MetricsQL（结果需为一条序列），切换聚合粒度，在图上画阈值线并回测告警。所有计算只读，告警规则以 YAML 形式交给 GitOps 审核。</div>
 <div class="row">
   <input id="expr" value="sum(rate(pg_db_xact_total[5m]))" aria-label="表达式">
@@ -104,7 +105,13 @@ const mean=ch.addSeries(LC.LineSeries,{color:C.blue,lineWidth:1,priceLineVisible
 const marks=LC.createSeriesMarkers(bars,[]);
 let iv='1h',placing=false,lines=[],plines=[];
 const key=()=>'ops-lens-lines:'+$('expr').value;
-async function api(tool,params){const u='api/'+tool+'?'+new URLSearchParams(params);const r=await fetch(u);const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j}
+const login=()=>{location.href='login?next='+encodeURIComponent(location.pathname+location.search)};
+async function api(tool,params){const u='api/'+tool+'?'+new URLSearchParams(params);const r=await fetch(u,{credentials:'same-origin'});if(r.status===401){login();throw new Error('需要登录 Re8ch')}const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j}
+fetch('api/whoami',{credentials:'same-origin'}).then(async r=>{const j=await r.json().catch(()=>({}));const w=$('who');
+  if(r.status===401){w.innerHTML='未登录 · <a href="login">用 Re8ch 账号登录</a>';return}
+  if(!r.ok){w.textContent=j.error||'无权访问';return}
+  if(j.auth==='off'){w.textContent='集群内访问（未启用登录）';return}
+  w.innerHTML=esc(j.email||'已登录')+' · 组织 '+esc((j.orgs||[]).join(', '))+(j.restricted?' · 受限视图':'')+' · <a href="logout">退出</a>'});
 const base=()=>({expr:$('expr').value,datasource:$('ds').value,start:'now-'+$('range').value});
 function loadLines(){try{lines=JSON.parse(localStorage.getItem(key())||'[]')}catch(e){lines=[]}drawLines()}
 function saveLines(){try{localStorage.setItem(key(),JSON.stringify(lines))}catch(e){}}

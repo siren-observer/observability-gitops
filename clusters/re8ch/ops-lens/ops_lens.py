@@ -7,21 +7,30 @@ Serves three surfaces from one process, standard library only:
   * GET  /         a chart page (Lightweight Charts by TradingView)
 and a CLI:  python3 ops_lens.py call <tool> '<json arguments>'
 
+When OPS_LENS_OAUTH_CLIENT_ID is set, /mcp and /api require a Re8ch OAuth
+session (browser cookie from /login, or an Authorization: Bearer token), and
+each organization's visibility comes from OPS_LENS_ORG_SCOPES.
+
 Every tool only reads from the configured datasources. Alert rules are
 returned as YAML for review through GitOps; nothing is written anywhere.
 """
+import base64
+import hashlib
+import http.cookies
 import json
 import math
 import os
 import random
+import secrets
 import statistics as st
 import sys
+import threading
 import time
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 DATASOURCES = {
     "raw": os.environ.get("OPS_LENS_RAW_URL",
                           "http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus"),
@@ -33,6 +42,78 @@ MAX_POINTS = 11000          # vmselect default -search.maxPointsPerTimeseries is
 MAX_SERIES = 200
 QUERY_TIMEOUT = float(os.environ.get("OPS_LENS_QUERY_TIMEOUT", "50"))
 _STATS = {"calls": {}, "errors": {}, "started": time.time()}
+
+# ------------------------------------------------------------------ identity
+# Login reuses the Re8ch OAuth IdP (pg-identity). The token is never verified
+# locally: the membership RPC is served by PostgREST, which validates the JWT,
+# so a token that yields memberships is a valid, active Re8ch session.
+ISSUER = os.environ.get("OPS_LENS_ISSUER", "https://db-rw.re8ch.com/auth/v1").rstrip("/")
+CLIENT_ID = os.environ.get("OPS_LENS_OAUTH_CLIENT_ID", "")
+PUBLIC_URL = os.environ.get("OPS_LENS_PUBLIC_URL", "").rstrip("/")
+MEMBERSHIP_URL = os.environ.get(
+    "OPS_LENS_MEMBERSHIP_URL",
+    "http://supabase-identity-rest-ro.supabase-identity.svc:3000/rpc/my_tenant_runtime_memberships")
+AUTH_MODE = os.environ.get("OPS_LENS_AUTH", "required" if CLIENT_ID else "off")
+# Data visibility is owned by the organization that operates this app: each
+# organization maps to "*" (everything) or a list of VictoriaMetrics series
+# selectors passed as extra_filters[]. Organizations not listed see nothing.
+ORG_SCOPES = json.loads(os.environ.get("OPS_LENS_ORG_SCOPES", '{"admin": "*", "re8ch": "*"}'))
+_SESSIONS = {}
+_SESSION_TTL = 60
+_REQ = threading.local()
+
+
+class AuthError(Exception):
+    pass
+
+
+def _jwt_claims(token):
+    try:
+        part = token.split(".")[1]
+        return json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
+    except (IndexError, ValueError):
+        return {}
+
+
+def resolve_identity(token):
+    """Return {"sub","email","orgs","filters"}; filters None means unrestricted."""
+    if not token:
+        raise AuthError("login required")
+    key = hashlib.sha256(token.encode()).hexdigest()
+    hit = _SESSIONS.get(key)
+    if hit and hit[0] > time.time():
+        return hit[1]
+    req = urllib.request.Request(MEMBERSHIP_URL, headers={
+        "Authorization": "Bearer " + token, "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:
+            rows = json.load(r)
+    except urllib.error.HTTPError as e:
+        raise AuthError("Re8ch session rejected (%s)" % e.code)
+    except OSError as e:
+        raise AuthError("identity service unreachable: %s" % e)
+    orgs = sorted({m.get("tenant_ref") for m in rows if m.get("tenant_ref")})
+    filters, unrestricted = [], False
+    for org in orgs:
+        scope = ORG_SCOPES.get(org)
+        if scope == "*":
+            unrestricted = True
+        elif isinstance(scope, list):
+            filters += [f for f in scope if isinstance(f, str) and f]
+    if not unrestricted and not filters:
+        raise AuthError("none of your organizations (%s) has access to ops-lens data" % ", ".join(orgs or ["none"]))
+    claims = _jwt_claims(token)
+    ident = {"sub": claims.get("sub"), "email": claims.get("email"), "orgs": orgs,
+             "filters": None if unrestricted else sorted(set(filters))}
+    exp = min(time.time() + _SESSION_TTL, float(claims.get("exp") or time.time() + _SESSION_TTL))
+    if len(_SESSIONS) > 2000:
+        _SESSIONS.clear()
+    _SESSIONS[key] = (exp, ident)
+    return ident
+
+
+def _b64url(b):
+    return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
 
 
 class ToolError(Exception):
@@ -100,7 +181,11 @@ def prom_range(expr, start, end, step, ds="raw"):
     base = DATASOURCES.get(ds)
     if not base:
         raise ToolError("unknown datasource %r; use one of %s" % (ds, sorted(DATASOURCES)))
-    q = urllib.parse.urlencode({"query": expr, "start": int(start), "end": int(end), "step": int(step)})
+    params = [("query", expr), ("start", int(start)), ("end", int(end)), ("step", int(step))]
+    filters = getattr(_REQ, "filters", None)
+    if filters is not None:
+        params += [("extra_filters[]", f) for f in filters]
+    q = urllib.parse.urlencode(params)
     req = urllib.request.Request(base.rstrip("/") + "/api/v1/query_range?" + q,
                                  headers={"User-Agent": "re8ch-ops-lens/" + VERSION})
     try:
@@ -1058,19 +1143,111 @@ class Handler(BaseHTTPRequestHandler):
         if os.environ.get("OPS_LENS_ACCESS_LOG"):
             super().log_message(fmt, *a)
 
-    def _send(self, code, body, ctype="application/json"):
+    def _send(self, code, body, ctype="application/json", headers=()):
         data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        for k, v in headers:
+            self.send_header(k, v)
         self.end_headers()
         self.wfile.write(data)
+
+    def _redirect(self, location, cookies=()):
+        self._send(302, b"", "text/plain", [("Location", location)] + [("Set-Cookie", c) for c in cookies])
+
+    def _cookie(self, name):
+        jar = http.cookies.SimpleCookie()
+        try:
+            jar.load(self.headers.get("Cookie") or "")
+        except http.cookies.CookieError:
+            return ""
+        return jar[name].value if name in jar else ""
+
+    def _token(self):
+        auth = self.headers.get("Authorization") or ""
+        if auth.lower().startswith("bearer "):
+            return auth[7:].strip()
+        return self._cookie("ol_at")
+
+    def _authorize(self):
+        """Set request scope; return None if allowed, else send 401/403 and return False."""
+        _REQ.filters = None
+        _REQ.ident = None
+        if AUTH_MODE == "off":
+            return None
+        try:
+            ident = resolve_identity(self._token())
+        except AuthError as e:
+            code = 403 if "has access" in str(e) else 401
+            hdr = [("WWW-Authenticate", 'Bearer realm="re8ch", resource_metadata="%s/.well-known/oauth-protected-resource"' % PUBLIC_URL)]
+            self._send(code, {"error": str(e), "login": "login"}, headers=hdr)
+            return False
+        _REQ.filters = ident["filters"]
+        _REQ.ident = ident
+        return None
+
+    def _base_url(self):
+        if PUBLIC_URL:
+            return PUBLIC_URL
+        return "https://" + (self.headers.get("Host") or "localhost")
+
+    def _login(self, query):
+        if not CLIENT_ID:
+            return self._send(503, {"error": "OAuth client is not configured"})
+        verifier = _b64url(secrets.token_bytes(32))
+        state = _b64url(secrets.token_bytes(16))
+        nxt = (urllib.parse.parse_qs(query).get("next") or ["/"])[0]
+        if not nxt.startswith("/") or nxt.startswith("//"):
+            nxt = "/"
+        challenge = _b64url(hashlib.sha256(verifier.encode()).digest())
+        q = urllib.parse.urlencode({
+            "response_type": "code", "client_id": CLIENT_ID, "redirect_uri": self._base_url() + "/callback",
+            "scope": "openid email profile", "state": state,
+            "code_challenge": challenge, "code_challenge_method": "S256"})
+        pk = "%s.%s.%s" % (state, verifier, _b64url(nxt.encode()))
+        return self._redirect(ISSUER + "/oauth/authorize?" + q, [
+            "ol_pkce=%s; Path=/callback; Max-Age=600; HttpOnly; Secure; SameSite=Lax" % pk])
+
+    def _callback(self, query):
+        qs = urllib.parse.parse_qs(query)
+        if "error" in qs:
+            return self._send(400, {"error": "login failed: " + qs["error"][0]})
+        try:
+            state, verifier, nxt = self._cookie("ol_pkce").split(".")
+            nxt = base64.urlsafe_b64decode(nxt + "=" * (-len(nxt) % 4)).decode()
+        except ValueError:
+            return self._send(400, {"error": "login expired; start again at /login"})
+        if not secrets.compare_digest(state, (qs.get("state") or [""])[0]):
+            return self._send(400, {"error": "state mismatch"})
+        body = urllib.parse.urlencode({
+            "grant_type": "authorization_code", "code": (qs.get("code") or [""])[0],
+            "redirect_uri": self._base_url() + "/callback", "client_id": CLIENT_ID,
+            "code_verifier": verifier}).encode()
+        req = urllib.request.Request(ISSUER + "/oauth/token", data=body, headers={
+            "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=10) as r:
+                tok = json.load(r)
+        except urllib.error.HTTPError as e:
+            return self._send(400, {"error": "token exchange failed (%s)" % e.code})
+        except OSError as e:
+            return self._send(502, {"error": "identity service unreachable: %s" % e})
+        at = tok.get("access_token") or ""
+        ttl = int(tok.get("expires_in") or 3600)
+        return self._redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else "/", [
+            "ol_at=%s; Path=/; Max-Age=%d; HttpOnly; Secure; SameSite=Lax" % (at, ttl),
+            "ol_pkce=; Path=/callback; Max-Age=0; HttpOnly; Secure; SameSite=Lax"])
 
     def do_GET(self):
         path = urllib.parse.urlparse(self.path)
         if path.path == "/healthz":
             return self._send(200, {"ok": True, "version": VERSION})
+        if path.path == "/metrics" and self.headers.get("X-Forwarded-For"):
+            return self._send(404, {"error": "not found"})
         if path.path == "/metrics":
             lines = ["# TYPE ops_lens_tool_calls_total counter"]
             lines += ['ops_lens_tool_calls_total{tool="%s"} %d' % kv for kv in _STATS["calls"].items()]
@@ -1078,7 +1255,24 @@ class Handler(BaseHTTPRequestHandler):
             lines += ['ops_lens_tool_errors_total{tool="%s"} %d' % kv for kv in _STATS["errors"].items()]
             lines += ["ops_lens_start_time_seconds %d" % _STATS["started"]]
             return self._send(200, ("\n".join(lines) + "\n").encode(), "text/plain; version=0.0.4")
+        if path.path == "/login":
+            return self._login(path.query)
+        if path.path == "/callback":
+            return self._callback(path.query)
+        if path.path == "/logout":
+            return self._redirect("/", ["ol_at=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax"])
+        if path.path == "/.well-known/oauth-protected-resource":
+            return self._send(200, {"resource": self._base_url() + "/mcp", "authorization_servers": [ISSUER],
+                                    "bearer_methods_supported": ["header"], "scopes_supported": ["openid", "email"]})
+        if path.path == "/api/whoami":
+            if self._authorize() is False:
+                return
+            ident = _REQ.ident or {"orgs": [], "email": None}
+            return self._send(200, {"auth": AUTH_MODE, "email": ident.get("email"), "orgs": ident.get("orgs"),
+                                    "restricted": _REQ.filters is not None})
         if path.path.startswith("/api/"):
+            if self._authorize() is False:
+                return
             args = {k: v[0] for k, v in urllib.parse.parse_qs(path.query).items()}
             for k in ("exprs", "candidates"):
                 if k in args:
@@ -1104,6 +1298,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if urllib.parse.urlparse(self.path).path != "/mcp":
             return self._send(404, {"error": "not found"})
+        if self._authorize() is False:
+            return
         n = int(self.headers.get("Content-Length") or 0)
         if n > 1 << 20:
             return self._send(413, {"error": "request too large"})

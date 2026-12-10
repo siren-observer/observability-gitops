@@ -28,6 +28,7 @@ spec:
     - core/PersistentVolumeClaim
     - core/Service
     - core/ServiceAccount
+    - gateway.networking.k8s.io/HTTPRoute
     - opentelemetry.io/OpenTelemetryCollector
     - operator.victoriametrics.com/VLAgent
     - operator.victoriametrics.com/VLSingle
@@ -65,6 +66,7 @@ spec:
     - opencost-kubelet-cadvisor
     - ops-lens
     - ops-lens-code
+    - ops-lens-public
     - pigsty-postgresql
     - re8ch
     - re8ch-alertmanager
@@ -111,6 +113,7 @@ spec:
     - core/Service/observability-system/re8ch-node-storage-exporter
     - core/ServiceAccount/observability-system/re8ch-event-collector
     - core/ServiceAccount/observability-system/re8ch-fair-value-controller
+    - gateway.networking.k8s.io/HTTPRoute/observability-system/ops-lens-public
     - opentelemetry.io/OpenTelemetryCollector/observability-system/re8ch-event-collector
     - opentelemetry.io/OpenTelemetryCollector/observability-system/re8ch-gateway
     - opentelemetry.io/OpenTelemetryCollector/observability-system/re8ch-node-agent
@@ -156,7 +159,7 @@ spec:
     - operator.victoriametrics.com/VMStaticScrape/observability-system/hubble-metrics
     - operator.victoriametrics.com/VTCluster/observability-system/re8ch-traces
   inventory:
-    digest: sha256:4fadb34536bf7e1d1c3f8aa8a45da3db918f5c3836d7bc4ac36fe867dbae73b3
+    digest: sha256:7ddd2fe38b80056b2b0e2cd7f207c6d3b690a09ffb8d778c5e38c4d2b0512425
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300

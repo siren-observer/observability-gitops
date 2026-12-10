@@ -37,6 +37,18 @@ spec:
           value: http://vmsingle-re8ch-analytics.observability-system.svc:8429
         - name: PYTHONDONTWRITEBYTECODE
           value: '1'
+        # Login reuses the Re8ch OAuth IdP. /mcp and /api always need a Re8ch
+        # session; OPS_LENS_OAUTH_CLIENT_ID enables the browser /login flow.
+        - name: OPS_LENS_AUTH
+          value: required
+        - name: OPS_LENS_PUBLIC_URL
+          value: https://ops-lens.tools.re8ch.com
+        - name: OPS_LENS_OAUTH_CLIENT_ID
+          value: ''
+        # Visibility is owned by the operating organization (re8ch): "*" sees
+        # everything, a list adds VictoriaMetrics extra_filters[]; others see nothing.
+        - name: OPS_LENS_ORG_SCOPES
+          value: '{"admin": "*", "re8ch": "*"}'
         image: python:3.13-alpine@sha256:9ba6d8cbebf0fb6546ae71f2a1c14f6ffd2fdab83af7fa5669734ef30ad48844
         livenessProbe:
           httpGet:
@@ -120,3 +132,27 @@ spec:
   selector:
     matchLabels:
       app.kubernetes.io/name: ops-lens
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  labels:
+    app.kubernetes.io/name: ops-lens
+    app.kubernetes.io/part-of: re8ch-observability
+  name: ops-lens-public
+  namespace: observability-system
+spec:
+  hostnames:
+  - ops-lens.tools.re8ch.com
+  parentRefs:
+  - name: re8ch-gateway-canary
+    namespace: kube-system
+    sectionName: tools-wildcard-https
+  rules:
+  - backendRefs:
+    - name: ops-lens
+      port: 8080
+    matches:
+    - path:
+        type: PathPrefix
+        value: /
