@@ -4035,7 +4035,7 @@ spec:
     environment: production
     tenant: re8ch
   extraArgs:
-    promscrape.maxScrapeSize: 64MB
+    promscrape.maxScrapeSize: 256MB
     promscrape.streamParse: 'true'
     remoteWrite.maxDiskUsagePerURL: 10GB
   nodeScrapeSelector:
@@ -4106,7 +4106,7 @@ spec:
     environment: production
     tenant: re8ch
   extraArgs:
-    promscrape.maxScrapeSize: 64MB
+    promscrape.maxScrapeSize: 256MB
     promscrape.streamParse: 'true'
     remoteWrite.maxDiskUsagePerURL: 10GB
   nodeScrapeSelector:
