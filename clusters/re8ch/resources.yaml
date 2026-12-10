@@ -1658,6 +1658,10 @@ spec:
           value: http://core.harbor.svc.cluster.local:8080/api/v2.0
         - name: HARBOR_REGISTRY
           value: registry.re8ch.com
+        - name: SOURCE_CREDENTIAL_REVOKE_URL
+          value: http://re8ch-catalog-runtime.tenant-infrastructure.svc.cluster.local:19448/internal/source-credentials/revoke
+        - name: SOURCE_CREDENTIAL_REVOKE_TOKEN_FILE
+          value: /var/run/secrets/re8ch-source-cleanup/token
         - name: COSIGN_KEY_REF
           value: /etc/cosign/cosign.key
         - name: COSIGN_PUBLIC_KEY_REF
@@ -1674,7 +1678,7 @@ spec:
             name: tenant-registry-supply-chain
         - secretRef:
             name: harbor-supply-chain-provider
-        image: registry.re8ch.com/image/re8ch-harbor-supply-chain@sha256:73c704456496e5f94a087223544f31b28530d0b7992aabc38081455e96d9ed48
+        image: registry.re8ch.com/image/re8ch-harbor-supply-chain@sha256:01357a1e70ee7b33c68cc12d75beadac5e2db6ae19c9df1b4cc9ae00a695965c
         livenessProbe:
           httpGet:
             path: /livez
@@ -1726,6 +1730,9 @@ spec:
           readOnly: true
         - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
           name: api-access
+          readOnly: true
+        - mountPath: /var/run/secrets/re8ch-source-cleanup
+          name: source-cleanup-identity
           readOnly: true
       - args:
         - --config
@@ -1800,6 +1807,14 @@ spec:
               - key: ca.crt
                 path: ca.crt
               name: kube-root-ca.crt
+      - name: source-cleanup-identity
+        projected:
+          defaultMode: 288
+          sources:
+          - serviceAccountToken:
+              audience: re8ch-source-cleanup
+              expirationSeconds: 600
+              path: token
 ---
 apiVersion: batch/v1
 kind: CronJob
