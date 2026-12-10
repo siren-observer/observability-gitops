@@ -35,7 +35,7 @@ spec:
                 - r640
       containers:
       - name: controller
-        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:66bb7b2379aaa0c7db87fa72d597b84f408973a8ff47c27a62887d01714d7376
+        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:6e45caabada2e7c213a3bb70e09fb1392a7c4dad7369d5e2bdc1a5f4f124d341
         command:
         - python
         - /app/agent_federation_controller.py
