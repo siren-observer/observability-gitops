@@ -90,6 +90,7 @@ blkread=sum(rate(pg_db_blks_read[5m]))</textarea>
 <p class="mute">图表由 <a href="https://www.tradingview.com/">TradingView</a> Lightweight Charts™ 绘制（Apache-2.0；Copyright © TradingView, Inc.）。</p>
 </main>
 <script src="lwc.js"></script>
+<script>if(!window.LightweightCharts)document.write('<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@5.3.0/dist/lightweight-charts.standalone.production.js" integrity="sha384-qGyrXqhWsMe1Lr86L5fJi0yolgjPNWh66KdDZpqJs28GQzwhNfqrIi26VP6NJ0EP" crossorigin="anonymous"><\/script>')</script>
 <script>
 {
 const $=id=>document.getElementById(id);
