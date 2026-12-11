@@ -112,8 +112,6 @@ rules:
   - agent-town-supervisor
   verbs:
   - get
-  - patch
-  - update
 - apiGroups:
   - ''
   resources:
@@ -122,8 +120,6 @@ rules:
   - ssa-state-observability-chart-birfucate-metering-age-3384c4dc1f
   verbs:
   - get
-  - patch
-  - update
 - apiGroups:
   - networking.k8s.io
   resources:
@@ -132,8 +128,6 @@ rules:
   - agent-town-supervisor
   verbs:
   - get
-  - patch
-  - update
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -322,8 +316,6 @@ rules:
   - tenant-api
   verbs:
   - get
-  - patch
-  - update
 - apiGroups:
   - ''
   resources:
@@ -332,8 +324,6 @@ rules:
   - ssa-state-observability-chart-birfucate-metering-ten-dff87672e0
   verbs:
   - get
-  - patch
-  - update
 - apiGroups:
   - gateway.networking.k8s.io
   resources:
@@ -342,8 +332,6 @@ rules:
   - tenant-plugin-mcp
   verbs:
   - get
-  - patch
-  - update
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -433,8 +421,6 @@ rules:
   - birfucate-metering-discovery
   verbs:
   - get
-  - patch
-  - update
 - apiGroups:
   - ''
   resources:
@@ -444,8 +430,6 @@ rules:
   - ssa-state-observability-chart-birfucate-metering
   verbs:
   - get
-  - patch
-  - update
 - apiGroups:
   - ''
   resources:
@@ -455,8 +439,6 @@ rules:
   - birfucate-metering-discovery
   verbs:
   - get
-  - patch
-  - update
 - apiGroups:
   - ''
   resources:
@@ -465,8 +447,6 @@ rules:
   - birfucate-metering
   verbs:
   - get
-  - patch
-  - update
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
