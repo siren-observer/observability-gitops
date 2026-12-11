@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from siren_verify import lint as L  # noqa: E402
+from siren_verify import strategy_lint as L  # noqa: E402
 from siren_verify import rules as R  # noqa: E402
 from siren_verify import scoring as S  # noqa: E402
 from siren_verify import theory as T  # noqa: E402

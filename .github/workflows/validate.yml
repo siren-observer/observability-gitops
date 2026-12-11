@@ -25,6 +25,10 @@ jobs:
       - name: Validate customer status evidence boundaries
         run: python -m pytest -q tests/test_customer_status.py
       - run: kubectl kustomize clusters/re8ch >/dev/null
+      - name: Verify observation formulas (static, ratcheted by verification/baseline.json)
+        run: |
+          python -m pytest -q tests/test_formula_verifier.py
+          python -m verification.siren_verify lint clusters/re8ch --baseline verification/baseline.json
       - run: python3 policies/validate.py
       - name: Validate static release executor
         run: |

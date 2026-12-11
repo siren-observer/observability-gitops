@@ -22,7 +22,7 @@ jobs:
         run: python -m pytest -q verification/tests
       - name: Provable rule defects (ratchet against baseline)
         working-directory: verification
-        run: python -m siren_verify.lint --baseline catalog/lint-baseline.json
+        run: python -m siren_verify.strategy_lint --baseline catalog/lint-baseline.json
       - name: Fetch vmalert-tool v1.110.0 (pinned by digest)
         run: |
           cid=$(docker create victoriametrics/vmalert-tool@sha256:e6da3764aa9ce8cc89c6205d5bdf3edc9ff2cd9b576cb76e07879727ea024f05)
