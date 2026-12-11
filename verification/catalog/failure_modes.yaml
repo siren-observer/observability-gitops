@@ -1,0 +1,363 @@
+# Siren failure-mode catalog.
+#
+# Each entry is a falsifiable claim: "when this fault happens, alert X fires
+# within `deadline`".  The harness (siren_verify/coverage.py) turns every
+# entry with a `test` block into a vmalert-tool unit test, evaluates *all*
+# alerting rules at a series of checkpoints and records which alerts fired
+# and when.  The result is a coverage matrix with detection latency per fault,
+# not a pass/fail per rule.
+#
+# status:
+#   covered   - must keep passing (CI regression gate)
+#   known_gap - expected to fail today; CI reports it and fails if it starts
+#               passing without the catalog being updated (ratchet)
+#   external  - cannot be detected inside the ruleset by construction
+#
+# Series notation follows promtool: "1x10" = 11 samples of 1, "0+5x20" =
+# counter growing by 5, "_x10" = 11 missing samples.
+version: 1
+defaults:
+  interval: 1m
+  horizon: 90m
+modes:
+  - id: node-notready-sustained
+    title: 节点持续 NotReady
+    layer: workload-infra
+    signals: [kube_node_status_condition]
+    expect_alert: Re8chNodeInventoryNotReady
+    deadline: 10m
+    status: covered
+    test:
+      onset: 10m
+      series:
+        - series: 'kube_node_status_condition{condition="Ready",status="true",node="n1"}'
+          values: '1x10 0x80'
+
+  - id: node-ready-flapping
+    title: 节点 Ready/NotReady 反复切换（真实：muaya-ecs）
+    layer: workload-infra
+    real_incident: '2026-12-10 muaya-ecs 在 NotReady 与 Ready 之间来回切换'
+    signals: [kube_node_status_condition]
+    expect_alert: Re8chNodeInventoryNotReady
+    proposed_alert: SirenNodeReadyDegraded
+    deadline: 30m
+    status: known_gap
+    why: 'for: 5m 需要连续 6 次为真；每 4 分钟恢复 2 分钟就会把 pending 计时器清零，永远不触发'
+    test:
+      onset: 10m
+      series:
+        - series: 'kube_node_status_condition{condition="Ready",status="true",node="n1"}'
+          values_repeat: {prefix: '1x10', pattern: '0 0 0 0 1 1', times: 14}
+
+  - id: node-condition-series-vanish
+    title: kube-state-metrics 挂掉或节点对象消失，节点条件序列整体缺失
+    layer: collect
+    signals: [kube_node_status_condition]
+    expect_alert: null
+    proposed_alert: SirenNodeConditionAbsent
+    deadline: 15m
+    status: known_gap
+    why: '"x != 1" 在序列缺失时求值为空，规则静默；没有任何 absent() 兜底'
+    test:
+      onset: 10m
+      series:
+        - series: 'kube_node_status_condition{condition="Ready",status="true",node="n1"}'
+          values: '1x10 _x80'
+
+  - id: critical-target-down
+    title: critical 级抓取目标不可达
+    layer: collect
+    signals: [up]
+    expect_alert: Re8chCriticalMetricsTargetDown
+    deadline: 10m
+    status: covered
+    test:
+      onset: 5m
+      series:
+        - series: 'up{job="api",instance="a:1",tier="critical",namespace="x",service="api"}'
+          values: '1x5 0x85'
+
+  - id: untiered-target-down
+    title: 无 tier 标签的目标不可达（真实：KSM 响应超过 64MB 抓取失败）
+    layer: collect
+    real_incident: '2026-12-10 12 个 job 有 up==0 的目标，ALERTS 为空'
+    signals: [up]
+    expect_alert: null
+    proposed_alert: SirenScrapeTargetDown
+    deadline: 20m
+    status: known_gap
+    why: '只有 tier="critical" 的目标掉线才告警；kubelet、cadvisor、KSM 等没有 tier 标签'
+    test:
+      onset: 5m
+      series:
+        - series: 'up{job="kube-state-metrics",instance="ksm:8080",namespace="observability-system"}'
+          values: '1x5 0x85'
+
+  - id: scrape-job-vanished
+    title: 整个抓取 job 从服务发现中消失（选择器写错、Service 端口改名）
+    layer: collect
+    real_incident: '2026-12-10 alerting-control-plane scrape 端口写 web，实际叫 http'
+    signals: [up]
+    expect_alert: null
+    proposed_alert: SirenScrapeJobVanished
+    deadline: 30m
+    status: known_gap
+    test:
+      onset: 70m
+      horizon: 120m
+      series:
+        - series: 'up{job="alerting-control-plane",instance="acp:9093",namespace="observability-system"}'
+          values: '1x70 _x50'
+
+  - id: filesystem-low
+    title: 节点文件系统剩余小于 15%
+    layer: workload-infra
+    signals: [node_filesystem_avail_bytes]
+    expect_alert: Re8chReadyNodeFilesystemLow
+    deadline: 40m
+    status: covered
+    test:
+      onset: 5m
+      series:
+        - series: 'node_filesystem_avail_bytes{job="re8ch-node-storage-exporter",node="n1",device="sda1",mountpoint="/",fstype="ext4"}'
+          values: '50x5 10x85'
+        - series: 'node_filesystem_size_bytes{job="re8ch-node-storage-exporter",node="n1",device="sda1",mountpoint="/",fstype="ext4"}'
+          values: '100x90'
+        - series: 'node_filesystem_readonly{job="re8ch-node-storage-exporter",node="n1",device="sda1",mountpoint="/",fstype="ext4"}'
+          values: '0x90'
+        - series: 'kube_node_status_condition{condition="Ready",status="true",node="n1"}'
+          values: '1x90'
+        - series: 'node_memory_SwapTotal_bytes{job="re8ch-node-storage-exporter",node="n1"}'
+          values: '0x90'
+
+  - id: filesystem-low-on-notready-node
+    title: 节点 NotReady 时磁盘同时写满（磁盘满常是 NotReady 的原因）
+    layer: workload-infra
+    signals: [node_filesystem_avail_bytes, kube_node_status_condition]
+    expect_alert: Re8chReadyNodeFilesystemCritical
+    proposed_alert: SirenNodeFilesystemCriticalAnyState
+    deadline: 20m
+    status: known_gap
+    why: '磁盘规则用 "and Ready==1" 抑制 NotReady 节点，正好把"磁盘满导致 NotReady"的根因告警压掉；只剩症状告警'
+    test:
+      onset: 5m
+      series:
+        - series: 'node_filesystem_avail_bytes{job="re8ch-node-storage-exporter",node="n1",device="sda1",mountpoint="/",fstype="ext4"}'
+          values: '50x5 1x85'
+        - series: 'node_filesystem_size_bytes{job="re8ch-node-storage-exporter",node="n1",device="sda1",mountpoint="/",fstype="ext4"}'
+          values: '100x90'
+        - series: 'node_filesystem_readonly{job="re8ch-node-storage-exporter",node="n1",device="sda1",mountpoint="/",fstype="ext4"}'
+          values: '0x90'
+        - series: 'kube_node_status_condition{condition="Ready",status="true",node="n1"}'
+          values: '1x8 0x82'
+        - series: 'node_memory_SwapTotal_bytes{job="re8ch-node-storage-exporter",node="n1"}'
+          values: '0x90'
+
+  - id: pvc-nearly-full
+    title: PVC 使用率超过 85%
+    layer: workload-infra
+    signals: [kubelet_volume_stats_used_bytes]
+    expect_alert: Re8chPVCNearlyFull
+    deadline: 20m
+    status: covered
+    test:
+      onset: 5m
+      series:
+        - series: 'kubelet_volume_stats_used_bytes{namespace="db",persistentvolumeclaim="data-0"}'
+          values: '50x5 90x85'
+        - series: 'kubelet_volume_stats_capacity_bytes{namespace="db",persistentvolumeclaim="data-0"}'
+          values: '100x90'
+
+  - id: postgres-exporter-down
+    title: PostgreSQL exporter 报告实例不可达
+    layer: stateful
+    signals: [pg_up]
+    expect_alert: Re8chPostgreSQLExporterDown
+    deadline: 10m
+    status: covered
+    test:
+      onset: 5m
+      series:
+        - series: 'pg_up{instance="10.0.0.1:9630",cls="pg-meta"}'
+          values: '1x5 0x85'
+
+  - id: statefulset-unavailable
+    title: StatefulSet 副本未就绪
+    layer: stateful
+    signals: [kube_statefulset_status_replicas_ready]
+    expect_alert: Re8chStatefulSetUnavailable
+    deadline: 15m
+    status: covered
+    test:
+      onset: 5m
+      series:
+        - series: 'kube_statefulset_replicas{namespace="db",statefulset="pg"}'
+          values: '3x90'
+        - series: 'kube_statefulset_status_replicas_ready{namespace="db",statefulset="pg"}'
+          values: '3x5 2x85'
+
+  - id: ceph-osd-down
+    title: Ceph OSD down
+    layer: stateful
+    signals: [ceph_osd_up]
+    expect_alert: Re8chCephOSDDown
+    deadline: 10m
+    status: covered
+    test:
+      onset: 5m
+      series:
+        - series: 'ceph_osd_up{ceph_daemon="osd.1"}'
+          values: '1x5 0x85'
+        - series: 'ceph_osd_in{ceph_daemon="osd.1"}'
+          values: '1x90'
+
+  - id: cilium-agent-missing
+    title: 某节点上没有健康的 Cilium agent
+    layer: network
+    signals: [up]
+    expect_alert: Re8chCiliumAgentMissing
+    proposed_alert: SirenCiliumAgentMissing
+    deadline: 10m
+    status: known_gap
+    why: 'count by (node)(up==1) < 1 恒为假：count() 结果至少是 1，没有健康 agent 时序列直接消失。这条规则在数学上不可能触发'
+    test:
+      onset: 5m
+      series:
+        - series: 'up{service="cilium-agent",node="n2",instance="n2:9962",job="cilium-agent"}'
+          values: '1x5 0x85'
+        - series: 'kube_node_info{node="n2"}'
+          values: '1x90'
+
+  - id: http-5xx-outage
+    title: 应用 50% 请求 5xx（10 rps）
+    layer: application
+    signals: [re8ch_http_server_requests_total]
+    expect_alert: Re8chApplicationHighErrorRatio
+    deadline: 20m
+    status: covered
+    test:
+      onset: 10m
+      series:
+        - series: 're8ch_http_server_requests_total{cluster="c",namespace="x",service="api",app="api",owner="o",tier="high",status_class="2xx"}'
+          values: '0+600x90'
+        - series: 're8ch_http_server_requests_total{cluster="c",namespace="x",service="api",app="api",owner="o",tier="high",status_class="5xx"}'
+          values: '0x10 0+600x80'
+
+  - id: http-5xx-leak-2pct
+    title: 应用 2% 请求持续 5xx（SLO 99.9% 时是 20 倍燃烧）
+    layer: application
+    signals: [re8ch_http_server_requests_total]
+    expect_alert: null
+    proposed_alert: SirenErrorBudgetBurnFast
+    deadline: 60m
+    analytic_latency: 43.2m  # W*b*eps/e = 60m*14.4*0.001/0.02
+    status: known_gap
+    why: '固定 5% 阈值看不到 2%；按 99.9% SLO，这个速率 36 小时就把 30 天预算烧光'
+    test:
+      # 6h of history before onset so every burn window is full (steady state).
+      onset: 370m
+      horizon: 480m
+      series:
+        - series: 're8ch_http_server_requests_total{cluster="c",namespace="x",service="api",app="api",owner="o",tier="high",status_class="2xx"}'
+          values: '0+588x480'
+        - series: 're8ch_http_server_requests_total{cluster="c",namespace="x",service="api",app="api",owner="o",tier="high",status_class="5xx"}'
+          values: '0x370 0+12x110'
+
+  - id: http-5xx-low-traffic
+    title: 低流量服务（0.05 rps）全部失败
+    layer: application
+    signals: [re8ch_http_server_requests_total]
+    expect_alert: null
+    proposed_alert: SirenErrorBudgetBurnFast
+    deadline: 60m
+    status: known_gap
+    why: '"总流量 > 0.1 rps" 的保护条件把低流量服务整个排除；这是有意的权衡（压噪声），但代价是低流量服务 100% 失败也不告警'
+    test:
+      onset: 70m
+      horizon: 180m
+      series:
+        - series: 're8ch_http_server_requests_total{cluster="c",namespace="x",service="cron",app="cron",owner="o",tier="high",status_class="2xx"}'
+          values: '0+3x70 210x110'
+        - series: 're8ch_http_server_requests_total{cluster="c",namespace="x",service="cron",app="cron",owner="o",tier="high",status_class="5xx"}'
+          values: '0x70 0+3x110'
+
+  - id: alertmanager-delivery-failing
+    title: Alertmanager 通知投递失败（真实：webhook 927/1341 失败）
+    layer: deliver
+    real_incident: '2026-12 alertmanager-1 webhook 失败率约 69%'
+    signals: [alertmanager_notifications_failed_total]
+    expect_alert: Re8chAlertmanagerNotificationFailures
+    deadline: 5m
+    status: covered
+    test:
+      onset: 5m
+      series:
+        - series: 'alertmanager_notifications_failed_total{integration="webhook",instance="am-1"}'
+          values: '0x5 0+5x85'
+
+  - id: vmalert-remotewrite-failing
+    title: vmalert remoteWrite 失败，recording 全部丢弃（真实：URL 多拼一次 /api/v1/write）
+    layer: evaluate
+    real_incident: '2026-12-10 所有 re8ch:* recording 返回 400 被丢弃，ALERTS 无历史'
+    signals: [vmalert_remotewrite_errors_total, vmalert_remotewrite_dropped_rows_total]
+    expect_alert: null
+    proposed_alert: SirenVmalertRemoteWriteFailing
+    deadline: 15m
+    status: known_gap
+    test:
+      onset: 5m
+      series:
+        - series: 'vmalert_remotewrite_errors_total{job="vmalert",instance="vmalert-0"}'
+          values: '0x5 0+10x85'
+        - series: 'vmalert_remotewrite_dropped_rows_total{job="vmalert",instance="vmalert-0"}'
+          values: '0x5 0+500x85'
+
+  - id: vmalert-rule-eval-errors
+    title: 告警规则本身求值报错（数据源不可达、表达式错误）
+    layer: evaluate
+    signals: [vmalert_alerting_rules_errors_total]
+    expect_alert: null
+    proposed_alert: SirenVmalertRuleEvaluationFailing
+    deadline: 15m
+    status: known_gap
+    test:
+      onset: 5m
+      series:
+        - series: 'vmalert_alerting_rules_errors_total{job="vmalert",instance="vmalert-0",group="re8ch.coverage.alerts",alertname="Re8chNodeInventoryNotReady"}'
+          values: '0x5 0+1x85'
+
+  - id: failed-pods-accumulating
+    title: 已结束 Pod 堆积（真实：约 1.3 万个，因 ephemeral-storage 被驱逐）
+    layer: workload-infra
+    real_incident: '2026-12-10 约 1.3 万 pod，KSM 响应超过 64MB'
+    signals: [kube_pod_status_phase]
+    expect_alert: null
+    proposed_alert: SirenTerminatedPodsAccumulating
+    deadline: 30m
+    status: known_gap
+    test:
+      onset: 5m
+      series_generated:
+        count: 600
+        series: 'kube_pod_status_phase{namespace="batch",pod="p{i}",phase="Failed"}'
+        values: '0x5 1x85'
+
+  - id: alerting-pipeline-dead
+    title: 告警链路整体失效（vmalert/Alertmanager 全挂或投递全失败）
+    layer: meta
+    real_incident: 'vm-20-12-ubuntu 12-01~12-06 NotReady 5 天无人知晓'
+    signals: [Re8chAlertingWatchdog]
+    expect_alert: null
+    deadline: 10m
+    status: external
+    why: '链路自身死掉时，链路内的任何规则都无法报告。Watchdog 只有在链路外有人检查"它停了"才有意义；Secretary 目前没有消费 Watchdog 的缺失'
+
+  - id: pod-network-unreachable
+    title: 部分节点 Pod IP 不通（真实：10.42.* 节点）
+    layer: network
+    real_incident: '2026-12-10 10.42.* 节点上的 pod IP 不通'
+    signals: [hubble_drop_total]
+    expect_alert: Re8chHubbleDropBurst
+    deadline: 10m
+    status: known_gap
+    why: 'Hubble 指标没开，告警依赖的信号根本不存在；需要先采集（或用黑盒探测）'
