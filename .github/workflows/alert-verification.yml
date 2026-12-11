@@ -1,0 +1,39 @@
+name: alert-verification
+on:
+  pull_request:
+    paths:
+      - clusters/re8ch/resources.yaml
+      - verification/**
+      - .github/workflows/alert-verification.yml
+  push:
+    branches: [main]
+    paths:
+      - clusters/re8ch/resources.yaml
+      - verification/**
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - run: python -m pip install 'PyYAML>=6.0.2' 'numpy>=2.0' 'pytest>=8.3'
+      - name: Theory and rule-semantics invariants
+        run: python -m pytest -q verification/tests
+      - name: Provable rule defects (ratchet against baseline)
+        working-directory: verification
+        run: python -m siren_verify.strategy_lint --baseline catalog/lint-baseline.json
+      - name: Fetch vmalert-tool v1.110.0 (pinned by digest)
+        run: |
+          cid=$(docker create victoriametrics/vmalert-tool@sha256:e6da3764aa9ce8cc89c6205d5bdf3edc9ff2cd9b576cb76e07879727ea024f05)
+          docker cp "$cid:/vmalert-tool-prod" "$RUNNER_TEMP/vmalert-tool"
+          docker rm "$cid"
+      - name: Fault-injection coverage (covered modes must fire, known gaps must not silently close)
+        working-directory: verification
+        run: python -m siren_verify.coverage --tool "$RUNNER_TEMP/vmalert-tool" --json "$RUNNER_TEMP/coverage.json"
+      - if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: alert-coverage
+          path: ${{ runner.temp }}/coverage.json
+          if-no-files-found: ignore

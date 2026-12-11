@@ -1,7 +1,6 @@
 {
   "comment": "Known error-level findings accepted while their fixes land. Remove entries as they are fixed; a new error-level finding fails CI.",
   "accepted": [
-    "absence-trap|alert:Re8chCiliumAgentMissing",
     "chained-record-unreadable|record:instance:node_cpu:ratio",
     "scrape-overwrites-object-labels|VMServiceScrape:kube-state-metrics",
     "scrape-overwrites-object-labels|VMServiceScrape:opencost-exporter",

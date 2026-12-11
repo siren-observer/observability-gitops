@@ -1,0 +1,53 @@
+# Candidate rules that close the gaps in failure_modes.yaml.
+# They are evaluated together with the live VMRule in the coverage harness so
+# every proposal arrives with evidence (which fault it closes, how fast, and
+# whether it fires on any other scenario). They are NOT deployed by this file.
+groups:
+  - name: siren.verification.proposed
+    interval: 1m
+    rules:
+      - alert: SirenNodeReadyDegraded
+        expr: avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[30m]) < 0.8
+        for: 10m
+        labels: {severity: warning, owner: platform-infra, signal_domain: workload-infra}
+        annotations:
+          summary: 'Node {{ $labels.node }} was Ready less than 80% of the last 30m (flapping or down)'
+
+      - alert: SirenNodeFilesystemCriticalAnyState
+        expr: |
+          (node_filesystem_avail_bytes{job="re8ch-node-storage-exporter"} / node_filesystem_size_bytes{job="re8ch-node-storage-exporter"} < 0.05)
+          and on (node, device, mountpoint, fstype) (node_filesystem_readonly{job="re8ch-node-storage-exporter"} == 0)
+        for: 10m
+        labels: {severity: critical, owner: platform-storage, signal_domain: storage}
+        annotations:
+          summary: 'Filesystem {{ $labels.mountpoint }} on {{ $labels.node }} below 5% regardless of node Ready state (disk-full is a common cause of NotReady)'
+
+      - alert: SirenTerminatedPodsAccumulating
+        expr: sum(kube_pod_status_phase{phase=~"Failed|Succeeded"}) > 500
+        for: 15m
+        labels: {severity: warning, owner: platform-infra, signal_domain: workload-infra}
+        annotations:
+          summary: '{{ $value }} terminated pods are not being garbage collected'
+
+      # Multi-window multi-burn-rate (Google SRE workbook ch.5), SLO 99.9% / 30d.
+      # 14.4x over 1h&5m spends 2% of budget before paging; 6x over 6h&30m 5%.
+      - alert: SirenErrorBudgetBurnFast
+        expr: |
+          (
+            sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total{status_class="5xx"}[1h]))
+              / sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total[1h])) > 14.4 * 0.001
+            and
+            sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total{status_class="5xx"}[5m]))
+              / sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total[5m])) > 14.4 * 0.001
+          )
+          or
+          (
+            sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total{status_class="5xx"}[6h]))
+              / sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total[6h])) > 6 * 0.001
+            and
+            sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total{status_class="5xx"}[30m]))
+              / sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total[30m])) > 6 * 0.001
+          )
+        labels: {severity: critical, owner: platform-products, signal_domain: slo}
+        annotations:
+          summary: '{{ $labels.namespace }}/{{ $labels.service }} is burning its 30d error budget fast'
