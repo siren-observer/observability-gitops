@@ -45,12 +45,24 @@ spec:
               name: harbor-supply-chain-signing
         - name: HOME
           value: /tmp
+        - name: HTTP_PROXY
+          value: http://mihomos-byoc-egress.egress-fabric.svc.cluster.local:17891
+        - name: HTTPS_PROXY
+          value: http://mihomos-byoc-egress.egress-fabric.svc.cluster.local:17891
+        - name: NO_PROXY
+          value: $(KUBERNETES_SERVICE_HOST),localhost,127.0.0.1,.svc,.cluster.local
+        - name: http_proxy
+          value: http://mihomos-byoc-egress.egress-fabric.svc.cluster.local:17891
+        - name: https_proxy
+          value: http://mihomos-byoc-egress.egress-fabric.svc.cluster.local:17891
+        - name: no_proxy
+          value: $(KUBERNETES_SERVICE_HOST),localhost,127.0.0.1,.svc,.cluster.local
         envFrom:
         - secretRef:
             name: tenant-registry-supply-chain
         - secretRef:
             name: harbor-supply-chain-provider
-        image: registry.re8ch.com/image/re8ch-harbor-supply-chain@sha256:01357a1e70ee7b33c68cc12d75beadac5e2db6ae19c9df1b4cc9ae00a695965c
+        image: registry.re8ch.com/image/re8ch-harbor-supply-chain@sha256:3f82f56cd05ca047fb96ff322fa3846c33eaa45e7e714328b7b003cb592453ac
         livenessProbe:
           httpGet:
             path: /livez
@@ -115,6 +127,19 @@ spec:
         - '0'
         - --oci-worker-no-process-sandbox
         - --oci-worker-snapshotter=native
+        env:
+        - name: HTTP_PROXY
+          value: http://mihomos-byoc-egress.egress-fabric.svc.cluster.local:17891
+        - name: HTTPS_PROXY
+          value: http://mihomos-byoc-egress.egress-fabric.svc.cluster.local:17891
+        - name: NO_PROXY
+          value: $(KUBERNETES_SERVICE_HOST),localhost,127.0.0.1,.svc,.cluster.local
+        - name: http_proxy
+          value: http://mihomos-byoc-egress.egress-fabric.svc.cluster.local:17891
+        - name: https_proxy
+          value: http://mihomos-byoc-egress.egress-fabric.svc.cluster.local:17891
+        - name: no_proxy
+          value: $(KUBERNETES_SERVICE_HOST),localhost,127.0.0.1,.svc,.cluster.local
         image: moby/buildkit@sha256:995077ff90af1afff56ff23018699d7511d122b2b111041f2011bd12afd5c0fe
         name: buildkit
         resources:

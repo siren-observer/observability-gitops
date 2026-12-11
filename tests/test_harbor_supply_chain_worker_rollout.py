@@ -6,7 +6,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = (
     "registry.re8ch.com/image/re8ch-harbor-supply-chain@sha256:"
-    "01357a1e70ee7b33c68cc12d75beadac5e2db6ae19c9df1b4cc9ae00a695965c"
+    "3f82f56cd05ca047fb96ff322fa3846c33eaa45e7e714328b7b003cb592453ac"
 )
 REVOKE_URL = (
     "http://re8ch-catalog-runtime.tenant-infrastructure.svc.cluster.local:19448"
@@ -24,7 +24,7 @@ def deployments(path):
     ]
 
 
-def test_source_and_generated_release_restore_last_ready_worker():
+def test_source_and_generated_release_use_reviewed_worker_and_egress():
     source = deployments(ROOT / "clusters/re8ch/resources.yaml")
     release = deployments(
         ROOT / "releases/observability-domain-tenant-infrastructure/resources.yaml"
@@ -36,6 +36,11 @@ def test_source_and_generated_release_restore_last_ready_worker():
         worker = next(item for item in containers if item["name"] == "worker")
         buildkit = next(item for item in containers if item["name"] == "buildkit")
         assert worker["image"] == IMAGE
+        for container in (worker, buildkit):
+            proxy = {item["name"]: item.get("value") for item in container["env"]}
+            for name in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"):
+                assert proxy[name] == "http://mihomos-byoc-egress.egress-fabric.svc.cluster.local:17891"
+            assert proxy["NO_PROXY"] == proxy["no_proxy"] == "$(KUBERNETES_SERVICE_HOST),localhost,127.0.0.1,.svc,.cluster.local"
         env = {item["name"]: item.get("value") for item in worker["env"]}
         assert env["SOURCE_CREDENTIAL_REVOKE_URL"] == REVOKE_URL
         assert (
