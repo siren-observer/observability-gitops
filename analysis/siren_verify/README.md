@@ -58,5 +58,6 @@ python experiments/e1_null_calibration.py   # 结果写到 results/（或 SIREN_
 | E5a/b/c | Granger/转移熵/PCMCI 在季节性、隐藏驱动、规模下的表现；PetShop 拓扑恢复；补救措施 |
 | E6 | PetShop 68 个注入故障的根因定位，与先验基线对比 |
 | E7 | L1→L2 的误报与检出力代价 |
+| E8 | Siren Lens 模拟微服务集端到端：全时段、故障窗口、发布事件研究（数据在 /mnt/project-files/siren-lens/sim/，SIREN_LENS_SIM 覆盖） |
 
 `results/` 里是本次运行的原始 JSON，文档里的数字都来自这里。

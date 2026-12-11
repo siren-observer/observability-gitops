@@ -20,7 +20,7 @@ BLOCKERS = {
     "not_replicated": "前后两半时间段没有各自复现（符号或滞后不一致）",
     "common_mode": "控制面板共同因素（第一主成分/给定驱动）后消失：更像共同驱动",
     "collection_artifact": "控制采集元指标（抓取目标数、覆盖率、up）后消失：更像测量假象",
-    "no_direction": "条件 Granger 两个方向都不成立，或两个方向都成立，无法判定谁先",
+    "no_direction": "条件 Granger 两个方向都不成立或都成立，或最强相关在同一采样点（传播比采样间隔快），无法判定谁先",
     "direction_conflict": "相关的最佳滞后方向与 Granger 方向相反",
     "no_intervention_evidence": "没有可用的变更/发布/注入事件来做干预验证",
     "intervention_not_confirmed": "在 x 的干预事件后，y 没有出现超出安慰剂时间点的响应",
@@ -161,7 +161,9 @@ def verify_pair(x, y, max_lag=6, period=None, controls=None, events=None, alpha=
     _, p_yx = granger_F(dy, dx, p_order, Z)
     ck["granger"] = {"x_to_y_p": p_xy, "y_to_x_p": p_yx}
     gdir = "x_to_y" if (p_xy < alpha <= p_yx) else ("y_to_x" if (p_yx < alpha <= p_xy) else None)
-    if gdir is None:
+    ck["granger"]["direction"] = gdir
+    if gdir is None or lag == 0:
+        # 最强相关在同一采样点：传播比采样间隔快，先后不可见，Granger 的单向结论不可信（E5b/E8）
         blocked.append("no_direction")
     elif (gdir == "x_to_y" and lag < 0) or (gdir == "y_to_x" and lag > 0):
         blocked.append("direction_conflict")
