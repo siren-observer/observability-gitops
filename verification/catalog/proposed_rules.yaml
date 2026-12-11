@@ -13,48 +13,6 @@ groups:
         annotations:
           summary: 'Node {{ $labels.node }} was Ready less than 80% of the last 30m (flapping or down)'
 
-      - alert: SirenNodeConditionAbsent
-        expr: absent_over_time(kube_node_status_condition{condition="Ready"}[10m])
-        for: 5m
-        labels: {severity: critical, owner: platform-observability, signal_domain: collect}
-        annotations:
-          summary: 'No node Ready condition series for 10m: kube-state-metrics is not being scraped'
-
-      - alert: SirenScrapeTargetDown
-        expr: up{tier!="critical"} == 0
-        for: 15m
-        labels: {severity: warning, owner: platform-observability, signal_domain: collect}
-        annotations:
-          summary: 'Scrape target {{ $labels.job }}/{{ $labels.instance }} down for 15m'
-
-      - alert: SirenScrapeJobVanished
-        expr: count by (job) (up offset 1h) unless count by (job) (up)
-        for: 10m
-        labels: {severity: warning, owner: platform-observability, signal_domain: collect}
-        annotations:
-          summary: 'Scrape job {{ $labels.job }} existed an hour ago and has no targets now'
-
-      - alert: SirenCiliumAgentMissing
-        expr: count by (node) (kube_node_info) unless on (node) count by (node) (up{service="cilium-agent"} == 1)
-        for: 5m
-        labels: {severity: critical, owner: platform-network, signal_domain: network}
-        annotations:
-          summary: 'Node {{ $labels.node }} has no healthy cilium-agent target'
-
-      - alert: SirenVmalertRemoteWriteFailing
-        expr: sum by (instance) (increase(vmalert_remotewrite_errors_total[10m])) > 0 or sum by (instance) (increase(vmalert_remotewrite_dropped_rows_total[10m])) > 0
-        for: 5m
-        labels: {severity: critical, owner: platform-observability, signal_domain: meta}
-        annotations:
-          summary: 'vmalert {{ $labels.instance }} is dropping recording-rule output'
-
-      - alert: SirenVmalertRuleEvaluationFailing
-        expr: sum by (instance, group) (increase(vmalert_alerting_rules_errors_total[10m]) or increase(vmalert_recording_rules_errors_total[10m])) > 0
-        for: 5m
-        labels: {severity: critical, owner: platform-observability, signal_domain: meta}
-        annotations:
-          summary: 'Rules in {{ $labels.group }} fail to evaluate: those alerts are blind'
-
       - alert: SirenNodeFilesystemCriticalAnyState
         expr: |
           (node_filesystem_avail_bytes{job="re8ch-node-storage-exporter"} / node_filesystem_size_bytes{job="re8ch-node-storage-exporter"} < 0.05)

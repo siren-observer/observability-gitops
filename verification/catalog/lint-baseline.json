@@ -3,7 +3,6 @@
  "Re8chApplicationHighErrorRatio:identity-overwrite",
  "Re8chApplicationHighLatency:identity-overwrite",
  "Re8chApplicationSaturated:identity-overwrite",
- "Re8chCiliumAgentMissing:never-fires",
  "Re8chCriticalMetricsTargetDown:identity-overwrite",
  "Re8chObservabilityContractMissing:identity-overwrite"
 ]

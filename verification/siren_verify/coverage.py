@@ -96,7 +96,8 @@ def run_mode(mode: dict, rule_groups: list[dict], tool: str, defaults: dict,
         "evaluation_interval": fmt(interval),
         "tests": [{
             "interval": fmt(interval),
-            "input_series": _series(test),
+            "input_series": _series(test) + ([] if mode.get("isolated") else
+                                              list(defaults.get("background_series", []))),
             "alert_rule_test": [
                 {"eval_time": fmt(c), "alertname": n, "exp_alerts": []}
                 for c in checkpoints for n in names

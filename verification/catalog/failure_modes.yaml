@@ -19,6 +19,14 @@ version: 1
 defaults:
   interval: 1m
   horizon: 90m
+  # A healthy cluster always has these; without them absence alerts would
+  # fire as collateral on every scenario. Modes that test absence of exactly
+  # these series set `isolated: true`.
+  background_series:
+    - series: 'kube_node_status_condition{condition="Ready",status="true",node="bg"}'
+      values: '1x600'
+    - series: 'node_memory_SwapTotal_bytes{job="re8ch-node-storage-exporter",node="bg"}'
+      values: '0x600'
 modes:
   - id: node-notready-sustained
     title: 节点持续 NotReady
@@ -50,14 +58,14 @@ modes:
           values_repeat: {prefix: '1x10', pattern: '0 0 0 0 1 1', times: 14}
 
   - id: node-condition-series-vanish
+    isolated: true
     title: kube-state-metrics 挂掉或节点对象消失，节点条件序列整体缺失
     layer: collect
     signals: [kube_node_status_condition]
-    expect_alert: null
-    proposed_alert: SirenNodeConditionAbsent
+    expect_alert: Re8chNodeConditionAbsent
     deadline: 15m
-    status: known_gap
-    why: '"x != 1" 在序列缺失时求值为空，规则静默；没有任何 absent() 兜底'
+    status: covered
+    closed: '2026-12-11 owner chose batch A; was: "x != 1" 在序列缺失时求值为空，规则静默；没有任何 absent() 兜底'
     test:
       onset: 10m
       series:
@@ -82,11 +90,10 @@ modes:
     layer: collect
     real_incident: '2026-12-10 12 个 job 有 up==0 的目标，ALERTS 为空'
     signals: [up]
-    expect_alert: null
-    proposed_alert: SirenScrapeTargetDown
+    expect_alert: Re8chScrapeTargetDown
     deadline: 20m
-    status: known_gap
-    why: '只有 tier="critical" 的目标掉线才告警；kubelet、cadvisor、KSM 等没有 tier 标签'
+    status: covered
+    closed: '2026-12-11 owner chose batch A; was: 只有 tier="critical" 的目标掉线才告警；kubelet、cadvisor、KSM 等没有 tier 标签'
     test:
       onset: 5m
       series:
@@ -98,10 +105,9 @@ modes:
     layer: collect
     real_incident: '2026-12-10 alerting-control-plane scrape 端口写 web，实际叫 http'
     signals: [up]
-    expect_alert: null
-    proposed_alert: SirenScrapeJobVanished
+    expect_alert: Re8chScrapeJobVanished
     deadline: 30m
-    status: known_gap
+    status: covered
     test:
       onset: 70m
       horizon: 120m
@@ -216,10 +222,9 @@ modes:
     layer: network
     signals: [up]
     expect_alert: Re8chCiliumAgentMissing
-    proposed_alert: SirenCiliumAgentMissing
     deadline: 10m
-    status: known_gap
-    why: 'count by (node)(up==1) < 1 恒为假：count() 结果至少是 1，没有健康 agent 时序列直接消失。这条规则在数学上不可能触发'
+    status: covered
+    closed: '2026-12-11 owner chose batch A; was: count by (node)(up==1) < 1 恒为假：count() 结果至少是 1，没有健康 agent 时序列直接消失。这条规则在数学上不可能触发'
     test:
       onset: 5m
       series:
@@ -300,10 +305,9 @@ modes:
     layer: evaluate
     real_incident: '2026-12-10 所有 re8ch:* recording 返回 400 被丢弃，ALERTS 无历史'
     signals: [vmalert_remotewrite_errors_total, vmalert_remotewrite_dropped_rows_total]
-    expect_alert: null
-    proposed_alert: SirenVmalertRemoteWriteFailing
+    expect_alert: Re8chVmalertRemoteWriteFailing
     deadline: 15m
-    status: known_gap
+    status: covered
     test:
       onset: 5m
       series:
@@ -316,10 +320,9 @@ modes:
     title: 告警规则本身求值报错（数据源不可达、表达式错误）
     layer: evaluate
     signals: [vmalert_alerting_rules_errors_total]
-    expect_alert: null
-    proposed_alert: SirenVmalertRuleEvaluationFailing
+    expect_alert: Re8chVmalertRuleEvaluationFailing
     deadline: 15m
-    status: known_gap
+    status: covered
     test:
       onset: 5m
       series:

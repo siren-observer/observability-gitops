@@ -4917,7 +4917,8 @@ spec:
         description: Cilium metrics are unavailable for {{ $labels.node }}.
         runbook_url: https://github.com/re8ch/service-backend/blob/main/runbooks/platform-history/k3s-cilium-gateway-operations-runbook-2026-08-16.md
         summary: Cilium agent metrics are missing on a node
-      expr: count by (node) (up{service="cilium-agent"} == 1) < 1
+      expr: count by (node) (kube_node_info) unless on (node) count by (node) (up{service="cilium-agent"}
+        == 1)
       for: 5m
       labels:
         alert_layer: prometheus
@@ -5102,6 +5103,82 @@ spec:
         severity: warning
         signal_domain: stateless
         tier: high
+  - interval: 1m
+    name: re8ch.meta.alerts
+    rules:
+    - alert: Re8chVmalertRemoteWriteFailing
+      annotations:
+        description: vmalert {{ $labels.instance }} cannot write recording results;
+          every alert and dashboard that reads re8ch:* recordings is stale.
+        runbook_url: https://github.com/siren-observer/observability-gitops/blob/main/verification/README.md
+        summary: vmalert is dropping recording-rule output
+      expr: sum by (instance) (increase(vmalert_remotewrite_errors_total[10m])) >
+        0 or sum by (instance) (increase(vmalert_remotewrite_dropped_rows_total[10m]))
+        > 0
+      for: 5m
+      labels:
+        alert_layer: prometheus
+        owner: platform-observability
+        policy_id: platform-default
+        severity: critical
+        signal_domain: observability
+    - alert: Re8chVmalertRuleEvaluationFailing
+      annotations:
+        description: Rules in group {{ $labels.group }} on {{ $labels.instance }}
+          return errors; alerts in that group are blind.
+        runbook_url: https://github.com/siren-observer/observability-gitops/blob/main/verification/README.md
+        summary: Alerting or recording rules fail to evaluate
+      expr: sum by (instance, group) (increase(vmalert_alerting_rules_errors_total[10m])
+        or increase(vmalert_recording_rules_errors_total[10m])) > 0
+      for: 5m
+      labels:
+        alert_layer: prometheus
+        owner: platform-observability
+        policy_id: platform-default
+        severity: critical
+        signal_domain: observability
+    - alert: Re8chNodeConditionAbsent
+      annotations:
+        description: 'No kube_node_status_condition series for 10m: kube-state-metrics
+          is not scraped, so node NotReady alerts cannot fire.'
+        runbook_url: https://github.com/siren-observer/observability-gitops/blob/main/verification/README.md
+        summary: Node Ready condition series are missing
+      expr: absent_over_time(kube_node_status_condition{condition="Ready"}[10m])
+      for: 5m
+      labels:
+        alert_layer: prometheus
+        owner: platform-observability
+        policy_id: platform-default
+        severity: critical
+        signal_domain: observability
+    - alert: Re8chScrapeJobVanished
+      annotations:
+        description: Scrape job {{ $labels.job }} had targets an hour ago and has
+          none now (selector, port name or ServiceMonitor change).
+        runbook_url: https://github.com/siren-observer/observability-gitops/blob/main/verification/README.md
+        summary: A scrape job lost all of its targets
+      expr: count by (job) (up offset 1h) unless count by (job) (up)
+      for: 10m
+      labels:
+        alert_layer: prometheus
+        owner: platform-observability
+        policy_id: platform-default
+        severity: warning
+        signal_domain: observability
+    - alert: Re8chScrapeTargetDown
+      annotations:
+        description: '{{ $labels.job }}/{{ $labels.instance }} has not been scrapeable
+          for 15 minutes; alerts reading its metrics are silent.'
+        runbook_url: https://github.com/siren-observer/observability-gitops/blob/main/verification/README.md
+        summary: Scrape target is unreachable
+      expr: up{tier!="critical"} == 0
+      for: 15m
+      labels:
+        alert_layer: prometheus
+        owner: platform-observability
+        policy_id: platform-default
+        severity: warning
+        signal_domain: observability
   - interval: 30s
     name: re8ch.alerting.delivery-management
     rules:

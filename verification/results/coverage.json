@@ -41,21 +41,21 @@
  {
   "id": "node-condition-series-vanish",
   "title": "kube-state-metrics 挂掉或节点对象消失，节点条件序列整体缺失",
-  "status": "known_gap",
-  "expect_alert": null,
-  "proposed_alert": "SirenNodeConditionAbsent",
+  "status": "covered",
+  "expect_alert": "Re8chNodeConditionAbsent",
+  "proposed_alert": null,
   "onset_s": 600,
   "deadline_s": 900,
   "first_fire_s": {
    "Re8chAlertingWatchdog": 0,
-   "SirenNodeConditionAbsent": 900
+   "Re8chNodeConditionAbsent": 900
   },
-  "detected_current": false,
-  "latency_current_s": null,
+  "detected_current": true,
+  "latency_current_s": 900,
   "detected_proposed": true,
   "latency_proposed_s": 900,
   "collateral": [],
-  "verdict": "gap_confirmed"
+  "verdict": "ok"
  },
  {
   "id": "critical-target-down",
@@ -67,7 +67,6 @@
   "deadline_s": 600,
   "first_fire_s": {
    "Re8chAlertingWatchdog": 0,
-   "SirenNodeConditionAbsent": 0,
    "Re8chCriticalMetricsTargetDown": 360
   },
   "detected_current": true,
@@ -80,42 +79,40 @@
  {
   "id": "untiered-target-down",
   "title": "无 tier 标签的目标不可达（真实：KSM 响应超过 64MB 抓取失败）",
-  "status": "known_gap",
-  "expect_alert": null,
-  "proposed_alert": "SirenScrapeTargetDown",
+  "status": "covered",
+  "expect_alert": "Re8chScrapeTargetDown",
+  "proposed_alert": null,
   "onset_s": 300,
   "deadline_s": 1200,
   "first_fire_s": {
    "Re8chAlertingWatchdog": 0,
-   "SirenNodeConditionAbsent": 0,
-   "SirenScrapeTargetDown": 960
+   "Re8chScrapeTargetDown": 960
   },
-  "detected_current": false,
-  "latency_current_s": null,
+  "detected_current": true,
+  "latency_current_s": 960,
   "detected_proposed": true,
   "latency_proposed_s": 960,
   "collateral": [],
-  "verdict": "gap_confirmed"
+  "verdict": "ok"
  },
  {
   "id": "scrape-job-vanished",
   "title": "整个抓取 job 从服务发现中消失（选择器写错、Service 端口改名）",
-  "status": "known_gap",
-  "expect_alert": null,
-  "proposed_alert": "SirenScrapeJobVanished",
+  "status": "covered",
+  "expect_alert": "Re8chScrapeJobVanished",
+  "proposed_alert": null,
   "onset_s": 4200,
   "deadline_s": 1800,
   "first_fire_s": {
-   "SirenNodeConditionAbsent": 0,
    "Re8chAlertingWatchdog": 0,
-   "SirenScrapeJobVanished": 900
+   "Re8chScrapeJobVanished": 900
   },
-  "detected_current": false,
-  "latency_current_s": null,
+  "detected_current": true,
+  "latency_current_s": 900,
   "detected_proposed": true,
   "latency_proposed_s": 900,
   "collateral": [],
-  "verdict": "gap_confirmed"
+  "verdict": "ok"
  },
  {
   "id": "filesystem-low",
@@ -168,7 +165,6 @@
   "onset_s": 300,
   "deadline_s": 1200,
   "first_fire_s": {
-   "SirenNodeConditionAbsent": 0,
    "Re8chAlertingWatchdog": 0,
    "Re8chPVCNearlyFull": 960
   },
@@ -188,7 +184,6 @@
   "onset_s": 300,
   "deadline_s": 600,
   "first_fire_s": {
-   "SirenNodeConditionAbsent": 0,
    "Re8chAlertingWatchdog": 0,
    "Re8chPostgreSQLExporterDown": 360
   },
@@ -208,7 +203,6 @@
   "onset_s": 300,
   "deadline_s": 900,
   "first_fire_s": {
-   "SirenNodeConditionAbsent": 0,
    "Re8chAlertingWatchdog": 0,
    "Re8chStatefulSetUnavailable": 660
   },
@@ -228,7 +222,6 @@
   "onset_s": 300,
   "deadline_s": 600,
   "first_fire_s": {
-   "SirenNodeConditionAbsent": 0,
    "Re8chAlertingWatchdog": 0,
    "Re8chCephOSDDown": 360
   },
@@ -242,23 +235,24 @@
  {
   "id": "cilium-agent-missing",
   "title": "某节点上没有健康的 Cilium agent",
-  "status": "known_gap",
+  "status": "covered",
   "expect_alert": "Re8chCiliumAgentMissing",
-  "proposed_alert": "SirenCiliumAgentMissing",
+  "proposed_alert": null,
   "onset_s": 300,
   "deadline_s": 600,
   "first_fire_s": {
-   "SirenNodeConditionAbsent": 0,
    "Re8chAlertingWatchdog": 0,
-   "SirenCiliumAgentMissing": 360,
-   "SirenScrapeTargetDown": 960
+   "Re8chCiliumAgentMissing": 360,
+   "Re8chScrapeTargetDown": 960
   },
-  "detected_current": false,
-  "latency_current_s": null,
+  "detected_current": true,
+  "latency_current_s": 360,
   "detected_proposed": true,
   "latency_proposed_s": 360,
-  "collateral": [],
-  "verdict": "gap_confirmed"
+  "collateral": [
+   "Re8chScrapeTargetDown"
+  ],
+  "verdict": "ok"
  },
  {
   "id": "http-5xx-outage",
@@ -270,7 +264,6 @@
   "deadline_s": 1200,
   "first_fire_s": {
    "Re8chAlertingWatchdog": 0,
-   "SirenNodeConditionAbsent": 0,
    "SirenErrorBudgetBurnFast": 120,
    "Re8chApplicationHighErrorRatio": 720
   },
@@ -290,7 +283,6 @@
   "onset_s": 22200,
   "deadline_s": 3600,
   "first_fire_s": {
-   "SirenNodeConditionAbsent": 0,
    "Re8chAlertingWatchdog": 0,
    "SirenErrorBudgetBurnFast": 2640
   },
@@ -310,7 +302,6 @@
   "onset_s": 4200,
   "deadline_s": 3600,
   "first_fire_s": {
-   "SirenNodeConditionAbsent": 0,
    "Re8chAlertingWatchdog": 0,
    "SirenErrorBudgetBurnFast": 120
   },
@@ -331,7 +322,6 @@
   "deadline_s": 300,
   "first_fire_s": {
    "Re8chAlertingWatchdog": 0,
-   "SirenNodeConditionAbsent": 0,
    "Re8chAlertmanagerNotificationFailures": 240
   },
   "detected_current": true,
@@ -344,42 +334,40 @@
  {
   "id": "vmalert-remotewrite-failing",
   "title": "vmalert remoteWrite 失败，recording 全部丢弃（真实：URL 多拼一次 /api/v1/write）",
-  "status": "known_gap",
-  "expect_alert": null,
-  "proposed_alert": "SirenVmalertRemoteWriteFailing",
+  "status": "covered",
+  "expect_alert": "Re8chVmalertRemoteWriteFailing",
+  "proposed_alert": null,
   "onset_s": 300,
   "deadline_s": 900,
   "first_fire_s": {
-   "SirenNodeConditionAbsent": 0,
    "Re8chAlertingWatchdog": 0,
-   "SirenVmalertRemoteWriteFailing": 420
+   "Re8chVmalertRemoteWriteFailing": 420
   },
-  "detected_current": false,
-  "latency_current_s": null,
+  "detected_current": true,
+  "latency_current_s": 420,
   "detected_proposed": true,
   "latency_proposed_s": 420,
   "collateral": [],
-  "verdict": "gap_confirmed"
+  "verdict": "ok"
  },
  {
   "id": "vmalert-rule-eval-errors",
   "title": "告警规则本身求值报错（数据源不可达、表达式错误）",
-  "status": "known_gap",
-  "expect_alert": null,
-  "proposed_alert": "SirenVmalertRuleEvaluationFailing",
+  "status": "covered",
+  "expect_alert": "Re8chVmalertRuleEvaluationFailing",
+  "proposed_alert": null,
   "onset_s": 300,
   "deadline_s": 900,
   "first_fire_s": {
    "Re8chAlertingWatchdog": 0,
-   "SirenNodeConditionAbsent": 0,
-   "SirenVmalertRuleEvaluationFailing": 420
+   "Re8chVmalertRuleEvaluationFailing": 420
   },
-  "detected_current": false,
-  "latency_current_s": null,
+  "detected_current": true,
+  "latency_current_s": 420,
   "detected_proposed": true,
   "latency_proposed_s": 420,
   "collateral": [],
-  "verdict": "gap_confirmed"
+  "verdict": "ok"
  },
  {
   "id": "failed-pods-accumulating",
@@ -390,7 +378,6 @@
   "onset_s": 300,
   "deadline_s": 1800,
   "first_fire_s": {
-   "SirenNodeConditionAbsent": 0,
    "Re8chAlertingWatchdog": 0,
    "SirenTerminatedPodsAccumulating": 960
   },
