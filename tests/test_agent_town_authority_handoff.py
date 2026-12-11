@@ -20,4 +20,13 @@ def test_manual_publisher_rejects_supervisor_contract():
         "--contract", "contracts/observability-chart-birfucate-metering-agent-town-supervisor.yaml"],
         cwd=ROOT, capture_output=True, text=True)
     assert result.returncode != 0
-    assert "handed off to agent-runtime exact authority" in result.stderr
+    assert "handed off to independent product authority" in result.stderr
+
+
+def test_biziops_metering_handoff_fences_old_writer():
+    name = 'observability-chart-birfucate-metering'
+    assert name in profile.WRITE_FENCED
+    assert all(entry['release-id'] != name for entry in profile.replay_matrix())
+    result = subprocess.run([sys.executable, str(ROOT / 'operations/releases/profile.py'),
+        '--contract', 'contracts/' + name + '.yaml'], cwd=ROOT, capture_output=True, text=True)
+    assert result.returncode != 0
