@@ -333,7 +333,7 @@ jobs:
           cp "$RUNNER_TEMP/result.json" static-release-result.json
           exit "$executor_status"
           RE8CH_WRITER_BODY
-          python operations/releases/shared_writer.py --contract "$CONTRACT" "$RUNNER_TEMP/shared-writer-body.sh"
+          python operations/releases/shared_writer.py --contract "$CONTRACT" "$RUNNER_TEMP/shared-writer-body.sh" --result "$RUNNER_TEMP/result.json"
       - name: Observe runtime health (read-only)
         if: always()
         run: python operations/releases/observe_runtime.py
