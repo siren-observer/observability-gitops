@@ -28,10 +28,15 @@ def test_chart_runtime_contains_no_secret_rbac_or_cluster_authority():
     assert sum(r['objects'] for r in releases)==34
 
     replay_releases={item['release-id'] for item in profile.replay_matrix()}
-    assert 'observability-chart-birfucate-metering-postgresql-provider' in replay_releases
-    assert 'observability-chart-birfucate-metering-tenant-infrastructure' not in replay_releases
+    assert replay_releases.isdisjoint(RETIRED)
+    retired_roles = {
+        obj['metadata']['name']: obj['rules'] for obj in access
+        if obj['kind'] == 'Role' and obj['metadata']['name'] in RETIRED
+    }
+    assert retired_roles.keys() == RETIRED
+    for rules in retired_roles.values():
+        assert rules and all(rule['verbs'] == ['get'] for rule in rules)
     assert 'observability-chart-birfucate-metering-agent-federation' in replay_releases
-    assert 'observability-chart-birfucate-metering-agent-town-supervisor' not in replay_releases
 
 def test_changed_chart_values_require_new_locked_render(tmp_path,monkeypatch):
     name='observability-chart-incidentrelay'
@@ -81,6 +86,7 @@ RETIRED = {
     'observability-chart-birfucate-metering',
     'observability-chart-birfucate-metering-tenant-infrastructure',
     'observability-chart-birfucate-metering-agent-town-supervisor',
+    'observability-chart-birfucate-metering-postgresql-provider',
 }
 
 
