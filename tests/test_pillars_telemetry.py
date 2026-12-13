@@ -42,3 +42,20 @@ def test_discover_embedded_envoy_once_per_agent():
                    "server_uptime"):
         assert re.fullmatch(keep["regex"], "envoy_" + metric)
     assert not re.fullmatch(keep["regex"], "envoy_cluster_upstream_rq_time_bucket")
+
+
+def test_envoy_filters_raw_stats_before_transfer():
+    endpoint, = scrape("clusters/re8ch")["podMetricsEndpoints"]
+    assert (endpoint["scrapeTimeout"], endpoint["interval"]) == ("20s", "30s")
+    pattern, = endpoint["params"]["filter"]
+    for name in ("server.uptime", "server.live", "http.ingress.downstream_rq_total",
+                 "http.ingress.downstream_rq_completed", "http.ingress.downstream_rq_5xx",
+                 "http.ingress.downstream_cx_rx_bytes_total",
+                 "tcp.example.org.downstream_cx_tx_bytes_total",
+                 "listener.192.0.2.1_443.downstream_cx_total",
+                 "listener.[::1]_443.downstream_cx_active"):
+        assert re.search(pattern, name)
+    for name in ("cluster.backend.upstream_rq_time",
+                 "listener.192.0.2.1_443.worker_1.downstream_cx_total",
+                 "http.ingress.downstream_rq_time", "server.memory_allocated"):
+        assert not re.search(pattern, name)

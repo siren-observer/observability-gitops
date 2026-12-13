@@ -4601,6 +4601,9 @@ spec:
       regex: envoy_(http_downstream_(cx_(rx|tx)_bytes_total|rq_(total|completed|[1-5]xx))|tcp_.+_downstream_cx_(rx|tx)_bytes_total|listener_downstream_cx_(rx_bytes_total|total|active)|server_(live|uptime))
       sourceLabels:
       - __name__
+    params:
+      filter:
+      - '^(server[.](uptime|live)|(http|tcp)[.].*[.]downstream_cx_(rx|tx)_bytes_total|http[.].*[.]downstream_rq_(total|completed|[1-5]xx)|listener[.][0-9a-fA-F.:_\[\]-]+[.]downstream_cx_(rx_bytes_total|total|active))$'
     path: /metrics
     port: health
     relabelConfigs:
@@ -4618,7 +4621,7 @@ spec:
       targetLabel: service
     - replacement: network
       targetLabel: signal_domain
-    scrapeTimeout: 10s
+    scrapeTimeout: 20s
   selector:
     matchLabels:
       k8s-app: cilium
