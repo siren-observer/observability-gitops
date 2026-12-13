@@ -605,18 +605,17 @@ data:
     $__all\"}}]},\"time\":{\"from\":\"now-6h\",\"to\":\"now\"},\"title\":\"RE8CH Network\"\
     ,\"uid\":\"re8ch-network\",\"version\":1}\n"
   re8ch-stateful.json: '{"annotations":{"list":[]},"editable":true,"panels":[{"id":1,"title":"PostgreSQL
-    instances up","type":"stat","gridPos":{"h":4,"w":6,"x":0,"y":0},"targets":[{"refId":"A","expr":"sum(pg_up)"}]},{"id":2,"title":"Replication
-    lag max","type":"stat","gridPos":{"h":4,"w":6,"x":6,"y":0},"targets":[{"refId":"A","expr":"max(pg_repl_replay_lag)"}]},{"id":3,"title":"Unavailable
+    instances up","type":"stat","gridPos":{"h":4,"w":6,"x":0,"y":0},"targets":[{"refId":"A","expr":"sum(pg_up)"}]},{"id":2,"title":"Patroni
+    running primaries","type":"stat","gridPos":{"h":4,"w":6,"x":6,"y":0},"targets":[{"refId":"A","expr":"sum(patroni_primary * on (job, instance) patroni_postgres_running)"}]},{"id":3,"title":"Unavailable
     StatefulSet replicas","type":"stat","gridPos":{"h":4,"w":6,"x":12,"y":0},"targets":[{"refId":"A","expr":"sum(clamp_min(kube_statefulset_replicas-kube_statefulset_status_replicas_ready,0))"}]},{"id":4,"title":"Stateful
     PVCs over 85%","type":"stat","gridPos":{"h":4,"w":6,"x":18,"y":0},"targets":[{"refId":"A","expr":"count((kubelet_volume_stats_used_bytes
     / clamp_min(kubelet_volume_stats_capacity_bytes,1)) > 0.85) or vector(0)"}]},{"id":5,"title":"PostgreSQL
     transactions","type":"timeseries","gridPos":{"h":9,"w":12,"x":0,"y":4},"targets":[{"refId":"A","expr":"sum
-    by (ins) (rate(pg_db_xact_commit[5m]))","legendFormat":"commit {{ins}}"},{"refId":"B","expr":"sum
-    by (ins) (rate(pg_db_xact_rollback[5m]))","legendFormat":"rollback {{ins}}"}]},{"id":6,"title":"Database
+    by (instance) (rate(pg_db_xact_commit[5m]))","legendFormat":"commit {{instance}}"},{"refId":"B","expr":"sum
+    by (instance) (rate(pg_db_xact_rollback[5m]))","legendFormat":"rollback {{instance}}"}]},{"id":6,"title":"Database
     connections","type":"timeseries","gridPos":{"h":9,"w":12,"x":12,"y":4},"targets":[{"refId":"A","expr":"sum
-    by (ins,state) (pg_activity_count)","legendFormat":"{{ins}} {{state}}"}]},{"id":7,"title":"Replication
-    lag by instance","type":"timeseries","gridPos":{"h":9,"w":12,"x":0,"y":13},"targets":[{"refId":"A","expr":"pg_repl_replay_lag","legendFormat":"{{ins}}
-    {{application_name}}"}]},{"id":8,"title":"Stateful workload placement and readiness","type":"table","gridPos":{"h":9,"w":12,"x":12,"y":13},"targets":[{"refId":"A","expr":"kube_statefulset_status_replicas_ready","format":"table","instant":true},{"refId":"B","expr":"kubelet_volume_stats_used_bytes
+    by (instance,state) (pg_activity_count)","legendFormat":"{{instance}} {{state}}"}]},{"id":7,"title":"Replication
+    lag by instance","type":"timeseries","gridPos":{"h":9,"w":12,"x":0,"y":13},"targets":[{"refId":"A","expr":"pg_lag and on (job, instance) pg_is_in_recovery == 1","legendFormat":"{{instance}}"}]},{"id":8,"title":"Stateful workload placement and readiness","type":"table","gridPos":{"h":9,"w":12,"x":12,"y":13},"targets":[{"refId":"A","expr":"kube_statefulset_status_replicas_ready","format":"table","instant":true},{"refId":"B","expr":"kubelet_volume_stats_used_bytes
     / clamp_min(kubelet_volume_stats_capacity_bytes,1)","format":"table","instant":true}]}],"refresh":"1m","schemaVersion":41,"tags":["re8ch","stateful","pigsty","postgresql"],"time":{"from":"now-24h","to":"now"},"title":"RE8CH
     Stateful workloads","uid":"re8ch-stateful","version":1}
 
@@ -4925,11 +4924,13 @@ spec:
     rules:
     - alert: Re8chPostgreSQLExporterDown
       annotations:
-        description: PostgreSQL instance {{ $labels.ins }} on {{ $labels.ip }} is
-          not reporting healthy metrics.
+        description: PostgreSQL instance {{ $labels.instance }} is down or missing its health signal.
         runbook_url: https://github.com/Vonng/pigsty
         summary: Pigsty PostgreSQL instance or exporter is unhealthy
-      expr: pg_up == 0 or pg_exporter_last_scrape_error != 0
+      expr: >-
+        pg_up == 0 or
+        (up{job="pigsty-pg-re8ch-exporters",endpoint="metrics-pg"}
+        unless on (job, instance) pg_up)
       for: 5m
       labels:
         alert_layer: prometheus
@@ -4939,12 +4940,45 @@ spec:
         severity: critical
         signal_domain: stateful
         tier: critical
+    - alert: Re8chPatroniPostgresUnavailable
+      annotations:
+        description: Patroni is not reporting a running PostgreSQL instance on {{ $labels.instance }}.
+        runbook_url: https://github.com/Vonng/pigsty
+        summary: Patroni reports a stopped instance or incomplete metrics
+      expr: >-
+        patroni_postgres_running{job="pigsty-pg-re8ch-exporters"} != 1 or
+        (up{job="pigsty-pg-re8ch-exporters",endpoint="metrics-patroni"} == 1
+        unless on (job, instance) patroni_postgres_running)
+      for: 5m
+      labels:
+        alert_layer: prometheus
+        owner: platform-data
+        policy_id: platform-default
+        service: pigsty-postgresql
+        severity: warning
+        signal_domain: stateful
+        tier: high
+    - alert: Re8chPostgreSQLScrapeErrors
+      annotations:
+        description: PostgreSQL exporter {{ $labels.instance }} reported scrape errors.
+        runbook_url: https://github.com/Vonng/pigsty
+        summary: Pigsty SQL metrics may be incomplete
+      expr: increase(pg_exporter_scrape_error_count[10m]) > 0
+      for: 5m
+      labels:
+        alert_layer: prometheus
+        owner: platform-data
+        policy_id: platform-default
+        service: pigsty-postgresql
+        severity: warning
+        signal_domain: stateful
+        tier: high
     - alert: Re8chPostgreSQLReplicationLag
       annotations:
-        description: Instance {{ $labels.ins }} replication lag is {{ $value }} seconds.
+        description: Instance {{ $labels.instance }} replication lag is {{ $value }} seconds.
         runbook_url: https://github.com/Vonng/pigsty
         summary: PostgreSQL replication lag exceeds five minutes
-      expr: pg_replication_lag > 300
+      expr: pg_lag > 300 and on (job, instance) pg_is_in_recovery == 1
       for: 10m
       labels:
         alert_layer: prometheus
@@ -5467,6 +5501,13 @@ spec:
     scrapeTimeout: 20s
   - interval: 60s
     port: metrics-patroni
+    # Only Patroni moved its REST listener to Advanced Fabric.
+    relabelConfigs:
+    - sourceLabels:
+      - __address__
+      regex: 10\.181\.22\.128:8008
+      targetLabel: __address__
+      replacement: 10.250.0.128:8008
     scrapeTimeout: 20s
   - interval: 60s
     port: metrics-haproxy
