@@ -99,7 +99,7 @@ def test_native_reconcile_requires_matching_complete_inventory_and_keeps_origina
     contract = {'metadata': {'name': release}, 'spec': {'target': {'cluster': 're8ch'},
                 'inventory': {'digest': inventory_digest}, 'provenance': {'repository': m.REPOSITORY,
                 'workflow': observe.WORKFLOW, 'ref': 'refs/heads/main'}}}
-    monkeypatch.setattr(observe.yaml, 'safe_load', lambda _: contract)
+    monkeypatch.setattr(observe, 'contract_for', lambda _: contract)
     run = {'run_started_at': '2026-12-03T12:00:00Z', 'updated_at': '2026-12-03T12:01:00Z'}
     result = {'apiVersion': 'delivery.re8ch.com/release-result/v1alpha1',
               'operationId': 'c46457b2-3453-45d2-93e7-47ce5540e555', 'releaseId': release,
@@ -108,15 +108,15 @@ def test_native_reconcile_requires_matching_complete_inventory_and_keeps_origina
               'startedAt': run['run_started_at'], 'finishedAt': '2026-12-03T12:00:30Z',
               'outcome': 'applied', 'health': {'status': 'unknown', 'reason': 'not public'},
               'application': {'status': 'complete', 'attemptedInventory': inventory, 'appliedInventory': inventory}}
-    claim = observe.qualify(run, result, SHA, TODAY)
+    claim = observe.qualify(run, result, SHA, m.REPOSITORY)
     assert claim == receipt('reconcile', 'applied', '2026-12-03')
     assert m.status(claim, 're8ch', 'reconcile', SHA, TODAY)[1]['state'] == 'stale'
     for change in [{'outcome': 'healthy'}, {'observedDigest': digest(b'other')},
                    {'inventoryDigest': digest(b'other')}, {'finishedAt': '2026-12-04T00:00:00Z'},
                    {'application': {**result['application'], 'appliedInventory': []}}]:
-        assert observe.qualify(run, {**result, **change}, SHA, TODAY) is None
+        assert observe.qualify(run, {**result, **change}, SHA, m.REPOSITORY) is None
     contract['spec']['target']['cluster'] = 'other'
-    assert observe.qualify(run, result, SHA, TODAY) is None
+    assert observe.qualify(run, result, SHA, m.REPOSITORY) is None
 
 
 def test_latest_native_result_never_reuses_legacy_failed_or_older_runs():
@@ -127,8 +127,49 @@ def test_latest_native_result_never_reuses_legacy_failed_or_older_runs():
            'conclusion': 'success', 'run_attempt': 1, 'id': 42}
     for change in [{'head_sha': 'b' * 40}, {'path': '.github/workflows/observability-metering-reconcile.yml'},
                    {'head_repository': {'full_name': 'another/repo'}}, {'conclusion': 'failure'}, {'run_attempt': 2}]:
-        with patch.object(observe, 'github', return_value={'workflow_runs': [{**run, **change}, run]}) as call:
-            assert observe.latest(SHA, TODAY) is None
+        with patch.object(m, 'github', return_value={'workflow_runs': [{**run, **change}, run]}) as call:
+            assert m.latest_reconcile(SHA, TODAY) is None
             assert call.call_count == 1
-    with patch.object(observe, 'github', side_effect=[{'workflow_runs': [run]}, {'artifacts': []}]):
-        assert observe.latest(SHA, TODAY) is None
+    with patch.object(m, 'github', side_effect=[{'workflow_runs': [run]}, {'artifacts': []}]):
+        assert m.latest_reconcile(SHA, TODAY) is None
+
+
+def test_reconcile_receipt_archive_binding_and_no_fallback(monkeypatch, tmp_path):
+    import io
+    import zipfile
+
+    monkeypatch.setenv('GITHUB_SHA', SHA)
+    monkeypatch.setenv('GITHUB_TOKEN', 'synthetic')
+    run = {'head_branch': 'main', 'head_repository': {'full_name': m.REPOSITORY}, 'head_sha': SHA,
+           'path': m.observe.WORKFLOW, 'event': 'workflow_dispatch', 'status': 'completed',
+           'conclusion': 'success', 'run_attempt': 1, 'id': 42}
+    raw = io.BytesIO()
+    with zipfile.ZipFile(raw, 'w') as archive:
+        archive.writestr('static-release-result.json', '{"private": "example"}')
+    artifact = {'id': 123, 'name': 'static-release-result-42', 'expired': False,
+                'workflow_run': {'id': 42, 'head_sha': SHA}, 'digest': m.observe.digest(raw.getvalue())}
+    claim = receipt('reconcile', 'applied')
+    catalog = json.loads((ROOT / 'customers/customers.json').read_text())
+    for valid in [True, False]:
+        raw.seek(0)
+        if not valid:
+            artifact['digest'] = m.observe.digest(b'different')
+        with patch.object(m, 'latest_receipts', return_value=({'re8ch-reconcile.json': claim}, 'b' * 40, 'observer')), \
+                patch.object(m, 'github', side_effect=[{'workflow_runs': [run]}, {'artifacts': [artifact]}]), \
+                patch.object(m.urllib.request, 'build_opener') as opener, \
+                patch.object(m.observe, 'qualify', return_value=claim) as qualify:
+            opener.return_value.open.return_value.__enter__.return_value = raw
+            receipts, revision, reason = m.customer_evidence(catalog, TODAY)
+            assert qualify.call_count == int(valid)
+            assert receipts == ({'re8ch-reconcile.json': claim} if valid else {})
+            m.render(tmp_path, receipts, revision, TODAY, reason, reconcile_revision=SHA)
+            summary = json.loads((tmp_path / 'index.json').read_text())
+            assert summary['customers'][0]['tracks'][1]['state'] == ('applied' if valid else 'unknown')
+            assert 'private' not in json.dumps(summary)
+
+
+def test_reviewed_native_contracts_are_readable_on_pages_runner():
+    for name in m.observe.SCOPES:
+        contract = m.observe.contract_for(name)
+        assert contract['metadata']['name'] == name
+        assert contract['spec']['target']['cluster'] == 're8ch'

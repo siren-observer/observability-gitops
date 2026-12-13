@@ -13,6 +13,11 @@ import urllib.parse
 import urllib.request
 import zipfile
 
+if __name__ == '__main__':
+    import observe
+else:
+    from operations.customers import observe
+
 ROOT = Path(__file__).resolve().parents[2]
 REPOSITORY = 'siren-observer/observability-gitops'
 TRACKS = {
@@ -121,7 +126,54 @@ def latest_receipts(workflow, customers):
         return {}, '', 'Native customer evidence unavailable'
 
 
-def render(output, receipts, source_revision, today, reason):
+def latest_reconcile(revision, today):
+    runs = github('/actions/workflows/static-release.yml/runs?branch=main&per_page=1')['workflow_runs']
+    if not runs:
+        return None
+    run = runs[0]
+    if (run['head_branch'] != 'main' or run['head_repository']['full_name'] != REPOSITORY
+            or run['head_sha'] != revision or run['path'] != observe.WORKFLOW or run['event'] != 'workflow_dispatch'
+            or run['status'] != 'completed' or run['conclusion'] != 'success' or run['run_attempt'] != 1):
+        return None
+    run_id = run['id']
+    artifacts = github(f'/actions/runs/{run_id}/artifacts')['artifacts']
+    matches = [a for a in artifacts if a['name'] == f'static-release-result-{run_id}']
+    if len(matches) != 1 or matches[0]['expired']:
+        return None
+    artifact = matches[0]
+    if artifact['workflow_run']['id'] != run_id or artifact['workflow_run']['head_sha'] != revision:
+        return None
+    url = f"https://api.github.com/repos/{REPOSITORY}/actions/artifacts/{int(artifact['id'])}/zip"
+    request = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + os.environ['GITHUB_TOKEN']})
+    with urllib.request.build_opener(ArtifactRedirect()).open(request, timeout=30) as response:
+        raw = response.read(65537)
+    if len(raw) > 65536 or observe.digest(raw) != artifact['digest']:
+        return None
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        if archive.namelist() != ['static-release-result.json'] or archive.infolist()[0].file_size > 65536:
+            return None
+        result = json.loads(archive.read('static-release-result.json'))
+        claim = observe.qualify(run, result, revision, REPOSITORY)
+        return validate(claim, 're8ch', 'reconcile', revision, today) if claim else None
+
+
+def customer_evidence(catalog, today):
+    receipts, revision, reason = latest_receipts(catalog['receiptWorkflow'], [c['id'] for c in catalog['customers']])
+    # This track has exactly one authority. Never revive an older claim on failure.
+    receipts.pop('re8ch-reconcile.json', None)
+    source = os.environ.get('GITHUB_SHA', '')
+    try:
+        claim = latest_reconcile(source, today)
+    except Exception:
+        # Never expose exception details from a native witness or signed redirect.
+        claim = None
+    if claim:
+        receipts['re8ch-reconcile.json'] = claim
+        reason = 'Scoped native evidence available'
+    return receipts, revision, reason
+
+
+def render(output, receipts, source_revision, today, reason, *, reconcile_revision=None):
     catalog = json.loads((ROOT / 'customers/customers.json').read_text())
     output.mkdir(parents=True, exist_ok=True)
     summary = {'schemaVersion': 1, 'product': 'siren', 'evidenceStatus': reason, 'customers': []}
@@ -129,7 +181,8 @@ def render(output, receipts, source_revision, today, reason):
         item = {'id': customer['id'], 'name': customer['name'], 'relationship': 'customer', 'tracks': []}
         for track in TRACKS:
             key = f"{customer['id']}-{track}.json"
-            badge, details = status(receipts.get(key), customer['id'], track, source_revision, today)
+            revision = reconcile_revision if key == 're8ch-reconcile.json' and reconcile_revision else source_revision
+            badge, details = status(receipts.get(key), customer['id'], track, revision, today)
             (output / key).write_text(json.dumps(badge, sort_keys=True) + '\n')
             item['tracks'].append(details)
         summary['customers'].append(item)
@@ -141,8 +194,9 @@ def main():
     p.add_argument('--out', type=Path, required=True)
     a = p.parse_args()
     catalog = json.loads((ROOT / 'customers/customers.json').read_text())
-    receipts, revision, reason = latest_receipts(catalog['receiptWorkflow'], [c['id'] for c in catalog['customers']])
-    render(a.out, receipts, revision, dt.datetime.now(dt.timezone.utc).date(), reason)
+    today = dt.datetime.now(dt.timezone.utc).date()
+    receipts, revision, reason = customer_evidence(catalog, today)
+    render(a.out, receipts, revision, today, reason, reconcile_revision=os.environ.get('GITHUB_SHA'))
 
 
 if __name__ == '__main__':
