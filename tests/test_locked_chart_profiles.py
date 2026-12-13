@@ -71,9 +71,16 @@ def test_broker_forward_promotion_isolated_and_exact_takeover():
     profile.validate_contract(ROOT/'contracts'/f'{name}.yaml')
 
 
-@pytest.mark.parametrize('retired', ['observability-chart-birfucate-metering-tenant-infrastructure', 'observability-chart-birfucate-metering-agent-town-supervisor'])
+RETIRED = {
+    'observability-chart-birfucate-metering',
+    'observability-chart-birfucate-metering-tenant-infrastructure',
+    'observability-chart-birfucate-metering-agent-town-supervisor',
+}
+
+
+@pytest.mark.parametrize('retired', sorted(RETIRED))
 def test_handed_off_releases_are_excluded_and_direct_publication_rejects(retired):
-    assert profile.WRITE_FENCED=={'observability-chart-birfucate-metering-tenant-infrastructure', 'observability-chart-birfucate-metering-agent-town-supervisor'}
+    assert profile.WRITE_FENCED == RETIRED
     actual={item['release-id'] for item in profile.replay_matrix()}
     expected={path.stem for path in (ROOT/'contracts').glob('observability-*.yaml')} - profile.WRITE_FENCED
     assert actual==expected
@@ -81,5 +88,5 @@ def test_handed_off_releases_are_excluded_and_direct_publication_rejects(retired
     result=subprocess.run([sys.executable,str(ROOT/'operations/releases/profile.py'),
                            '--contract',str(ROOT/'contracts'/f'{retired}.yaml')],
                           capture_output=True,text=True)
-    assert result.returncode!=0 and 'handed off to agent-runtime exact authority' in result.stderr
+    assert result.returncode!=0 and 'handed off to independent product authority' in result.stderr
     assert result.stdout==''
