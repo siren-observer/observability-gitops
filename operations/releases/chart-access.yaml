@@ -266,8 +266,6 @@ rules:
   - postgresql-provider
   verbs:
   - get
-  - patch
-  - update
 - apiGroups:
   - ''
   resources:
@@ -276,8 +274,6 @@ rules:
   - ssa-state-observability-chart-birfucate-metering-pos-b1c782e3c9
   verbs:
   - get
-  - patch
-  - update
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding

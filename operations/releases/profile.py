@@ -24,10 +24,14 @@ REPLAY_ENVIRONMENT = "release-reconciler-observability-metering"
 REPLAY_AUDIENCE = "https://kube-api.re8ch.com/release-reconciler-observability-metering"
 
 
-# The exact Agent GitOps release owns this runtime now. Preserve the historical
-# artifact and role declarations, but never publish/replay this former writer.
-WRITE_FENCED = {"observability-chart-birfucate-metering", "observability-chart-birfucate-metering-tenant-infrastructure",
-                "observability-chart-birfucate-metering-agent-town-supervisor"}
+# Retain historical inventories for audit. Their current product owners are
+# the only writers, including 8i for the separately packaged PostgreSQL provider.
+WRITE_FENCED = {
+    "observability-chart-birfucate-metering",
+    "observability-chart-birfucate-metering-tenant-infrastructure",
+    "observability-chart-birfucate-metering-agent-town-supervisor",
+    "observability-chart-birfucate-metering-postgresql-provider",
+}
 
 
 def sha256(path: Path) -> str:
