@@ -87,3 +87,48 @@ def test_wrong_repository_or_workflow_cannot_supply_native_customer_evidence():
                    {'path': '.github/workflows/other.yml'}]:
         with patch.object(m, 'github', return_value={'workflow_runs': [{**base, **change}]}):
             assert m.latest_receipts('siren-customer-observe.yml', ['re8ch'])[0] == {}
+
+
+def test_native_reconcile_requires_matching_complete_inventory_and_keeps_original_day(monkeypatch):
+    from operations.customers import observe
+    from operations.releases.unified_bundle import canonical, digest
+
+    inventory = ['apps/Deployment/example/component']
+    inventory_digest = digest(canonical(inventory))
+    release = 'observability-domain-grafana'
+    contract = {'metadata': {'name': release}, 'spec': {'target': {'cluster': 're8ch'},
+                'inventory': {'digest': inventory_digest}, 'provenance': {'repository': m.REPOSITORY,
+                'workflow': observe.WORKFLOW, 'ref': 'refs/heads/main'}}}
+    monkeypatch.setattr(observe.yaml, 'safe_load', lambda _: contract)
+    run = {'run_started_at': '2026-12-03T12:00:00Z', 'updated_at': '2026-12-03T12:01:00Z'}
+    result = {'apiVersion': 'delivery.re8ch.com/release-result/v1alpha1',
+              'operationId': 'c46457b2-3453-45d2-93e7-47ce5540e555', 'releaseId': release,
+              'requestDigest': digest(b'request'), 'approvedDigest': digest(b'bundle'),
+              'observedDigest': digest(b'bundle'), 'inventoryDigest': inventory_digest,
+              'startedAt': run['run_started_at'], 'finishedAt': '2026-12-03T12:00:30Z',
+              'outcome': 'applied', 'health': {'status': 'unknown', 'reason': 'not public'},
+              'application': {'status': 'complete', 'attemptedInventory': inventory, 'appliedInventory': inventory}}
+    claim = observe.qualify(run, result, SHA, TODAY)
+    assert claim == receipt('reconcile', 'applied', '2026-12-03')
+    assert m.status(claim, 're8ch', 'reconcile', SHA, TODAY)[1]['state'] == 'stale'
+    for change in [{'outcome': 'healthy'}, {'observedDigest': digest(b'other')},
+                   {'inventoryDigest': digest(b'other')}, {'finishedAt': '2026-12-04T00:00:00Z'},
+                   {'application': {**result['application'], 'appliedInventory': []}}]:
+        assert observe.qualify(run, {**result, **change}, SHA, TODAY) is None
+    contract['spec']['target']['cluster'] = 'other'
+    assert observe.qualify(run, result, SHA, TODAY) is None
+
+
+def test_latest_native_result_never_reuses_legacy_failed_or_older_runs():
+    from operations.customers import observe
+
+    run = {'head_branch': 'main', 'head_repository': {'full_name': m.REPOSITORY}, 'head_sha': SHA,
+           'path': observe.WORKFLOW, 'event': 'workflow_dispatch', 'status': 'completed',
+           'conclusion': 'success', 'run_attempt': 1, 'id': 42}
+    for change in [{'head_sha': 'b' * 40}, {'path': '.github/workflows/observability-metering-reconcile.yml'},
+                   {'head_repository': {'full_name': 'another/repo'}}, {'conclusion': 'failure'}, {'run_attempt': 2}]:
+        with patch.object(observe, 'github', return_value={'workflow_runs': [{**run, **change}, run]}) as call:
+            assert observe.latest(SHA, TODAY) is None
+            assert call.call_count == 1
+    with patch.object(observe, 'github', side_effect=[{'workflow_runs': [run]}, {'artifacts': []}]):
+        assert observe.latest(SHA, TODAY) is None
