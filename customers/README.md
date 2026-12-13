@@ -19,7 +19,19 @@ positive message includes its exact component scope, never a whole-product claim
 
 ## Producer boundary
 
-The renderer accepts only the latest main-branch run of this repository's
+The Re8ch reconcile track reads the latest main-branch run of this repository's
+`.github/workflows/static-release.yml` through the Pages Actions-read identity.
+It accepts a single native executor result for a reviewed component contract
+at the Pages revision or a revision with matching Git objects for that contract,
+its rendered release, executor, workflow, local actions and schemas. The original
+source SHA and UTC day survive unrelated changes. It verifies the repository, run,
+artifact digest, target, approved and observed bundle digests, complete applied
+inventory and contract inventory digest. Only the matched component scope and
+original UTC completion day are projected. Missing results, dry runs, retries,
+legacy delivery, unrelated releases and failed runs leave this track unknown.
+This receipt says nothing about installation, health or functional access.
+
+For all other tracks the renderer accepts only the latest main-branch run of
 `.github/workflows/siren-customer-observe.yml`. Its workflow display name is
 `siren-customer-observe`; a trusted native producer will supply the artifact
 `siren-customer-status`. The Pages workflow cannot read the cluster or write
@@ -41,8 +53,7 @@ republished. Missing tracks stay unknown. Claims older than one UTC day become
 stale. A failed or incomplete latest producer replaces older green evidence
 with unknown; it never revives the previous successful report.
 
-The consumer contract is deployable before a producer exists. Until qualified
-native evidence arrives, all customer tracks remain explicitly unknown. No
+Tracks without qualified native evidence remain explicitly unknown. No
 customer native installer or new cluster writer is introduced by this contract.
 
 ## Published surface
