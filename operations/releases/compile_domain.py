@@ -91,8 +91,8 @@ def compile_outputs():
         if name == 'observability-domain-observability-system':
             # Legacy shared ownership is limited to these two customer objects.
             handoff = {
-                'core/ConfigMap/observability-system/re8ch-observability-dashboards',
-                'operator.victoriametrics.com/VMPodScrape/observability-system/cilium-envoy-gateway',
+                'operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-exporter',
+                'operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-kube-state-metrics',
             }
             auth = contract['spec']['authorization']
             auth['forceConflictObjects'] = sorted(handoff.intersection(auth['forceConflictObjects']))
