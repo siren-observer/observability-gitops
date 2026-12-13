@@ -4539,11 +4539,19 @@ spec:
   - interval: 30s
     metricRelabelConfigs:
     - action: keep
-      regex: envoy_(http_downstream_cx_rx_bytes_total|tcp_.+_downstream_cx_rx_bytes_total|listener_downstream_cx_rx_bytes_total)
+      regex: envoy_(http_downstream_(cx_(rx|tx)_bytes_total|rq_(total|completed|[1-5]xx))|tcp_.+_downstream_cx_(rx|tx)_bytes_total|listener_downstream_cx_(rx_bytes_total|total|active)|server_(live|uptime))
       sourceLabels:
       - __name__
     path: /metrics
+    port: health
     relabelConfigs:
+    - sourceLabels:
+      - __address__
+      regex: (.+):[0-9]+
+      replacement: ${1}:9964
+      targetLabel: __address__
+    - replacement: envoy-metrics
+      targetLabel: endpoint
     - sourceLabels:
       - __meta_kubernetes_pod_node_name
       targetLabel: node
@@ -4552,10 +4560,9 @@ spec:
     - replacement: network
       targetLabel: signal_domain
     scrapeTimeout: 10s
-    targetPort: 9964
   selector:
     matchLabels:
-      k8s-app: cilium-envoy
+      k8s-app: cilium
 ---
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMPodScrape
