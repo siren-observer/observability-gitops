@@ -68,3 +68,5 @@ Current contracts:
 - [Collaboration runtime](operations/releases/COLLABORATION.md)
 - [Cross-organization context](docs/CROSS-ORGANIZATION-CONTEXT.md)
 - [Dynamic tools](docs/RE8CH-TOOLS.md)
+
+[长期产品建设与外部接入验收指标](docs/hybrid-acceptance.zh.md)
