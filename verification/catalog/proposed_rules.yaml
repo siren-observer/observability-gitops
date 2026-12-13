@@ -6,13 +6,6 @@ groups:
   - name: siren.verification.proposed
     interval: 1m
     rules:
-      - alert: SirenNodeReadyDegraded
-        expr: avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[30m]) < 0.8
-        for: 10m
-        labels: {severity: warning, owner: platform-infra, signal_domain: workload-infra}
-        annotations:
-          summary: 'Node {{ $labels.node }} was Ready less than 80% of the last 30m (flapping or down)'
-
       - alert: SirenNodeFilesystemCriticalAnyState
         expr: |
           (node_filesystem_avail_bytes{job="re8ch-node-storage-exporter"} / node_filesystem_size_bytes{job="re8ch-node-storage-exporter"} < 0.05)

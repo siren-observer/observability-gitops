@@ -41,10 +41,21 @@ def test_observation_never_changes_ssa_outcome_or_state(tmp_path, monkeypatch, h
             if health == 'unknown': raise RuntimeError('unavailable API; never expose raw payload')
             return health == 'healthy', 'observed runtime'
     monkeypatch.setattr(observe_runtime, 'Executor', Observer)
-    observe_runtime.observe(tmp_path, contract=contract)
-    result = json.loads((tmp_path/'result.json').read_text())
-    assert result['outcome'] == outcome
-    assert result['health']['status'] == (health if outcome == 'applied' else 'unknown')
-    if outcome == 'failed':
-        assert result['health']['reason'] == 'execution evidence'
+    receipt = (tmp_path/'result.json').read_bytes()
+    monkeypatch.chdir(tmp_path)
+    (tmp_path/'static-release-result.json').write_bytes(receipt)
+    observation = observe_runtime.observe(tmp_path, contract=contract)
+    assert observation['health']['status'] == health
+    assert (tmp_path/'result.json').read_bytes() == receipt
+    assert (tmp_path/'static-release-result.json').read_bytes() == receipt
     assert not (tmp_path/'state').exists()
+
+
+def test_unavailable_observation_is_explicit(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv('RUNNER_TEMP', str(tmp_path))
+    (tmp_path/'operation.json').write_text('{')
+    (tmp_path/'pulled').mkdir()
+    (tmp_path/'pulled/release.bundle').touch()
+    observe_runtime.main()
+    assert 'Readiness remains unknown' in capsys.readouterr().out
+    assert not (tmp_path/'observation.json').exists()

@@ -46,11 +46,9 @@ modes:
     layer: workload-infra
     real_incident: '2026-12-10 muaya-ecs 在 NotReady 与 Ready 之间来回切换'
     signals: [kube_node_status_condition]
-    expect_alert: Re8chNodeInventoryNotReady
-    proposed_alert: SirenNodeReadyDegraded
+    expect_alert: SirenNodeReadyDegraded
     deadline: 30m
-    status: known_gap
-    why: 'for: 5m 需要连续 6 次为真；每 4 分钟恢复 2 分钟就会把 pending 计时器清零，永远不触发'
+    status: covered
     test:
       onset: 10m
       series:
