@@ -11,23 +11,31 @@
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://siren-observer.github.io/observability-gitops/">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"Siren","codeRepository":"https://github.com/siren-observer/observability-gitops","url":"https://siren-observer.github.io/observability-gitops/","publisher":{"@type":"Organization","name":"Siren","url":"https://github.com/siren-observer"}}</script>
-  <style>body{font:16px/1.6 system-ui,sans-serif;max-width:760px;margin:4rem auto;padding:0 1.25rem;color:#172033}a{color:#3157c8}ul{padding-left:1.25rem}.tag{color:#596579}</style>
+  <link rel="stylesheet" href="siren.css">
 </head>
 <body>
-  <p class="tag">Static context · runtime evidence stays in observability</p>
-  <h1>Siren</h1>
-  <p>Independent correlation and notification product built from native Grafana, telemetry, IncidentRelay and Secretary components. Re8ch and Atlantic are customers.</p>
-  <ul>
-    <li><a href="https://github.com/siren-observer/observability-gitops">Repository</a></li>
-    <li><a href="https://github.com/orgs/siren-observer/projects/1">Governance Project</a></li>
-    <li><a href="https://github.com/siren-observer/observability-gitops/issues">Issues</a> and <a href="https://github.com/siren-observer/observability-gitops/pulls">pull requests</a></li>
-    <li><a href="https://github.com/siren-observer/observability-gitops/discussions">Runtime discussions</a> and <a href="https://github.com/siren-observer/observability-gitops/wiki">Wiki</a></li>
-    <li><a href="https://github.com/siren-observer">Siren organization</a></li>
-  </ul>
-  <h2>Customer evidence</h2>
+  <header><strong>Siren</strong><nav aria-label="Primary"><a href="#plans">Installation</a><a href="#evidence">Customer evidence</a><a href="https://github.com/siren-observer/observability-gitops">GitHub ↗</a></nav></header>
+  <main>
+  <h1>Choose your Siren setup</h1>
+  <p>Connect deployment events to metrics, logs and traces, then follow alerts through routing and acknowledgement. Start with an existing observability stack or plan a new one.</p>
+  <div id="plans">
+    <article><h3>Integration</h3><p>Keep your existing infrastructure. Provide authorized access to Grafana, metrics, logs, traces, alerting, IncidentRelay and Secretary.</p><a href="integration.json" download>Download integration plan ↓</a></article>
+    <article><h3>Full stack</h3><p>Review pinned charts and images for a new installation. Supply cluster bootstrap, storage, telemetry resources and a Secretary connection.</p><a href="full-stack.json" download>Download full stack plan ↓</a></article>
+  </div>
+  <h2>Verify the plan before delivery</h2>
+  <p>Each JSON file describes inputs and requirements. Downloading it makes no cluster changes. From a <a href="https://github.com/siren-observer/observability-gitops/tree/914ecc21f8ac95365fde5576f666b702f0d99e42">reviewed checkout</a> with Python and PyYAML, regenerate your plan and compare it with the downloaded file. For a new stack, replace <code>integration</code> with <code>full-stack</code>.</p>
+  <pre><code>python -m operations.releases.install_profile --profile integration &gt; expected.json
+cmp expected.json integration.json</code></pre>
+  <ol>
+    <li>Record the verified plan digest in your customer environment. Bind the target, credentials and storage there. Preserve existing volumes during adoption.</li>
+    <li>Review the <a href="https://github.com/siren-observer/observability-gitops/blob/914ecc21f8ac95365fde5576f666b702f0d99e42/profiles/README.md">profile requirements</a> against your release contract. Use GitHub Actions and the bounded Cloud SSA executor for authorized deployment.</li>
+    <li>Check <a href="https://github.com/siren-observer/observability-gitops/blob/914ecc21f8ac95365fde5576f666b702f0d99e42/docs/native-data-access.md">native data access</a> with a scoped consumer. Verify alert delivery and acknowledgement separately.</li>
+  </ol>
+  <h2 id="evidence">Customer evidence</h2>
   <p>Native installation, native reconcile and live data reads are separate, scoped claims. No evidence means unknown; old evidence becomes stale.</p>
   <div id="customers"></div>
   <p><a href="customer-status/index.json">Public evidence summary</a> · <a href="https://github.com/siren-observer/observability-gitops/blob/main/customers/README.md">Evidence contract</a></p>
+  </main>
   <script>
     const base = 'https://siren-observer.github.io/observability-gitops/customer-status/';
     for (const [id, name] of [['re8ch', 'Re8ch'], ['atlantic', 'Atlantic']]) {
@@ -41,5 +49,13 @@
       document.querySelector('#customers').append(section);
     }
   </script>
+  <footer><h2>Project links</h2>
+  <ul>
+    <li><a href="https://github.com/siren-observer/observability-gitops">Repository</a></li>
+    <li><a href="https://github.com/orgs/siren-observer/projects/1">Governance Project</a></li>
+    <li><a href="https://github.com/siren-observer/observability-gitops/issues">Issues</a> and <a href="https://github.com/siren-observer/observability-gitops/pulls">pull requests</a></li>
+    <li><a href="https://github.com/siren-observer/observability-gitops/discussions">Runtime discussions</a> and <a href="https://github.com/siren-observer/observability-gitops/wiki">Wiki</a></li>
+    <li><a href="https://github.com/siren-observer">Siren organization</a></li>
+  </ul></footer>
 </body>
 </html>
