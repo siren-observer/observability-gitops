@@ -2,8 +2,14 @@ from pathlib import Path
 import json
 import sys
 import shutil
+import subprocess
+
 import pytest
 import yaml
+
+from operations.releases.install_profile import LOCK, compile_profile
+from operations.releases.unified_bundle import canonical, digest
+
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'operations/releases'))
 import profile
@@ -84,9 +90,73 @@ def test_handed_off_releases_are_excluded_and_direct_publication_rejects(retired
     actual={item['release-id'] for item in profile.replay_matrix()}
     expected={path.stem for path in (ROOT/'contracts').glob('observability-*.yaml')} - profile.WRITE_FENCED
     assert actual==expected
-    import subprocess
     result=subprocess.run([sys.executable,str(ROOT/'operations/releases/profile.py'),
                            '--contract',str(ROOT/'contracts'/f'{retired}.yaml')],
                           capture_output=True,text=True)
     assert result.returncode!=0 and 'handed off to independent product authority' in result.stderr
     assert result.stdout==''
+
+
+def test_provider_lock_matches_reviewed_release_inputs():
+    pins = json.loads(LOCK.read_text())
+    for component, suffix in {
+        "victoria-metrics-operator": "chart-victoria-metrics-operator",
+        "opentelemetry-operator": "chart-re8ch-opentelemetry-operator",
+        "kube-state-metrics": "kube-state-metrics",
+        "incidentrelay": "chart-incidentrelay",
+    }.items():
+        contract = ROOT / f"contracts/observability-{suffix}.yaml"
+        source = yaml.safe_load(contract.read_text())["spec"]["source"]
+        assert pins[component] == source["chartOCI"]
+        assert source["revision"] == "helm-oci@" + pins[component].split("@")[1]
+    resources = ROOT / "releases/observability-domain-grafana/resources.yaml"
+    images = {
+        container["image"]
+        for obj in yaml.safe_load_all(resources.read_text())
+        if obj and obj["kind"] == "Deployment"
+        for container in obj["spec"]["template"]["spec"]["containers"]
+    }
+    for component in ("grafana", "grafana-image-renderer", "postgres"):
+        assert pins[component] in images
+
+
+@pytest.mark.parametrize("name", ["full-stack", "integration"])
+def test_portable_plan_excludes_customer_bindings(name):
+    catalog = json.loads((ROOT / "customers/customers.json").read_text())
+    customers = {entry["id"] for entry in catalog["customers"]}
+    assert {"re8ch", "atlantic"} <= customers
+    encoded = subprocess.check_output(
+        [sys.executable, "-m", "operations.releases.install_profile", "--profile", name],
+        cwd=ROOT,
+    )
+    result = json.loads(encoded)
+    assert encoded == canonical(compile_profile(name, json.loads(LOCK.read_text())))
+    assert all(customer.lower() not in encoded.decode().lower() for customer in customers)
+    plan = result["plan"]
+    assert result["planDigest"] == digest(canonical(plan))
+    assert plan["profile"] == name
+    if name == "integration":
+        assert plan["providerInputs"] == {}
+        assert plan["requiredCustomerResources"] == {}
+        assert plan["requiredExternalInterfaces"] == plan["verifyInterfaces"]
+    else:
+        assert plan["providerInputs"] == json.loads(LOCK.read_text())
+        assert plan["requiredExternalInterfaces"] == ["secretary"]
+        resources = ROOT / "releases/observability-domain-observability-system/resources.yaml"
+        kinds = {obj["kind"] for obj in yaml.safe_load_all(resources.read_text()) if obj}
+        required = plan["requiredCustomerResources"]
+        assert set(required) == {"metrics", "logs", "traces", "alerting", "collection"}
+        assert all(group and set(group) <= kinds for group in required.values())
+
+
+def test_install_profile_rejects_unreviewed_scope_and_mutable_inputs():
+    pins = json.loads(LOCK.read_text())
+    with pytest.raises(ValueError, match="unsupported"):
+        compile_profile("custom", pins)
+    with pytest.raises(ValueError, match="inventory"):
+        compile_profile("full-stack", {**pins, "target": "unexpected"})
+    with pytest.raises(ValueError, match="inventory"):
+        compile_profile("full-stack", {})
+    for ref in ("docker.io/grafana/grafana:latest", pins["postgres"], pins["grafana"][:-1]):
+        with pytest.raises(ValueError, match="immutable"):
+            compile_profile("full-stack", {**pins, "grafana": ref})
