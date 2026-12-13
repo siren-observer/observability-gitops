@@ -12,7 +12,7 @@ from unified_bundle import canonical, digest
 def runtime_checks(objects, contract):
     checks = list(contract['spec']['lifecycle'].get('healthChecks', []))
     for obj in objects:
-        if (obj['apiVersion'].startswith('operator.victoriametrics.com/')
+        if (obj['apiVersion'] in {'operator.victoriametrics.com/v1', 'operator.victoriametrics.com/v1beta1'}
                 and obj['kind'] in {'VMCluster', 'VLSingle', 'VTCluster', 'VMAlertmanager', 'VMAlert', 'VMAgent'}):
             checks.append({**object_ref(obj), 'jsonPointer': '/status/updateStatus', 'equals': 'operational'})
     return checks
