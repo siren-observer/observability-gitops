@@ -50,3 +50,23 @@ def test_runtime_profiles_cannot_write_rbac_or_escalate():
         for rule in role['rules']:
             assert 'rbac.authorization.k8s.io' not in rule['apiGroups']
             assert not {'bind','escalate','impersonate'} & set(rule['verbs'])
+
+
+def test_siren_readiness_and_customer_alerts_are_separate():
+    import yaml
+    from observe_runtime import runtime_checks
+    release = 'observability-domain-observability-system'
+    objects = list(yaml.safe_load_all((ROOT/'releases'/release/'resources.yaml').read_text()))
+    contract = yaml.safe_load((ROOT/'contracts'/f'{release}.yaml').read_text())
+    checks = runtime_checks(objects, contract)
+    assert {c['kind'] for c in checks} == {'VMCluster', 'VLSingle', 'VTCluster', 'VMAlertmanager', 'VMAlert', 'VMAgent'}
+    assert all(c['jsonPointer'] == '/status/updateStatus' and c['equals'] == 'operational' for c in checks)
+    groups = next(o['spec']['groups'] for o in objects if o['kind'] == 'VMRule')
+    alerts = {r['alert']: r for g in groups for r in g['rules'] if 'alert' in r}
+    assert alerts['Re8chNodeInventoryNotReady']['labels']['severity'] == 'warning'
+    assert alerts['SirenCoreNodeNotReady']['labels']['severity'] == 'critical'
+    assert alerts['SirenNodeReadyDegraded']['labels']['signal_domain'] == 'customer'
+    assert 'unless' in alerts['SirenUnmatchedMetricsService']['expr']
+    for name in ('SirenPigstyTargetMissing', 'SirenNetworkTargetMissing'):
+        assert 'absent_over_time' in alerts[name]['expr']
+        assert alerts[name]['labels']['signal_domain'] == 'coverage'

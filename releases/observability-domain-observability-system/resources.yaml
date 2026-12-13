@@ -4750,8 +4750,118 @@ spec:
         owner: platform-infra
         policy_id: platform-default
         service: kubernetes-node
+        severity: warning
+        tier: standard
+  - interval: 1m
+    name: siren.customer.coverage
+    rules:
+    - alert: SirenNodeReadyDegraded
+      annotations:
+        summary: Customer node {{ $labels.node }} was ready for less than 80% of the
+          last 30 minutes
+      expr: avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[30m])
+        < 0.8
+      for: 10m
+      labels:
+        owner: platform-infra
+        severity: warning
+        signal_domain: customer
+        tier: standard
+    - alert: SirenCoreNodeNotReady
+      annotations:
+        summary: Customer control or storage node {{ $labels.node }} is not ready
+      expr: (kube_node_status_condition{condition="Ready",status="true"} != 1) and
+        on (cluster, node) (kube_node_role{role=~"control-plane|etcd"} or kube_pod_info{exported_namespace="observability-system",exported_pod=~"(vmstorage-|vtstorage-|vlsingle-|re8ch-grafana-postgresql-).*"})
+      for: 5m
+      labels:
+        owner: platform-infra
         severity: critical
+        signal_domain: customer
         tier: critical
+    - alert: SirenServiceInventoryMissing
+      annotations:
+        summary: Service discovery has no current inventory
+      expr: absent_over_time(kube_service_info{job="re8ch-kube-state-metrics"}[10m])
+      for: 5m
+      labels:
+        owner: platform-observability
+        severity: warning
+        signal_domain: coverage
+        tier: standard
+    - alert: SirenUnmatchedMetricsService
+      annotations:
+        summary: Review {{ $labels.namespace }}/{{ $labels.service }} before enabling
+          collection. No matching service target.
+      expr: max by (cluster, namespace, service) (label_replace(label_replace(kube_service_info{job="re8ch-kube-state-metrics",exported_service=~".*-(metrics|exporter|exporters)",exported_namespace!=""},
+        "namespace", "$1", "exported_namespace", "(.+)"), "service", "$1", "exported_service",
+        "(.+)")) unless on (cluster, namespace, service) up{service!=""}
+      for: 30m
+      labels:
+        owner: platform-observability
+        severity: info
+        signal_domain: coverage
+        tier: standard
+    - alert: SirenPigstyTargetMissing
+      annotations:
+        summary: Pigsty target {{ $labels.endpoint }} is absent
+      expr: absent_over_time(up{job="pigsty-pg-re8ch-exporters",endpoint="metrics-pg"}[10m])
+        or absent_over_time(up{job="pigsty-pg-re8ch-exporters",endpoint="pgbouncer"}[10m])
+        or absent_over_time(up{job="pigsty-pg-re8ch-exporters",endpoint="metrics-patroni"}[10m])
+        or absent_over_time(up{job="pigsty-pg-re8ch-exporters",endpoint="metrics-haproxy"}[10m])
+        or absent_over_time(up{job="pigsty-pg-re8ch-exporters",endpoint="pgbackrest"}[10m])
+      for: 5m
+      labels:
+        owner: platform-observability
+        severity: warning
+        signal_domain: coverage
+        tier: standard
+    - alert: SirenPigstyPayloadMissing
+      annotations:
+        summary: PostgreSQL scrape succeeded without database connection metrics
+      expr: (up{job="pigsty-pg-re8ch-exporters",endpoint="metrics-pg"} == 1) unless
+        on (cluster, job, instance) pg_db_numbackends
+      for: 10m
+      labels:
+        owner: platform-observability
+        severity: warning
+        signal_domain: coverage
+        tier: standard
+    - alert: SirenNetworkPayloadMissing
+      annotations:
+        summary: Network provider {{ $labels.job }} returned no readiness series
+      expr: (up{job=~"advanced-fabric-node-exporter|advanced-fabric-dns"} == 1) unless
+        on (cluster, job, instance) (advanced_fabric_tracking_ready or advanced_fabric_dns_ready)
+      for: 10m
+      labels:
+        owner: platform-observability
+        severity: warning
+        signal_domain: coverage
+        tier: standard
+    - alert: SirenFabricAgentUnobserved
+      annotations:
+        summary: Fabric agent on {{ $labels.node }} has no telemetry
+      expr: max by (cluster, node) (kube_pod_info{exported_namespace="kube-system",created_by_name="advanced-fabric-agent"})
+        unless on (cluster, node) advanced_fabric_tracking_ready
+      for: 10m
+      labels:
+        owner: platform-observability
+        severity: warning
+        signal_domain: coverage
+        tier: standard
+    - alert: SirenNetworkTargetMissing
+      annotations:
+        summary: No active target for network job {{ $labels.job }}
+      expr: absent_over_time(up{job="advanced-fabric-node-exporter"}[10m]) or absent_over_time(up{job="advanced-fabric-dns"}[10m])
+        or absent_over_time(up{job="observability-system/control-dns-reachability"}[10m])
+        or absent_over_time(up{job="observability-system/cilium-agent"}[10m]) or absent_over_time(up{job="observability-system/cilium-envoy-gateway"}[10m])
+        or absent_over_time(up{job="hubble-metrics"}[10m]) or absent_over_time(up{job="toolchain-among-hub"}[10m])
+        or absent_over_time(up{job="toolchain-among-broker"}[10m])
+      for: 5m
+      labels:
+        owner: platform-observability
+        severity: warning
+        signal_domain: coverage
+        tier: standard
   - interval: 1m
     name: re8ch.storage.alerts
     rules:
