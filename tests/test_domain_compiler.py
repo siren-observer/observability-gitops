@@ -70,3 +70,14 @@ def test_siren_readiness_and_customer_alerts_are_separate():
     for name in ('SirenPigstyTargetMissing', 'SirenNetworkTargetMissing'):
         assert 'absent_over_time' in alerts[name]['expr']
         assert alerts[name]['labels']['signal_domain'] == 'coverage'
+
+
+def test_telemetry_takeover_excludes_all_unrelated_objects():
+    import yaml
+    spec = yaml.safe_load((ROOT/'contracts/observability-domain-observability-system.yaml').read_text())['spec']
+    assert spec['authorization']['requireExisting'] is True
+    assert spec['lifecycle']['prune'] is False
+    assert spec['authorization']['forceConflictObjects'] == [
+        'core/ConfigMap/observability-system/re8ch-observability-dashboards',
+        'operator.victoriametrics.com/VMPodScrape/observability-system/cilium-envoy-gateway',
+    ]
