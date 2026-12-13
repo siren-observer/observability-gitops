@@ -5576,6 +5576,23 @@ spec:
       targetLabel: service
     - replacement: finops
       targetLabel: signal_domain
+    metricRelabelConfigs:
+    - action: replace
+      sourceLabels: [exported_namespace]
+      regex: (.+)
+      targetLabel: namespace
+    - action: replace
+      sourceLabels: [exported_pod]
+      regex: (.+)
+      targetLabel: pod
+    - action: replace
+      sourceLabels: [exported_container]
+      regex: (.+)
+      targetLabel: container
+    - action: replace
+      sourceLabels: [exported_node]
+      regex: (.+)
+      targetLabel: node
     scrapeTimeout: 10s
   namespaceSelector:
     matchNames:
@@ -5596,6 +5613,23 @@ spec:
   endpoints:
   - interval: 30s
     port: http
+    metricRelabelConfigs:
+    - action: replace
+      sourceLabels: [exported_namespace]
+      regex: (.+)
+      targetLabel: namespace
+    - action: replace
+      sourceLabels: [exported_pod]
+      regex: (.+)
+      targetLabel: pod
+    - action: replace
+      sourceLabels: [exported_container]
+      regex: (.+)
+      targetLabel: container
+    - action: replace
+      sourceLabels: [exported_node]
+      regex: (.+)
+      targetLabel: node
     scrapeTimeout: 10s
   namespaceSelector:
     matchNames:
