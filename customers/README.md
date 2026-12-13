@@ -22,7 +22,9 @@ positive message includes its exact component scope, never a whole-product claim
 The Re8ch reconcile track reads the latest main-branch run of this repository's
 `.github/workflows/static-release.yml` through the Pages Actions-read identity.
 It accepts a single native executor result for a reviewed component contract
-at the exact Pages source revision. It verifies the workflow, repository, run,
+at the Pages revision or a revision with matching Git objects for that contract,
+its rendered release, executor, workflow, local actions and schemas. The original
+source SHA and UTC day survive unrelated changes. It verifies the repository, run,
 artifact digest, target, approved and observed bundle digests, complete applied
 inventory and contract inventory digest. Only the matched component scope and
 original UTC completion day are projected. Missing results, dry runs, retries,

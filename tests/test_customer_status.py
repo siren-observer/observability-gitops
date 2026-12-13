@@ -125,7 +125,7 @@ def test_latest_native_result_never_reuses_legacy_failed_or_older_runs():
     run = {'head_branch': 'main', 'head_repository': {'full_name': m.REPOSITORY}, 'head_sha': SHA,
            'path': observe.WORKFLOW, 'event': 'workflow_dispatch', 'status': 'completed',
            'conclusion': 'success', 'run_attempt': 1, 'id': 42}
-    for change in [{'head_sha': 'b' * 40}, {'path': '.github/workflows/observability-metering-reconcile.yml'},
+    for change in [{'head_sha': 'invalid'}, {'path': '.github/workflows/observability-metering-reconcile.yml'},
                    {'head_repository': {'full_name': 'another/repo'}}, {'conclusion': 'failure'}, {'run_attempt': 2}]:
         with patch.object(m, 'github', return_value={'workflow_runs': [{**run, **change}, run]}) as call:
             assert m.latest_reconcile(SHA, TODAY) is None
@@ -145,7 +145,7 @@ def test_reconcile_receipt_archive_binding_and_no_fallback(monkeypatch, tmp_path
            'conclusion': 'success', 'run_attempt': 1, 'id': 42}
     raw = io.BytesIO()
     with zipfile.ZipFile(raw, 'w') as archive:
-        archive.writestr('static-release-result.json', '{"private": "example"}')
+        archive.writestr('static-release-result.json', '{"private": "example", "releaseId": "observability-domain-grafana"}')
     artifact = {'id': 123, 'name': 'static-release-result-42', 'expired': False,
                 'workflow_run': {'id': 42, 'head_sha': SHA}, 'digest': m.observe.digest(raw.getvalue())}
     claim = receipt('reconcile', 'applied')
@@ -159,10 +159,10 @@ def test_reconcile_receipt_archive_binding_and_no_fallback(monkeypatch, tmp_path
                 patch.object(m.urllib.request, 'build_opener') as opener, \
                 patch.object(m.observe, 'qualify', return_value=claim) as qualify:
             opener.return_value.open.return_value.__enter__.return_value = raw
-            receipts, revision, reason = m.customer_evidence(catalog, TODAY)
+            receipts, revision, reason, reconcile_revision = m.customer_evidence(catalog, TODAY)
             assert qualify.call_count == int(valid)
             assert receipts == ({'re8ch-reconcile.json': claim} if valid else {})
-            m.render(tmp_path, receipts, revision, TODAY, reason, reconcile_revision=SHA)
+            m.render(tmp_path, receipts, revision, TODAY, reason, reconcile_revision=reconcile_revision)
             summary = json.loads((tmp_path / 'index.json').read_text())
             assert summary['customers'][0]['tracks'][1]['state'] == ('applied' if valid else 'unknown')
             assert 'private' not in json.dumps(summary)
@@ -173,3 +173,18 @@ def test_reviewed_native_contracts_are_readable_on_pages_runner():
         contract = m.observe.contract_for(name)
         assert contract['metadata']['name'] == name
         assert contract['spec']['target']['cluster'] == 're8ch'
+
+
+def test_unrelated_changes_do_not_refresh_or_invalidate_the_original_receipt():
+    release = 'observability-domain-grafana'
+    paths = [m.observe.WORKFLOW, '.github/actions', 'operations/releases', 'schemas',
+             f'contracts/{release}.yaml', f'releases/{release}']
+    tree = [{'path': item, 'sha': SHA} for item in paths]
+    original = {'truncated': False, 'tree': tree}
+    current = {'truncated': False, 'tree': tree + [{'path': 'README.md', 'sha': 'b' * 40}]}
+    with patch.object(m, 'github', side_effect=[original, current]):
+        assert m.unchanged_release(SHA, 'c' * 40, release)
+    for data in [{'truncated': True, 'tree': tree}, {'truncated': False, 'tree': tree[1:]},
+                 {'truncated': False, 'tree': tree[:-1] + [{'path': paths[-1], 'sha': 'd' * 40}]}]:
+        with patch.object(m, 'github', side_effect=[original, data]):
+            assert not m.unchanged_release(SHA, 'c' * 40, release)

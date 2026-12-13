@@ -126,13 +126,33 @@ def latest_receipts(workflow, customers):
         return {}, '', 'Native customer evidence unavailable'
 
 
-def latest_reconcile(revision, today):
+def unchanged_release(source, current, release):
+    if release not in observe.SCOPES:
+        return False
+    if source == current:
+        return True
+    paths = {observe.WORKFLOW, '.github/actions', 'operations/releases', 'schemas',
+             f'contracts/{release}.yaml', f'releases/{release}'}
+
+    def inputs(sha):
+        tree = github(f'/git/trees/{sha}?recursive=1')
+        if tree['truncated']:
+            return {}
+        return {item['path']: item['sha'] for item in tree['tree'] if item['path'] in paths}
+
+    original = inputs(source)
+    return set(original) == paths and original == inputs(current)
+
+
+def latest_reconcile(current, today):
     runs = github('/actions/workflows/static-release.yml/runs?branch=main&per_page=1')['workflow_runs']
     if not runs:
         return None
     run = runs[0]
+    revision = run['head_sha']
     if (run['head_branch'] != 'main' or run['head_repository']['full_name'] != REPOSITORY
-            or run['head_sha'] != revision or run['path'] != observe.WORKFLOW or run['event'] != 'workflow_dispatch'
+            or not all(re.fullmatch('[0-9a-f]{40}', sha) for sha in [revision, current])
+            or run['path'] != observe.WORKFLOW or run['event'] != 'workflow_dispatch'
             or run['status'] != 'completed' or run['conclusion'] != 'success' or run['run_attempt'] != 1):
         return None
     run_id = run['id']
@@ -153,6 +173,8 @@ def latest_reconcile(revision, today):
         if archive.namelist() != ['static-release-result.json'] or archive.infolist()[0].file_size > 65536:
             return None
         result = json.loads(archive.read('static-release-result.json'))
+        if not unchanged_release(revision, current, result.get('releaseId')):
+            return None
         claim = observe.qualify(run, result, revision, REPOSITORY)
         return validate(claim, 're8ch', 'reconcile', revision, today) if claim else None
 
@@ -170,7 +192,7 @@ def customer_evidence(catalog, today):
     if claim:
         receipts['re8ch-reconcile.json'] = claim
         reason = 'Scoped native evidence available'
-    return receipts, revision, reason
+    return receipts, revision, reason, claim['sourceRevision'] if claim else None
 
 
 def render(output, receipts, source_revision, today, reason, *, reconcile_revision=None):
@@ -195,8 +217,8 @@ def main():
     a = p.parse_args()
     catalog = json.loads((ROOT / 'customers/customers.json').read_text())
     today = dt.datetime.now(dt.timezone.utc).date()
-    receipts, revision, reason = customer_evidence(catalog, today)
-    render(a.out, receipts, revision, today, reason, reconcile_revision=os.environ.get('GITHUB_SHA'))
+    receipts, revision, reason, reconcile_revision = customer_evidence(catalog, today)
+    render(a.out, receipts, revision, today, reason, reconcile_revision=reconcile_revision)
 
 
 if __name__ == '__main__':
