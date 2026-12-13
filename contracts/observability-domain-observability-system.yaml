@@ -99,65 +99,8 @@ spec:
     allowClusterScoped: false
     requireExisting: true
     forceConflictObjects:
-    - apps/Deployment/observability-system/ops-lens
-    - apps/Deployment/observability-system/re8ch-fair-value-controller
-    - core/ConfigMap/observability-system/ops-lens-code
-    - core/ConfigMap/observability-system/re8ch-fair-value-controller-code
-    - core/ConfigMap/observability-system/re8ch-fair-value-controller-config
-    - core/ConfigMap/observability-system/re8ch-notification-receiver-catalog
     - core/ConfigMap/observability-system/re8ch-observability-dashboards
-    - core/ConfigMap/observability-system/re8ch-observability-datasources
-    - core/ConfigMap/observability-system/re8ch-observability-grafana-alerts
-    - core/Service/observability-system/ops-lens
-    - core/Service/observability-system/re8ch-fair-value-controller
-    - core/Service/observability-system/re8ch-node-storage-exporter
-    - core/ServiceAccount/observability-system/re8ch-event-collector
-    - core/ServiceAccount/observability-system/re8ch-fair-value-controller
-    - gateway.networking.k8s.io/HTTPRoute/observability-system/ops-lens-public
-    - opentelemetry.io/OpenTelemetryCollector/observability-system/re8ch-event-collector
-    - opentelemetry.io/OpenTelemetryCollector/observability-system/re8ch-gateway
-    - opentelemetry.io/OpenTelemetryCollector/observability-system/re8ch-node-agent
-    - operator.victoriametrics.com/VLAgent/observability-system/re8ch
-    - operator.victoriametrics.com/VLSingle/observability-system/re8ch-logs
-    - operator.victoriametrics.com/VMAgent/observability-system/opencost
-    - operator.victoriametrics.com/VMAgent/observability-system/re8ch
-    - operator.victoriametrics.com/VMAlert/observability-system/re8ch
-    - operator.victoriametrics.com/VMAlertmanager/observability-system/re8ch-alertmanager
-    - operator.victoriametrics.com/VMAuth/observability-system/tenant-metrics
-    - operator.victoriametrics.com/VMCluster/observability-system/re8ch-metrics
-    - operator.victoriametrics.com/VMNodeScrape/observability-system/kubelet
-    - operator.victoriametrics.com/VMNodeScrape/observability-system/kubelet-cadvisor
-    - operator.victoriametrics.com/VMNodeScrape/observability-system/opencost-kubelet
-    - operator.victoriametrics.com/VMNodeScrape/observability-system/opencost-kubelet-cadvisor
-    - operator.victoriametrics.com/VMPodScrape/observability-system/cilium-agent
     - operator.victoriametrics.com/VMPodScrape/observability-system/cilium-envoy-gateway
-    - operator.victoriametrics.com/VMPodScrape/observability-system/cilium-operator
-    - operator.victoriametrics.com/VMRule/observability-system/re8ch-observability
-    - operator.victoriametrics.com/VMServiceScrape/observability-system/advanced-fabric-dns
-    - operator.victoriametrics.com/VMServiceScrape/observability-system/advanced-fabric-node-measurements
-    - operator.victoriametrics.com/VMServiceScrape/observability-system/alerting-control-plane
-    - operator.victoriametrics.com/VMServiceScrape/observability-system/application-critical
-    - operator.victoriametrics.com/VMServiceScrape/observability-system/application-standard
-    - operator.victoriametrics.com/VMServiceScrape/observability-system/ceph-exporter
-    - operator.victoriametrics.com/VMServiceScrape/observability-system/ceph-manager
-    - operator.victoriametrics.com/VMServiceScrape/observability-system/kube-state-metrics
-    - operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-exporter
-    - operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-kube-state-metrics
-    - operator.victoriametrics.com/VMServiceScrape/observability-system/ops-lens
-    - operator.victoriametrics.com/VMServiceScrape/observability-system/pigsty-postgresql
-    - operator.victoriametrics.com/VMServiceScrape/observability-system/re8ch-fair-value-controller
-    - operator.victoriametrics.com/VMServiceScrape/observability-system/re8ch-node-storage
-    - operator.victoriametrics.com/VMServiceScrape/observability-system/re8ch-routing-advisor
-    - operator.victoriametrics.com/VMServiceScrape/observability-system/toolchain-among-broker
-    - operator.victoriametrics.com/VMServiceScrape/observability-system/toolchain-among-hub
-    - operator.victoriametrics.com/VMServiceScrape/observability-system/toolchain-cloud-platform
-    - operator.victoriametrics.com/VMServiceScrape/observability-system/toolchain-connectool-gateway
-    - operator.victoriametrics.com/VMServiceScrape/observability-system/toolchain-tenant-control
-    - operator.victoriametrics.com/VMServiceScrape/observability-system/victoria-logs
-    - operator.victoriametrics.com/VMSingle/observability-system/opencost
-    - operator.victoriametrics.com/VMSingle/observability-system/re8ch-analytics
-    - operator.victoriametrics.com/VMStaticScrape/observability-system/hubble-metrics
-    - operator.victoriametrics.com/VTCluster/observability-system/re8ch-traces
   inventory:
     digest: sha256:7ddd2fe38b80056b2b0e2cd7f207c6d3b690a09ffb8d778c5e38c4d2b0512425
   lifecycle:

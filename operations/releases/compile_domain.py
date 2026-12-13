@@ -88,6 +88,14 @@ def compile_outputs():
             'authorization':{'fieldManager':'re8ch-release/'+name,'resources':sorted({group(d)+'/'+d['kind'] for d in objects}),'objectNames':sorted({d['metadata']['name'] for d in objects}),'allowClusterScoped':False,'requireExisting':True,'forceConflictObjects':[object_identity(d) for d in objects if d['kind'] not in {'Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'}]},
             'inventory':{'digest':digest(canonical(inventory))},
             'lifecycle':{'prune':False,'healthTimeoutSeconds':300,'protectedKinds':['Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'],'deletionAllowlist':[]}}}
+        if name == 'observability-domain-observability-system':
+            # Legacy shared ownership is limited to these two customer objects.
+            handoff = {
+                'core/ConfigMap/observability-system/re8ch-observability-dashboards',
+                'operator.victoriametrics.com/VMPodScrape/observability-system/cilium-envoy-gateway',
+            }
+            auth = contract['spec']['authorization']
+            auth['forceConflictObjects'] = sorted(handoff.intersection(auth['forceConflictObjects']))
         body=yaml.safe_dump_all(objects,sort_keys=False,explicit_start=True)
         compile_bundle(contract,body.encode()) # use the existing validator, never a weaker parallel format
         files[package/'resources.yaml']=body
