@@ -12,13 +12,13 @@ SIGNALS = {
     "pgbouncer": "pgbouncer_up",
     "pgbackrest": "pgbackrest_.*",
     "haproxy": "haproxy_backend_active_servers",
-    "patroni": "patroni_.*",
+    "patroni": "patroni_postgres_running",
     "advanced_fabric_tracking": "advanced_fabric_tracking_ready",
     "advanced_fabric_dns": "advanced_fabric_dns_ready",
     "re8ch_dns": "re8ch_dns_peer_query_success",
     "re8ch_toolchain": "re8ch_toolchain_http_requests_total",
     "cilium": "cilium_.*",
-    "hubble": "hubble_.*",
+    "hubble": "hubble_flows_processed_total|hubble_drop_total",
     "envoy": "envoy_.*",
     "alertmanager": "alertmanager_build_info",
     "blackbox": "blackbox_exporter_build_info",
@@ -27,7 +27,10 @@ GROUP = ",".join(LABELS)
 QUERIES = {
     "up": f"max by ({GROUP}) (up)",
     "latest": f"max by ({GROUP}) (timestamp(up))",
-    "samples": f"max by ({GROUP}) (scrape_samples_post_metric_relabeling)",
+    "samples": (
+        f"max by ({GROUP}) (timestamp(scrape_samples_post_metric_relabeling) "
+        "and (scrape_samples_post_metric_relabeling > 0))"
+    ),
     "signals": (
         f'max by ({GROUP},signal) (label_replace(timestamp({{__name__=~"{"|".join(SIGNALS.values())}"}}) '
         f'keep_metric_names, "signal", "$1", "__name__", "({"|".join(SIGNALS)})_.*"))'
@@ -115,13 +118,10 @@ def target_state(target, ident, role, data, now):
         return "stale"
     if data["up"][key] != 1:
         return "down" if data["up"][key] == 0 else "unknown"
-    if role == "other":
-        if "samples" not in data:
-            return "unknown"
-        return "observed" if data["samples"].get(key, 0) > 0 else "missing"
-    if "signals" not in data:
+    source, label = ("samples", "") if role == "other" else ("signals", role)
+    if source not in data:
         return "unknown"
-    ts = data["signals"].get((ident, role))
+    ts = data[source].get((ident, label))
     if ts is None:
         return "missing"
     return "observed" if fresh(ts) else "stale"
@@ -203,7 +203,9 @@ def evaluate(snapshot, now=None):
         ):
             raise ValueError("invalid entry")
     excluded = set(policy.get("retired", [])) | set(policy.get("unverified", []))
-    if any(port.split(":")[0] in excluded for port in policy.get("required", [])):
+    if set(policy.get("retired", [])) & set(policy.get("unverified", [])) or any(
+        port.split(":")[0] in excluded for port in policy.get("required", [])
+    ):
         raise ValueError("conflicting policy")
     data = vectors(snapshot.get("queries", {}))
     active = (
@@ -215,6 +217,7 @@ def evaluate(snapshot, now=None):
     reads.update(
         {
             k: isinstance(snapshot.get(k, {}).get("items"), list)
+            and not snapshot[k].get("metadata", {}).get("continue")
             for k in ("services", "slices", "scrapes")
         }
     )
@@ -246,6 +249,8 @@ def evaluate(snapshot, now=None):
         )
         host = discovered.get("__address__") or labels.get("instance")
         role = signal(name, port)
+        if role == "other":
+            role = signal(labels.get("job", "").split("/")[-1], port)
         state = target_state(
             target if reads["targets"] else None, identity(labels), role, data, now
         )

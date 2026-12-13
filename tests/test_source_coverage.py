@@ -78,7 +78,7 @@ def sample():
         "targets": {"status": "success", "data": {"activeTargets": [target]}},
         "queries": {
             "up": vector(1),
-            "samples": vector(100),
+            "samples": vector(NOW),
             "latest": vector(NOW),
             "signals": vector(NOW, signal="pg_db"),
         },
@@ -189,3 +189,29 @@ def test_only_fixed_reads_and_no_nested_requests(monkeypatch):
         for c in calls
     )
     assert "private" not in json.dumps(result)
+
+
+def test_generic_post_relabel_payload_must_be_fresh(sample):
+    target = sample["targets"]["data"]["activeTargets"][0]
+    target["labels"]["service"] = "ordinary"
+    target["labels"]["job"] = "ordinary"
+    for vector in sample["queries"].values():
+        metric = vector["data"]["result"][0]["metric"]
+        metric.update(service="ordinary", job="ordinary")
+    assert evaluate(sample, NOW)["targets"] == {"observed": 1}
+    sample["queries"]["samples"]["data"]["result"][0]["value"][1] = str(NOW - 301)
+    assert evaluate(sample, NOW)["targets"] == {"stale": 1}
+
+
+def test_pre_relabel_address_and_stored_instance_are_distinct(sample):
+    target = sample["targets"]["data"]["activeTargets"][0]
+    target["discoveredLabels"] = {"__address__": target["labels"]["instance"]}
+    target["labels"]["instance"] = "203.0.113.19:9111"
+    for vector in sample["queries"].values():
+        vector["data"]["result"][0]["metric"]["instance"] = target["labels"]["instance"]
+    assert evaluate(sample, NOW)["inventory"] == {"observed": 1}
+
+
+def test_truncated_inventory_is_unknown(sample):
+    sample["slices"]["metadata"] = {"continue": "private-page-token"}
+    assert evaluate(sample, NOW)["coverage"] == "unknown"
