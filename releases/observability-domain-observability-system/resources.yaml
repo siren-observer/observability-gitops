@@ -5638,6 +5638,27 @@ metadata:
 spec:
   endpoints:
   - interval: 30s
+    metricRelabelConfigs:
+    - action: replace
+      regex: (.+)
+      sourceLabels:
+      - exported_namespace
+      targetLabel: namespace
+    - action: replace
+      regex: (.+)
+      sourceLabels:
+      - exported_pod
+      targetLabel: pod
+    - action: replace
+      regex: (.+)
+      sourceLabels:
+      - exported_container
+      targetLabel: container
+    - action: replace
+      regex: (.+)
+      sourceLabels:
+      - exported_node
+      targetLabel: node
     path: /metrics
     port: http
     relabelConfigs:
@@ -5664,6 +5685,27 @@ metadata:
 spec:
   endpoints:
   - interval: 30s
+    metricRelabelConfigs:
+    - action: replace
+      regex: (.+)
+      sourceLabels:
+      - exported_namespace
+      targetLabel: namespace
+    - action: replace
+      regex: (.+)
+      sourceLabels:
+      - exported_pod
+      targetLabel: pod
+    - action: replace
+      regex: (.+)
+      sourceLabels:
+      - exported_container
+      targetLabel: container
+    - action: replace
+      regex: (.+)
+      sourceLabels:
+      - exported_node
+      targetLabel: node
     port: http
     scrapeTimeout: 10s
   namespaceSelector:
