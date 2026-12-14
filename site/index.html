@@ -32,13 +32,14 @@ cmp expected.json integration.json</code></pre>
     <li>Check <a href="https://github.com/siren-observer/observability-gitops/blob/914ecc21f8ac95365fde5576f666b702f0d99e42/docs/native-data-access.md">native data access</a> with a scoped consumer. Verify alert delivery and acknowledgement separately.</li>
   </ol>
   <h2 id="evidence">Customer evidence</h2>
-  <p>Native installation, native reconcile and live data reads are separate, scoped claims. No evidence means unknown; old evidence becomes stale.</p>
+  <p>Native installation, native reconcile and live data reads are separate, scoped claims. Customers without an opted-in producer show not onboarded; missing evidence means unknown; old evidence becomes stale.</p>
   <div id="customers"></div>
   <p><a href="customer-status/index.json">Public evidence summary</a> · <a href="https://github.com/siren-observer/observability-gitops/blob/main/customers/README.md">Evidence contract</a></p>
   </main>
   <script>
     const base = 'https://siren-observer.github.io/observability-gitops/customer-status/';
-    for (const [id, name] of [['re8ch', 'Re8ch'], ['atlantic', 'Atlantic']]) {
+    fetch('customer-status/index.json').then(r => r.json()).then(index => {
+    for (const {id, name} of index.customers) {
       const section = document.createElement('section');
       const title = document.createElement('h3'); title.textContent = name; section.append(title);
       for (const track of ['installation', 'reconcile', 'live-read']) {
@@ -48,6 +49,7 @@ cmp expected.json integration.json</code></pre>
       }
       document.querySelector('#customers').append(section);
     }
+    });
   </script>
   <footer><h2>Project links</h2>
   <ul>

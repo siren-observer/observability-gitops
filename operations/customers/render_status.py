@@ -27,6 +27,8 @@ TRACKS = {
 }
 COMPONENTS = {'grafana', 'victoriametrics', 'victorialogs', 'loki', 'alertmanager', 'incidentrelay', 'secretary'}
 MAX_AGE_DAYS = 1
+# Tracks an opt-in observation producer may claim; reconcile has its own authority.
+OBSERVED_TRACKS = ('installation', 'live-read')
 
 
 class ArtifactRedirect(urllib.request.HTTPRedirectHandler):
@@ -58,11 +60,25 @@ def validate(receipt, customer, track, source_revision, today):
     return receipt
 
 
-def status(receipt, customer, track, source_revision, today):
+def onboarded_tracks(customer):
+    """Tracks with a reviewed producer; registration alone establishes none."""
+    tracks = set()
+    if 'observe' in customer:
+        tracks |= {'installation', 'live-read'}
+    if customer.get('reconcile') == 'static-release':
+        tracks.add('reconcile')
+    return tracks
+
+
+def status(receipt, customer, track, source_revision, today, onboarded=True):
     label = f'{customer} {track}'
     badge = {'schemaVersion': 1, 'label': label, 'message': 'unknown', 'color': 'lightgrey', 'cacheSeconds': 300}
     details = {'customer': customer, 'track': track, 'state': 'unknown', 'scope': [], 'observedDay': None,
                'reason': 'No qualified native evidence', 'sourceRevision': None}
+    if not onboarded:
+        badge['message'], details['state'] = 'not onboarded', 'not-onboarded'
+        details['reason'] = 'Customer has not opted in to a reviewed producer for this track'
+        return badge, details
     if receipt is None:
         return badge, details
     try:
@@ -91,8 +107,21 @@ def github(path):
         return json.load(response)
 
 
+def read_artifact(artifact):
+    url = f"https://api.github.com/repos/{REPOSITORY}/actions/artifacts/{int(artifact['id'])}/zip"
+    request = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + os.environ['GITHUB_TOKEN']})
+    with urllib.request.build_opener(ArtifactRedirect()).open(request, timeout=30) as response:
+        raw = response.read(65537)
+    if len(raw) > 65536 or ('digest' in artifact and observe.digest(raw) != artifact['digest']):
+        raise ValueError('artifact exceeds its bound or digest')
+    return raw
+
+
 def latest_receipts(workflow, customers):
-    """Trust only this repository's reviewed main producer; never use older success after failure."""
+    """Trust only this repository's reviewed main producer; never use older success after failure.
+
+    Each opted-in customer has its own artifact holding only its own observed tracks.
+    """
     try:
         runs = github('/actions/workflows/' + urllib.parse.quote(workflow, safe='') + '/runs?branch=main&per_page=1')['workflow_runs']
         if not runs:
@@ -102,25 +131,21 @@ def latest_receipts(workflow, customers):
                 or run.get('path') != '.github/workflows/' + workflow or run.get('status') != 'completed'
                 or run.get('conclusion') != 'success'):
             return {}, '', 'Latest native customer producer is incomplete or failed'
-        artifacts = github(f"/actions/runs/{run['id']}/artifacts")['artifacts']
-        artifacts = [a for a in artifacts if a['name'] == 'siren-customer-status' and not a.get('expired')]
-        if len(artifacts) != 1:
-            return {}, '', 'Latest native customer evidence is unavailable'
-        request = urllib.request.Request(artifacts[0]['archive_download_url'], headers={'Authorization': 'Bearer ' + os.environ['GITHUB_TOKEN']})
-        with urllib.request.build_opener(ArtifactRedirect()).open(request, timeout=30) as response:
-            raw = response.read(65537)
-        if len(raw) > 65536:
-            return {}, '', 'Latest native customer evidence exceeds its bound'
-        expected = {f'{c}-{t}.json' for c in customers for t in TRACKS}
+        artifacts = github(f"/actions/runs/{run['id']}/artifacts?per_page=100")['artifacts']
         receipts = {}
-        with zipfile.ZipFile(io.BytesIO(raw)) as archive:
-            names = archive.namelist()
-            if len(names) != len(set(names)) or set(names) - expected:
-                return {}, '', 'Latest native customer evidence contains unreviewed fields'
-            for name in names:
-                if archive.getinfo(name).file_size > 8192:
-                    return {}, '', 'Latest native customer evidence exceeds its bound'
-                receipts[name] = json.loads(archive.read(name))
+        for customer in customers:
+            matches = [a for a in artifacts if a['name'] == f'siren-customer-status-{customer}' and not a.get('expired')]
+            if len(matches) != 1:
+                continue
+            expected = {f'{customer}-{t}.json' for t in OBSERVED_TRACKS}
+            with zipfile.ZipFile(io.BytesIO(read_artifact(matches[0]))) as archive:
+                names = archive.namelist()
+                if len(names) != len(set(names)) or set(names) - expected:
+                    return {}, '', 'Latest native customer evidence contains unreviewed fields'
+                for name in names:
+                    if archive.getinfo(name).file_size > 8192:
+                        return {}, '', 'Latest native customer evidence exceeds its bound'
+                    receipts[name] = json.loads(archive.read(name))
         return receipts, run['head_sha'], 'Latest reviewed main native customer producer'
     except (KeyError, ValueError, OSError, urllib.error.HTTPError, zipfile.BadZipFile):
         return {}, '', 'Native customer evidence unavailable'
@@ -163,11 +188,9 @@ def latest_reconcile(current, today):
     artifact = matches[0]
     if artifact['workflow_run']['id'] != run_id or artifact['workflow_run']['head_sha'] != revision:
         return None
-    url = f"https://api.github.com/repos/{REPOSITORY}/actions/artifacts/{int(artifact['id'])}/zip"
-    request = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + os.environ['GITHUB_TOKEN']})
-    with urllib.request.build_opener(ArtifactRedirect()).open(request, timeout=30) as response:
-        raw = response.read(65537)
-    if len(raw) > 65536 or observe.digest(raw) != artifact['digest']:
+    try:
+        raw = read_artifact({**artifact, 'digest': artifact['digest']})
+    except ValueError:
         return None
     with zipfile.ZipFile(io.BytesIO(raw)) as archive:
         if archive.namelist() != ['static-release-result.json'] or archive.infolist()[0].file_size > 65536:
@@ -180,7 +203,8 @@ def latest_reconcile(current, today):
 
 
 def customer_evidence(catalog, today):
-    receipts, revision, reason = latest_receipts(catalog['receiptWorkflow'], [c['id'] for c in catalog['customers']])
+    observed = [c['id'] for c in catalog['customers'] if 'observe' in c]
+    receipts, revision, reason = latest_receipts(catalog['receiptWorkflow'], observed)
     # This track has exactly one authority. Never revive an older claim on failure.
     receipts.pop('re8ch-reconcile.json', None)
     source = os.environ.get('GITHUB_SHA', '')
@@ -201,10 +225,11 @@ def render(output, receipts, source_revision, today, reason, *, reconcile_revisi
     summary = {'schemaVersion': 1, 'product': 'siren', 'evidenceStatus': reason, 'customers': []}
     for customer in catalog['customers']:
         item = {'id': customer['id'], 'name': customer['name'], 'relationship': 'customer', 'tracks': []}
+        onboarded = onboarded_tracks(customer)
         for track in TRACKS:
             key = f"{customer['id']}-{track}.json"
             revision = reconcile_revision if key == 're8ch-reconcile.json' and reconcile_revision else source_revision
-            badge, details = status(receipts.get(key), customer['id'], track, revision, today)
+            badge, details = status(receipts.get(key), customer['id'], track, revision, today, track in onboarded)
             (output / key).write_text(json.dumps(badge, sort_keys=True) + '\n')
             item['tracks'].append(details)
         summary['customers'].append(item)

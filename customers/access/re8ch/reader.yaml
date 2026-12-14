@@ -1,0 +1,60 @@
+# Opt-in Siren customer observation for Re8ch. Platform bootstrap applied once
+# by the cluster admin (`kubectl apply -f customers/access/re8ch/reader.yaml`),
+# never by the release SSA executor. Delete both objects to opt out.
+# The subject is the dedicated reporting identity that the API server maps only
+# from siren-customer-observe.yml on main (re8ch/service-backend authentication
+# config). It never reuses the release executor identity or its groups.
+# Grants: get on exact named objects; no list, watch, secrets or writes.
+# Service proxy reads are limited to the three named query endpoints; the
+# collector keeps raw responses in memory and publishes coarse claims only.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: siren-customer-report-reader
+  namespace: observability-system
+  labels: {app.kubernetes.io/part-of: siren}
+  annotations:
+    siren-observer.github.io/disclosure: https://github.com/siren-observer/observability-gitops/blob/main/customers/README.md
+rules:
+  - apiGroups: ['']
+    resources: [configmaps]
+    resourceNames: [ssa-state-observability-domain-grafana, ssa-state-observability-domain-observability-system]
+    verbs: [get]
+  - apiGroups: [apps]
+    resources: [deployments]
+    resourceNames: [re8ch-grafana]
+    verbs: [get]
+  - apiGroups: [operator.victoriametrics.com]
+    resources: [vmclusters]
+    resourceNames: [re8ch-metrics]
+    verbs: [get]
+  - apiGroups: [operator.victoriametrics.com]
+    resources: [vlsingles]
+    resourceNames: [re8ch-logs]
+    verbs: [get]
+  - apiGroups: [operator.victoriametrics.com]
+    resources: [vmalertmanagers]
+    resourceNames: [re8ch-alertmanager]
+    verbs: [get]
+  - apiGroups: ['']
+    resources: [services/proxy]
+    resourceNames:
+      - http:vmselect-re8ch-metrics:8481
+      - http:vlsingle-re8ch-logs:9428
+      - http:vmalertmanager-re8ch-alertmanager:9093
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: siren-customer-report-reader
+  namespace: observability-system
+  labels: {app.kubernetes.io/part-of: siren}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: siren-customer-report-reader
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: siren-customer-report:re8ch
