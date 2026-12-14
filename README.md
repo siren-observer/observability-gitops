@@ -1,5 +1,7 @@
 # Siren · Correlation and notification
 
+**English** · [简体中文](README.zh-CN.md)
+
 <!-- gitops-status:start -->
 [![Legacy customer delivery](https://github.com/siren-observer/observability-gitops/actions/workflows/observability-metering-reconcile.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/observability-metering-reconcile.yml?query=branch%3Amain)
 [![Contract validation](https://github.com/siren-observer/observability-gitops/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/validate.yml?query=branch%3Amain)
@@ -68,5 +70,4 @@ Current contracts:
 - [Collaboration runtime](operations/releases/COLLABORATION.md)
 - [Cross-organization context](docs/CROSS-ORGANIZATION-CONTEXT.md)
 - [Dynamic tools](docs/RE8CH-TOOLS.md)
-
-[长期产品建设与外部接入验收指标](docs/hybrid-acceptance.zh.md)
+- [Long-term product build and external integration acceptance criteria](docs/hybrid-acceptance.zh.md) (Simplified Chinese)

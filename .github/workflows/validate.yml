@@ -6,6 +6,7 @@ on:
     paths-ignore:
       - site/**
       - README.md
+      - README.zh-CN.md
       - AGENTS.md
       - docs/**
       - .github/ISSUE_TEMPLATE/**
