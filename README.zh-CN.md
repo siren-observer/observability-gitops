@@ -15,12 +15,14 @@ Siren 专注于[关联与通知证据](docs/siren-product-boundary.md)。Inciden
 
 ## 客户
 
+<!-- customers:start -->
 | 客户 | 原生安装 | 原生协调（reconcile） | 实时数据读取 |
 | --- | --- | --- | --- |
 | **Re8ch** | [![Re8ch installation](https://img.shields.io/endpoint?url=https%3A%2F%2Fsiren-observer.github.io%2Fobservability-gitops%2Fcustomer-status%2Fre8ch-installation.json)](https://siren-observer.github.io/observability-gitops/customer-status/index.json) | [![Re8ch reconcile](https://img.shields.io/endpoint?url=https%3A%2F%2Fsiren-observer.github.io%2Fobservability-gitops%2Fcustomer-status%2Fre8ch-reconcile.json)](https://siren-observer.github.io/observability-gitops/customer-status/index.json) | [![Re8ch live-read](https://img.shields.io/endpoint?url=https%3A%2F%2Fsiren-observer.github.io%2Fobservability-gitops%2Fcustomer-status%2Fre8ch-live-read.json)](https://siren-observer.github.io/observability-gitops/customer-status/index.json) |
 | **Atlantic** | [![Atlantic installation](https://img.shields.io/endpoint?url=https%3A%2F%2Fsiren-observer.github.io%2Fobservability-gitops%2Fcustomer-status%2Fatlantic-installation.json)](https://siren-observer.github.io/observability-gitops/customer-status/index.json) | [![Atlantic reconcile](https://img.shields.io/endpoint?url=https%3A%2F%2Fsiren-observer.github.io%2Fobservability-gitops%2Fcustomer-status%2Fatlantic-reconcile.json)](https://siren-observer.github.io/observability-gitops/customer-status/index.json) | [![Atlantic live-read](https://img.shields.io/endpoint?url=https%3A%2F%2Fsiren-observer.github.io%2Fobservability-gitops%2Fcustomer-status%2Fatlantic-live-read.json)](https://siren-observer.github.io/observability-gitops/customer-status/index.json) |
+<!-- customers:end -->
 
-每个徽章只反映其命名的组件范围。在获得合格的原生证据之前，unknown 和 stale 状态会明确保留。旧版交付、原生安装与当前功能性数据读取是彼此独立的声明。参见[客户证据契约](customers/README.md)。
+每个徽章只反映其命名的组件范围。已注册但尚未接入观察的客户显示 `not onboarded`；在获得合格的原生证据之前，unknown 和 stale 状态会明确保留。旧版交付、原生安装与当前功能性数据读取是彼此独立的声明。表格各行由 [`customers/customers.json`](customers/customers.json) 生成；接入新客户请参见[客户证据契约](customers/README.md)。
 
 ## 权责
 

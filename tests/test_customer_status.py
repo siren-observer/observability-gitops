@@ -69,7 +69,8 @@ def test_public_output_contains_only_coarse_customer_claims():
         data = json.loads((Path(temp) / 'index.json').read_text())
         assert len(data['customers']) == 2
         assert len(data['customers'][0]['tracks']) == 3
-        assert data['customers'][1]['tracks'][0]['state'] == 'unknown'
+        assert {t['state'] for t in data['customers'][1]['tracks']} == {'not-onboarded'}
+        assert data['customers'][0]['tracks'][2]['state'] == 'unknown'
         assert len(list(Path(temp).glob('*.json'))) == 7
 
 
@@ -188,3 +189,62 @@ def test_unrelated_changes_do_not_refresh_or_invalidate_the_original_receipt():
                  {'truncated': False, 'tree': tree[:-1] + [{'path': paths[-1], 'sha': 'd' * 40}]}]:
         with patch.object(m, 'github', side_effect=[original, data]):
             assert not m.unchanged_release(SHA, 'c' * 40, release)
+
+
+def observe_artifact(files):
+    import io
+    import zipfile
+    raw = io.BytesIO()
+    with zipfile.ZipFile(raw, 'w') as archive:
+        for name, value in files.items():
+            archive.writestr(name, json.dumps(value))
+    return raw.getvalue()
+
+
+def test_each_customer_artifact_may_only_carry_its_own_observed_tracks(monkeypatch):
+    monkeypatch.setenv('GITHUB_TOKEN', 'synthetic')
+    run = {'id': 7, 'head_sha': SHA, 'head_branch': 'main', 'head_repository': {'full_name': m.REPOSITORY},
+           'path': '.github/workflows/siren-customer-observe.yml', 'status': 'completed', 'conclusion': 'success'}
+    artifacts = {'artifacts': [{'id': 1, 'name': 'siren-customer-status-re8ch', 'expired': False}]}
+    for files, accepted in [({'re8ch-installation.json': receipt()}, True),
+                            ({'re8ch-reconcile.json': receipt('reconcile', 'applied')}, False),
+                            ({'atlantic-installation.json': receipt()}, False)]:
+        raw = observe_artifact(files)
+        with patch.object(m, 'github', side_effect=[{'workflow_runs': [run]}, artifacts]), \
+                patch.object(m, 'read_artifact', return_value=raw):
+            receipts = m.latest_receipts('siren-customer-observe.yml', ['re8ch'])[0]
+        assert (receipts == files) is accepted
+        assert receipts == {} or accepted
+
+
+def test_registration_without_producer_is_not_onboarded_never_unknown_or_green():
+    customer = {'id': 'example', 'name': 'Example', 'relationship': 'customer'}
+    assert m.onboarded_tracks(customer) == set()
+    badge, details = m.status(receipt(), 'example', 'installation', SHA, TODAY, onboarded=False)
+    assert badge['message'] == 'not onboarded' and badge['color'] == 'lightgrey'
+    assert details['state'] == 'not-onboarded'
+    assert m.onboarded_tracks({**customer, 'observe': {}}) == {'installation', 'live-read'}
+
+
+def test_readme_customer_tables_follow_the_registry():
+    import subprocess
+    import sys
+    result = subprocess.run([sys.executable, str(ROOT / 'operations/customers/render_readme.py'), '--check'],
+                            capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr
+
+
+def test_observe_workflow_matches_customer_registry_and_authentication_contract():
+    import yaml
+    workflow = yaml.safe_load((ROOT / '.github/workflows/siren-customer-observe.yml').read_text())
+    assert workflow['name'] == 'siren-customer-observe'
+    job = workflow['jobs']['observe']
+    assert job['permissions'] == {'contents': 'read', 'id-token': 'write'}
+    assert job['environment'] == '${{ matrix.environment }}'
+    upload = next(s for s in job['steps'] if s.get('with', {}).get('name', '').startswith('siren-customer-status-'))
+    assert upload['with']['name'] == 'siren-customer-status-${{ matrix.id }}'
+    catalog = json.loads((ROOT / 'customers/customers.json').read_text())
+    for customer in catalog['customers']:
+        if 'observe' in customer:
+            assert customer['observe']['apiServer'].startswith('https://')
+            assert customer['observe']['audience'].endswith('/siren-customer-report-' + customer['id'])

@@ -23,15 +23,19 @@ Siren needs no separate umbrella CLI.
 
 ## Customers
 
+<!-- customers:start -->
 | Customer | Native installation | Native reconcile | Live data read |
 | --- | --- | --- | --- |
 | **Re8ch** | [![Re8ch installation](https://img.shields.io/endpoint?url=https%3A%2F%2Fsiren-observer.github.io%2Fobservability-gitops%2Fcustomer-status%2Fre8ch-installation.json)](https://siren-observer.github.io/observability-gitops/customer-status/index.json) | [![Re8ch reconcile](https://img.shields.io/endpoint?url=https%3A%2F%2Fsiren-observer.github.io%2Fobservability-gitops%2Fcustomer-status%2Fre8ch-reconcile.json)](https://siren-observer.github.io/observability-gitops/customer-status/index.json) | [![Re8ch live-read](https://img.shields.io/endpoint?url=https%3A%2F%2Fsiren-observer.github.io%2Fobservability-gitops%2Fcustomer-status%2Fre8ch-live-read.json)](https://siren-observer.github.io/observability-gitops/customer-status/index.json) |
 | **Atlantic** | [![Atlantic installation](https://img.shields.io/endpoint?url=https%3A%2F%2Fsiren-observer.github.io%2Fobservability-gitops%2Fcustomer-status%2Fatlantic-installation.json)](https://siren-observer.github.io/observability-gitops/customer-status/index.json) | [![Atlantic reconcile](https://img.shields.io/endpoint?url=https%3A%2F%2Fsiren-observer.github.io%2Fobservability-gitops%2Fcustomer-status%2Fatlantic-reconcile.json)](https://siren-observer.github.io/observability-gitops/customer-status/index.json) | [![Atlantic live-read](https://img.shields.io/endpoint?url=https%3A%2F%2Fsiren-observer.github.io%2Fobservability-gitops%2Fcustomer-status%2Fatlantic-live-read.json)](https://siren-observer.github.io/observability-gitops/customer-status/index.json) |
+<!-- customers:end -->
 
-Badges report only their named component scope. Unknown and stale states remain
+Badges report only their named component scope. A registered customer without
+an opted-in producer shows `not onboarded`; unknown and stale states remain
 explicit until qualified native evidence exists. Legacy delivery, native
-installation and current functional data reads are separate claims. See the
-[customer evidence contract](customers/README.md).
+installation and current functional data reads are separate claims. Rows are
+generated from [`customers/customers.json`](customers/customers.json); see the
+[customer evidence contract](customers/README.md) to onboard another customer.
 
 ## Authority
 

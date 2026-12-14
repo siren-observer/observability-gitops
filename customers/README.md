@@ -31,30 +31,57 @@ original UTC completion day are projected. Missing results, dry runs, retries,
 legacy delivery, unrelated releases and failed runs leave this track unknown.
 This receipt says nothing about installation, health or functional access.
 
-For all other tracks the renderer accepts only the latest main-branch run of
-`.github/workflows/siren-customer-observe.yml`. Its workflow display name is
-`siren-customer-observe`; a trusted native producer will supply the artifact
-`siren-customer-status`. The Pages workflow cannot read the cluster or write
-customer resources. It only reads this repository's artifact through its
-Actions-read identity and publishes strictly allowlisted coarse claims.
+For the installation and live-read tracks the renderer accepts only the latest
+main-branch run of `.github/workflows/siren-customer-observe.yml` (display name
+`siren-customer-observe`). Each opted-in customer gets its own artifact
+`siren-customer-status-<customer>` that may contain only
+`<customer>-installation.json` and `<customer>-live-read.json`; a reconcile claim
+or another customer's file rejects the run. The Pages workflow cannot read any
+cluster or write customer resources. It only reads this repository's artifacts
+through its Actions-read identity and publishes strictly allowlisted coarse claims.
 
-Each optional artifact file is named `<customer>-<track>.json`. The only allowed
-fields are `schemaVersion` (1), `customer`, `track`, `outcome`, `scope`,
-`observedDay`, `sourceRevision`, and `evidenceKind`. `scope` is a nonempty unique
-list of `grafana`, `victoriametrics`, `victorialogs`, `loki`, `alertmanager`,
-`incidentrelay`, or `secretary`. The source revision must match the reviewed
-producer run's full Git SHA. No credentials, resource/tenant mappings, URLs,
-query output, receipt IDs, precise times or raw native payloads are accepted.
+The only allowed claim fields are `schemaVersion` (1), `customer`, `track`,
+`outcome`, `scope`, `observedDay`, `sourceRevision`, and `evidenceKind`. `scope`
+is a nonempty unique list of `grafana`, `victoriametrics`, `victorialogs`, `loki`,
+`alertmanager`, `incidentrelay`, or `secretary`. The source revision must match
+the reviewed producer run's full Git SHA. No credentials, resource/tenant
+mappings, URLs, query output, receipt IDs, precise times or raw native payloads
+are accepted. Claims older than one UTC day become stale. A failed or incomplete
+latest producer replaces older green evidence with unknown; it never revives the
+previous successful report.
 
-The producer must validate actual native evidence in memory and retain detailed
-witnesses in approved private custody before emitting a coarse claim. Use the
-source observation's UTC day, never the time an old receipt was fetched or
-republished. Missing tracks stay unknown. Claims older than one UTC day become
-stale. A failed or incomplete latest producer replaces older green evidence
-with unknown; it never revives the previous successful report.
+## Onboarding a customer (read-only pull)
 
-Tracks without qualified native evidence remain explicitly unknown. No
-customer native installer or new cluster writer is introduced by this contract.
+This follows the Pillars Cloud customer-report model. Siren never installs a
+writer or a resident agent in the customer cluster.
+
+1. Register the customer in [`customers.json`](customers.json). Without an
+   `observe` block every track shows `not onboarded`. With one, declare the
+   cluster, a dedicated GitHub Environment, the OIDC audience and the HTTPS API
+   server. Run `python3 operations/customers/render_readme.py` so the README
+   tables follow the registry; validation fails on drift.
+2. The customer's cluster admin applies a read-only grant once, for example
+   [`access/re8ch/reader.yaml`](access/re8ch/reader.yaml): `get` on exact named
+   objects (executor accepted state, the component custom resources) and on three
+   named service-proxy query endpoints. No list, watch, secrets or writes.
+3. The customer's API server accepts GitHub OIDC only for
+   `siren-observer/observability-gitops`, `refs/heads/main`,
+   `siren-customer-observe.yml`, that Environment and audience, on GitHub-hosted
+   runners, and maps it to one dedicated user with no groups.
+4. Store the API server CA as the Environment secret `KUBE_API_CA_PEM`.
+
+Each run proves the grant is narrow with `kubectl auth can-i` (expected allows
+and denials) before collecting. `collect.py` checks:
+
+- installation: the native executor's accepted state is unblocked, applied equals
+  accepted, its inventory digest equals the reviewed contract and lists the
+  component, and the live object reports operational/available;
+- live-read: VictoriaMetrics returns up targets, VictoriaLogs returns rows from
+  the last hour, Alertmanager returns its receivers. Grafana is outside this
+  scope because a functional read needs a user credential.
+
+Raw objects and query output stay in memory; only the coarse claim is uploaded.
+To opt out, delete the grant; the badges then turn unknown, then stale.
 
 ## Published surface
 
