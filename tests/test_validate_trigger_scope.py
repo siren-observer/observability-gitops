@@ -22,6 +22,7 @@ def test_main_push_skips_only_static_context_surfaces():
     static_paths = (
         "site/index.html",
         "README.md",
+        "README.zh-CN.md",
         "AGENTS.md",
         "docs/CROSS-ORGANIZATION-CONTEXT.md",
         ".github/ISSUE_TEMPLATE/context.yml",
