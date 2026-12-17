@@ -17,7 +17,7 @@ from unified_bundle import canonical, digest, compile_bundle, object_identity
 ROOT = Path(__file__).resolve().parents[2]
 DOMAIN = ENVIRONMENT.removeprefix('release-executor-')
 PREFIX = ('observability' if DOMAIN == 'observability-metering' else DOMAIN) + '-domain-'
-PLURALS = {'ServiceAccount':'serviceaccounts','Service':'services','ConfigMap':'configmaps','PersistentVolumeClaim':'persistentvolumeclaims','Deployment':'deployments','StatefulSet':'statefulsets','DaemonSet':'daemonsets','Job':'jobs','CronJob':'cronjobs','HorizontalPodAutoscaler':'horizontalpodautoscalers','PodDisruptionBudget':'poddisruptionbudgets','NetworkPolicy':'networkpolicies','Ingress':'ingresses','EndpointSlice':'endpointslices','HTTPRoute':'httproutes','CiliumNetworkPolicy':'ciliumnetworkpolicies','Role':'roles','RoleBinding':'rolebindings','MCPServer':'mcpservers','ResourceQuota':'resourcequotas'}
+PLURALS = {'ServiceAccount':'serviceaccounts','Service':'services','Endpoints':'endpoints','ConfigMap':'configmaps','PersistentVolumeClaim':'persistentvolumeclaims','Deployment':'deployments','StatefulSet':'statefulsets','DaemonSet':'daemonsets','Job':'jobs','CronJob':'cronjobs','HorizontalPodAutoscaler':'horizontalpodautoscalers','PodDisruptionBudget':'poddisruptionbudgets','NetworkPolicy':'networkpolicies','Ingress':'ingresses','EndpointSlice':'endpointslices','HTTPRoute':'httproutes','CiliumNetworkPolicy':'ciliumnetworkpolicies','Role':'roles','RoleBinding':'rolebindings','MCPServer':'mcpservers','ResourceQuota':'resourcequotas'}
 CUSTOM_TYPES = json.loads((ROOT/'operations/releases/resource-types.json').read_text())
 FLUX_GROUPS = {'source.toolkit.fluxcd.io','helm.toolkit.fluxcd.io','kustomize.toolkit.fluxcd.io','notification.toolkit.fluxcd.io','image.toolkit.fluxcd.io'}
 
@@ -88,6 +88,14 @@ def compile_outputs():
             'authorization':{'fieldManager':'re8ch-release/'+name,'resources':sorted({group(d)+'/'+d['kind'] for d in objects}),'objectNames':sorted({d['metadata']['name'] for d in objects}),'allowClusterScoped':False,'requireExisting':True,'forceConflictObjects':[object_identity(d) for d in objects if d['kind'] not in {'Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'}]},
             'inventory':{'digest':digest(canonical(inventory))},
             'lifecycle':{'prune':False,'healthTimeoutSeconds':300,'protectedKinds':['Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'],'deletionAllowlist':[]}}}
+        if name == 'observability-domain-observability-system':
+            # Legacy shared ownership is limited to these two customer objects.
+            handoff = {
+                'operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-exporter',
+                'operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-kube-state-metrics',
+            }
+            auth = contract['spec']['authorization']
+            auth['forceConflictObjects'] = sorted(handoff.intersection(auth['forceConflictObjects']))
         body=yaml.safe_dump_all(objects,sort_keys=False,explicit_start=True)
         compile_bundle(contract,body.encode()) # use the existing validator, never a weaker parallel format
         files[package/'resources.yaml']=body

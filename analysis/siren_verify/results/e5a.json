@@ -1,0 +1,476 @@
+{
+ "场景:干净（无季节、无隐藏驱动）": {
+  "两两滞后相关(替代检验)": {
+   "precision": 0.9388111888111887,
+   "recall": 1.0,
+   "n_found": 9.75,
+   "confounder_false_edge": 0.5,
+   "seconds": 0.25967210974999944
+  },
+  "两两 Granger": {
+   "precision": 0.6930147058823529,
+   "recall": 1.0,
+   "n_found": 13.0,
+   "confounder_false_edge": 0.75,
+   "seconds": 0.0779342057499548
+  },
+  "两两转移熵": {
+   "precision": 0.7083333333333334,
+   "recall": 0.5636363636363636,
+   "n_found": 7.0,
+   "confounder_false_edge": 0.25,
+   "seconds": 1.437396659000001
+  },
+  "条件 Granger(全VAR)": {
+   "precision": 0.9791666666666666,
+   "recall": 1.0,
+   "n_found": 9.25,
+   "confounder_false_edge": 0.5,
+   "seconds": 0.9928342777500063
+  },
+  "PCMCI(ParCorr)": {
+   "precision": 0.886904761904762,
+   "recall": 1.0,
+   "n_found": 10.0,
+   "confounder_false_edge": 0.5,
+   "seconds": 0.7993698570000163
+  }
+ },
+ "场景:+共享日周期": {
+  "两两滞后相关(替代检验)": {
+   "precision": 1.0,
+   "recall": 0.36818181818181817,
+   "n_found": 3.0,
+   "confounder_false_edge": 0.0,
+   "seconds": 0.27035129750004216
+  },
+  "两两 Granger": {
+   "precision": 0.15590392764305808,
+   "recall": 1.0,
+   "n_found": 60.25,
+   "confounder_false_edge": 1.0,
+   "seconds": 0.07851573650000887
+  },
+  "两两转移熵": {
+   "precision": 0.14080267558528428,
+   "recall": 0.5363636363636364,
+   "n_found": 33.75,
+   "confounder_false_edge": 0.75,
+   "seconds": 1.5700904854999749
+  },
+  "条件 Granger(全VAR)": {
+   "precision": 0.32502934860947036,
+   "recall": 1.0,
+   "n_found": 27.5,
+   "confounder_false_edge": 0.75,
+   "seconds": 1.2032620180000038
+  },
+  "PCMCI(ParCorr)": {
+   "precision": 0.4230555866711473,
+   "recall": 1.0,
+   "n_found": 22.0,
+   "confounder_false_edge": 0.75,
+   "seconds": 2.1487280847499903
+  }
+ },
+ "场景:+隐藏共同驱动": {
+  "两两滞后相关(替代检验)": {
+   "precision": 0.8128787878787879,
+   "recall": 0.9545454545454546,
+   "n_found": 10.75,
+   "confounder_false_edge": 1.0,
+   "seconds": 0.27169402275001175
+  },
+  "两两 Granger": {
+   "precision": 0.676989064856712,
+   "recall": 1.0,
+   "n_found": 13.25,
+   "confounder_false_edge": 1.0,
+   "seconds": 0.0774826189999942
+  },
+  "两两转移熵": {
+   "precision": 0.5392316017316018,
+   "recall": 0.4636363636363636,
+   "n_found": 8.75,
+   "confounder_false_edge": 1.0,
+   "seconds": 1.3880776467499913
+  },
+  "条件 Granger(全VAR)": {
+   "precision": 0.7736326173826173,
+   "recall": 1.0,
+   "n_found": 11.5,
+   "confounder_false_edge": 1.0,
+   "seconds": 1.1818966019999948
+  },
+  "PCMCI(ParCorr)": {
+   "precision": 0.824404761904762,
+   "recall": 1.0,
+   "n_found": 10.75,
+   "confounder_false_edge": 1.0,
+   "seconds": 0.7669322292500169
+  }
+ },
+ "场景:全部（季节+趋势+隐藏驱动）": {
+  "两两滞后相关(替代检验)": {
+   "precision": 0.61875,
+   "recall": 0.34318181818181814,
+   "n_found": 4.75,
+   "confounder_false_edge": 0.75,
+   "seconds": 0.25576441874997613
+  },
+  "两两 Granger": {
+   "precision": 0.19752632733655112,
+   "recall": 1.0,
+   "n_found": 46.5,
+   "confounder_false_edge": 1.0,
+   "seconds": 0.07959433199999921
+  },
+  "两两转移熵": {
+   "precision": 0.21533006635308427,
+   "recall": 0.4590909090909091,
+   "n_found": 18.75,
+   "confounder_false_edge": 1.0,
+   "seconds": 1.3584608207499969
+  },
+  "条件 Granger(全VAR)": {
+   "precision": 0.2882635382635383,
+   "recall": 1.0,
+   "n_found": 31.0,
+   "confounder_false_edge": 1.0,
+   "seconds": 0.808836317249984
+  },
+  "PCMCI(ParCorr)": {
+   "precision": 0.4935932601880878,
+   "recall": 1.0,
+   "n_found": 19.0,
+   "confounder_false_edge": 1.0,
+   "seconds": 1.8356556647499644
+  }
+ },
+ "补救:deseason": {
+  "两两滞后相关(替代检验)": {
+   "precision": 0.8106060606060606,
+   "recall": 0.8318181818181818,
+   "n_found": 9.25,
+   "confounder_false_edge": 1.0,
+   "seconds": 0.27113624149995985
+  },
+  "两两 Granger": {
+   "precision": 0.3493548493548493,
+   "recall": 0.975,
+   "n_found": 25.5,
+   "confounder_false_edge": 1.0,
+   "seconds": 0.07724700925001571
+  },
+  "两两转移熵": {
+   "precision": 0.4717261904761905,
+   "recall": 0.48863636363636365,
+   "n_found": 9.0,
+   "confounder_false_edge": 0.75,
+   "seconds": 1.4502616642499788
+  },
+  "条件 Granger(全VAR)": {
+   "precision": 0.4073275862068966,
+   "recall": 1.0,
+   "n_found": 22.25,
+   "confounder_false_edge": 1.0,
+   "seconds": 0.9486584337500403
+  },
+  "PCMCI(ParCorr)": {
+   "precision": 0.49093935819942014,
+   "recall": 1.0,
+   "n_found": 18.75,
+   "confounder_false_edge": 1.0,
+   "seconds": 1.315388758499978
+  }
+ },
+ "补救:observe_driver": {
+  "两两滞后相关(替代检验)": {
+   "precision": 0.8106060606060606,
+   "recall": 0.8318181818181818,
+   "n_found": 9.25,
+   "confounder_false_edge": 1.0,
+   "seconds": 0.32009916874997657
+  },
+  "两两 Granger": {
+   "precision": 0.3493548493548493,
+   "recall": 0.975,
+   "n_found": 25.5,
+   "confounder_false_edge": 1.0,
+   "seconds": 0.07820720474998666
+  },
+  "两两转移熵": {
+   "precision": 0.4717261904761905,
+   "recall": 0.48863636363636365,
+   "n_found": 9.0,
+   "confounder_false_edge": 0.75,
+   "seconds": 1.5454807992499866
+  },
+  "条件 Granger(全VAR)": {
+   "precision": 0.4360233918128654,
+   "recall": 1.0,
+   "n_found": 20.5,
+   "confounder_false_edge": 1.0,
+   "seconds": 1.5135915047499964
+  },
+  "PCMCI(ParCorr)": {
+   "precision": 0.5412796697626419,
+   "recall": 1.0,
+   "n_found": 17.0,
+   "confounder_false_edge": 1.0,
+   "seconds": 1.5902762847500185
+  }
+ },
+ "规模:N=5": {
+  "两两滞后相关(替代检验)": {
+   "precision": 0.8125,
+   "recall": 1.0,
+   "n_found": 5.0,
+   "confounder_false_edge": 0.5,
+   "seconds": 0.09696811699996033
+  },
+  "两两 Granger": {
+   "precision": 0.7777777777777778,
+   "recall": 1.0,
+   "n_found": 5.5,
+   "confounder_false_edge": 0.5,
+   "seconds": 0.046698991999960526
+  },
+  "两两转移熵": {
+   "precision": 0.8333333333333333,
+   "recall": 1.0,
+   "n_found": 4.0,
+   "confounder_false_edge": 0.5,
+   "seconds": 0.39929243149998683
+  },
+  "条件 Granger(全VAR)": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "n_found": 3.5,
+   "confounder_false_edge": 0.5,
+   "seconds": 0.2957346599999937
+  },
+  "PCMCI(ParCorr)": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "n_found": 3.5,
+   "confounder_false_edge": 0.5,
+   "seconds": 0.21058206899994047
+  }
+ },
+ "规模:N=10": {
+  "两两滞后相关(替代检验)": {
+   "precision": 0.8776223776223776,
+   "recall": 1.0,
+   "n_found": 12.0,
+   "confounder_false_edge": 1.0,
+   "seconds": 0.2771723900000893
+  },
+  "两两 Granger": {
+   "precision": 0.7401960784313726,
+   "recall": 1.0,
+   "n_found": 14.5,
+   "confounder_false_edge": 1.0,
+   "seconds": 0.07033146200001283
+  },
+  "两两转移熵": {
+   "precision": 0.7291666666666667,
+   "recall": 0.4772727272727273,
+   "n_found": 7.0,
+   "confounder_false_edge": 0.5,
+   "seconds": 1.4057819309999786
+  },
+  "条件 Granger(全VAR)": {
+   "precision": 0.9583333333333333,
+   "recall": 1.0,
+   "n_found": 11.0,
+   "confounder_false_edge": 1.0,
+   "seconds": 1.1567462429999864
+  },
+  "PCMCI(ParCorr)": {
+   "precision": 0.9166666666666667,
+   "recall": 1.0,
+   "n_found": 11.5,
+   "confounder_false_edge": 1.0,
+   "seconds": 0.8290246409999895
+  }
+ },
+ "规模:N=20": {
+  "两两滞后相关(替代检验)": {
+   "precision": 0.53125,
+   "recall": 1.0,
+   "n_found": 42.0,
+   "confounder_false_edge": 0.0,
+   "seconds": 0.9553431460000184
+  },
+  "两两 Granger": {
+   "precision": 0.4200342465753425,
+   "recall": 1.0,
+   "n_found": 56.5,
+   "confounder_false_edge": 0.0,
+   "seconds": 0.12507969250003725
+  },
+  "两两转移熵": {
+   "precision": 0.5247058823529411,
+   "recall": 0.7008281573498965,
+   "n_found": 29.5,
+   "confounder_false_edge": 0.0,
+   "seconds": 5.558619536000037
+  },
+  "条件 Granger(全VAR)": {
+   "precision": 0.9565217391304348,
+   "recall": 1.0,
+   "n_found": 23.0,
+   "confounder_false_edge": 0.0,
+   "seconds": 11.962469674500028
+  },
+  "PCMCI(ParCorr)": {
+   "precision": 0.8634259259259259,
+   "recall": 1.0,
+   "n_found": 25.5,
+   "confounder_false_edge": 0.0,
+   "seconds": 3.1778397799999993
+  }
+ },
+ "规模:N=40": {
+  "两两滞后相关(替代检验)": {
+   "precision": 0.6379310344827587,
+   "recall": 1.0,
+   "n_found": 58.0,
+   "confounder_false_edge": 0.0,
+   "seconds": 3.5585186910000175
+  },
+  "两两 Granger": {
+   "precision": 0.5441176470588235,
+   "recall": 1.0,
+   "n_found": 68.0,
+   "confounder_false_edge": 0.0,
+   "seconds": 0.3426004269999794
+  },
+  "条件 Granger(全VAR)": {
+   "precision": 0.9736842105263158,
+   "recall": 1.0,
+   "n_found": 38.0,
+   "confounder_false_edge": 0.0,
+   "seconds": 522.9580327609999
+  },
+  "PCMCI(ParCorr)": {
+   "precision": 0.8409090909090909,
+   "recall": 1.0,
+   "n_found": 44.0,
+   "confounder_false_edge": 0.0,
+   "seconds": 10.135824817999946
+  }
+ },
+ "样本:T=150": {
+  "两两滞后相关(替代检验)": {
+   "precision": 0.9027777777777778,
+   "recall": 0.8611111111111112,
+   "n_found": 5.333333333333333,
+   "confounder_false_edge": 0.0,
+   "seconds": 0.12132299799994446
+  },
+  "两两 Granger": {
+   "precision": 0.9141414141414143,
+   "recall": 0.9444444444444445,
+   "n_found": 6.333333333333333,
+   "confounder_false_edge": 0.0,
+   "seconds": 0.028229946666670003
+  },
+  "两两转移熵": {
+   "precision": 0.8333333333333334,
+   "recall": 0.09444444444444444,
+   "n_found": 1.0,
+   "confounder_false_edge": 0.0,
+   "seconds": 0.5647259456666234
+  },
+  "条件 Granger(全VAR)": {
+   "precision": 1.0,
+   "recall": 0.9722222222222222,
+   "n_found": 6.0,
+   "confounder_false_edge": 0.0,
+   "seconds": 0.04322259733332127
+  },
+  "PCMCI(ParCorr)": {
+   "precision": 0.7936507936507936,
+   "recall": 0.9722222222222222,
+   "n_found": 7.0,
+   "confounder_false_edge": 0.0,
+   "seconds": 0.4786605593333964
+  }
+ },
+ "样本:T=300": {
+  "两两滞后相关(替代检验)": {
+   "precision": 0.8690476190476191,
+   "recall": 0.9583333333333334,
+   "n_found": 8.666666666666666,
+   "confounder_false_edge": 1.0,
+   "seconds": 0.12902536299990666
+  },
+  "两两 Granger": {
+   "precision": 0.8439153439153438,
+   "recall": 1.0,
+   "n_found": 9.666666666666666,
+   "confounder_false_edge": 1.0,
+   "seconds": 0.029795746666650302
+  },
+  "两两转移熵": {
+   "precision": 0.8888888888888888,
+   "recall": 0.5092592592592592,
+   "n_found": 4.333333333333333,
+   "confounder_false_edge": 0.6666666666666666,
+   "seconds": 0.5858706620000097
+  },
+  "条件 Granger(全VAR)": {
+   "precision": 0.9666666666666667,
+   "recall": 1.0,
+   "n_found": 8.0,
+   "confounder_false_edge": 1.0,
+   "seconds": 0.05531912166664673
+  },
+  "PCMCI(ParCorr)": {
+   "precision": 0.8888888888888888,
+   "recall": 1.0,
+   "n_found": 8.666666666666666,
+   "confounder_false_edge": 1.0,
+   "seconds": 0.5043985499998295
+  }
+ },
+ "样本:T=3000": {
+  "两两滞后相关(替代检验)": {
+   "precision": 0.5698412698412699,
+   "recall": 1.0,
+   "n_found": 15.666666666666666,
+   "confounder_false_edge": 0.3333333333333333,
+   "seconds": 0.1735345213334464
+  },
+  "两两 Granger": {
+   "precision": 0.48365079365079366,
+   "recall": 1.0,
+   "n_found": 18.666666666666668,
+   "confounder_false_edge": 0.3333333333333333,
+   "seconds": 0.26845323100004254
+  },
+  "两两转移熵": {
+   "precision": 0.44548748353096174,
+   "recall": 0.9333333333333332,
+   "n_found": 17.666666666666668,
+   "confounder_false_edge": 0.6666666666666666,
+   "seconds": 1.0291073953333882
+  },
+  "条件 Granger(全VAR)": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "n_found": 7.666666666666667,
+   "confounder_false_edge": 0.3333333333333333,
+   "seconds": 0.471016691999921
+  },
+  "PCMCI(ParCorr)": {
+   "precision": 0.903030303030303,
+   "recall": 1.0,
+   "n_found": 8.666666666666666,
+   "confounder_false_edge": 0.3333333333333333,
+   "seconds": 1.091408860999915
+  }
+ }
+}

@@ -1,4 +1,5 @@
 import json
+import base64
 import subprocess
 import threading
 import time
@@ -70,8 +71,24 @@ def test_selection_does_not_retry_authorization_failure(tmp_path):
     def runner(argv,**kwargs):
         calls.append(argv);return subprocess.CompletedProcess(argv,1,'','forbidden')
     selected,skipped,invalid=selector.select([entry],tmp_path,runner,sleeper=lambda _:None)
-    assert not selected and not skipped and invalid==[('demo','state-read-failed')]
+    assert not selected and not skipped and invalid==[('demo','state-read-forbidden')]
     assert len(calls)==1
+
+
+def test_selection_classifies_untrusted_ca_without_exposing_stderr(tmp_path):
+    entry,_,_=fixture(tmp_path)
+    def runner(argv,**kwargs):
+        return subprocess.CompletedProcess(argv,1,'','x509: certificate signed by unknown authority')
+    selected,skipped,invalid=selector.select([entry],tmp_path,runner,sleeper=lambda _:None)
+    assert not selected and not skipped and invalid==[('demo','state-read-untrusted-ca')]
+
+
+def test_selection_classifies_kubectl_login_challenge(tmp_path):
+    entry,_,_=fixture(tmp_path)
+    def runner(argv,**kwargs):
+        return subprocess.CompletedProcess(argv,1,'','You must be logged in to the server (the server has asked for the client to provide credentials)')
+    selected,skipped,invalid=selector.select([entry],tmp_path,runner,sleeper=lambda _:None)
+    assert not selected and not skipped and invalid==[('demo','state-read-unauthorized')]
 
 
 def test_empty_matrix_is_explicitly_skipped_and_execution_rechecks_state():
@@ -80,18 +97,21 @@ def test_empty_matrix_is_explicitly_skipped_and_execution_rechecks_state():
     assert workflow['jobs']['reconcile']['if']=="needs.select.outputs.has-accepted == 'true'"
     assert 'SOPS_AGE_KEY' not in yaml.safe_dump(workflow['jobs']['select'])
     assert 'id-token' in workflow['jobs']['select']['permissions']
+    acquire=next(step for step in workflow['jobs']['reconcile']['steps'] if step.get('name')=='Acquire exact OIDC identity and prove denials')
+    assert acquire['env']['KUBE_API_CA_PEM']=='${{ secrets.KUBE_API_CA_PEM }}'
+    assert '--certificate-authority=' in acquire['run'] and '--embed-certs=true' in acquire['run']
     assert any('accepted-bundle --configmap' in step.get('run','') for step in workflow['jobs']['reconcile']['steps'])
     assert workflow['jobs']['selection-status']['steps'][0]['run'].rstrip().endswith('exit 1')
 
 
 def test_initialize_creates_private_fixed_config_without_output_or_overwrite(tmp_path,monkeypatch,capsys):
-    path=tmp_path/'kubeconfig';monkeypatch.setenv('KUBECONFIG',str(path))
+    path=tmp_path/'kubeconfig';monkeypatch.setenv('KUBECONFIG',str(path));monkeypatch.setenv('KUBE_API_CA_PEM','fixture-ca')
     monkeypatch.setattr(refresh_kubeconfig.Executor,'actions_kube_token',lambda self:'fixture-token')
     refresh_kubeconfig.initialize();value=yaml.safe_load(path.read_text())
     assert path.stat().st_mode&0o777==0o600
     assert value['clusters'][0]['cluster']['server']=='https://kube-api.service.re8ch.com'
     assert 'tls-server-name' not in value['clusters'][0]['cluster']
-    assert 'certificate-authority-data' not in value['clusters'][0]['cluster']
+    assert base64.b64decode(value['clusters'][0]['cluster']['certificate-authority-data']).decode()=='fixture-ca'
     assert value['users'][0]['user']['token']=='fixture-token'
     assert capsys.readouterr()==('','')
     with pytest.raises(FileExistsError):refresh_kubeconfig.initialize()

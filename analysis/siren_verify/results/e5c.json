@@ -1,0 +1,66 @@
+{
+ "去季节+去趋势": {
+  "两两滞后相关(替代检验)": {
+   "precision": 0.8128787878787879,
+   "recall": 0.9545454545454546,
+   "n_found": 10.75,
+   "confounder_false_edge": 1.0
+  },
+  "两两 Granger": {
+   "precision": 0.676989064856712,
+   "recall": 1.0,
+   "n_found": 13.25,
+   "confounder_false_edge": 1.0
+  },
+  "两两转移熵": {
+   "precision": 0.5437500000000001,
+   "recall": 0.4386363636363636,
+   "n_found": 7.75,
+   "confounder_false_edge": 1.0
+  },
+  "条件 Granger(全VAR)": {
+   "precision": 0.7736326173826173,
+   "recall": 1.0,
+   "n_found": 11.5,
+   "confounder_false_edge": 1.0
+  },
+  "PCMCI(ParCorr)": {
+   "precision": 0.8433441558441559,
+   "recall": 1.0,
+   "n_found": 10.5,
+   "confounder_false_edge": 1.0
+  }
+ },
+ "observe_driver": {
+  "两两滞后相关(替代检验)": {
+   "precision": 0.8128787878787879,
+   "recall": 0.9545454545454546,
+   "n_found": 10.75,
+   "confounder_false_edge": 1.0
+  },
+  "两两 Granger": {
+   "precision": 0.676989064856712,
+   "recall": 1.0,
+   "n_found": 13.25,
+   "confounder_false_edge": 1.0
+  },
+  "两两转移熵": {
+   "precision": 0.5437500000000001,
+   "recall": 0.4386363636363636,
+   "n_found": 7.75,
+   "confounder_false_edge": 1.0
+  },
+  "条件 Granger(全VAR)": {
+   "precision": 0.9583333333333334,
+   "recall": 1.0,
+   "n_found": 9.25,
+   "confounder_false_edge": 0.75
+  },
+  "PCMCI(ParCorr)": {
+   "precision": 0.9356060606060607,
+   "recall": 1.0,
+   "n_found": 9.5,
+   "confounder_false_edge": 0.5
+  }
+ }
+}

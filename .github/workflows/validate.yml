@@ -3,6 +3,16 @@ on:
   pull_request:
   push:
     branches: [main]
+    paths-ignore:
+      - site/**
+      - README.md
+      - README.zh-CN.md
+      - AGENTS.md
+      - docs/**
+      - .github/ISSUE_TEMPLATE/**
+      - .github/pull_request_template.md
+      - .github/PROJECT_CONTEXT_TEMPLATE.md
+      - .github/workflows/pages.yml
 permissions:
   contents: read
 jobs:
@@ -13,7 +23,13 @@ jobs:
       - uses: azure/setup-kubectl@c0c8b32d33a5244f1e5947304550403b63930415 # v4
       - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
       - run: python -m pip install 'PyYAML>=6.0.2' 'jsonschema>=4.23' 'pytest>=8.3'
+      - name: Validate customer status evidence boundaries
+        run: python -m pytest -q tests/test_customer_status.py
       - run: kubectl kustomize clusters/re8ch >/dev/null
+      - name: Verify observation formulas (static, ratcheted by verification/baseline.json)
+        run: |
+          python -m pytest -q tests/test_formula_verifier.py
+          python -m verification.siren_verify lint clusters/re8ch --baseline verification/baseline.json
       - run: python3 policies/validate.py
       - name: Validate static release executor
         run: |

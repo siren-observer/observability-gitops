@@ -20,10 +20,12 @@ serviceMonitor:
   enabled: false
 tenantPlatform:
   enabled: true
-  image: registry.re8ch.com/image/re8ch-ai-operations@sha256:f751479965f23bbb102e6637cfefd2791004c962c15acb928dcd6d42949967d8
+  image: registry.re8ch.com/image/re8ch-ai-operations@sha256:77cff2d86573d72b80051bc6aa46105f8763a99868e204a2a56a938517476625
   placement:
     nodeNames:
     - r640
+  agentFederation:
+    image: registry.re8ch.com/image/re8ch-ai-operations@sha256:7a775cd3f6770666e331849198040797e479ed2b46f63aa235d863d67738cf7f
   provider:
     databaseBindings:
     - database: anysite
@@ -37,7 +39,13 @@ tenantPlatform:
       secretUID: e31d554c-5cf8-4663-adcd-811849a31b3c
       tenantRef: re8ch
     enabled: true
-    image: registry.re8ch.com/image/re8ch-ai-operations@sha256:f751479965f23bbb102e6637cfefd2791004c962c15acb928dcd6d42949967d8
+    githubEnterpriseGovernance:
+      enabled: true
+    image: registry.re8ch.com/image/re8ch-ai-operations@sha256:77cff2d86573d72b80051bc6aa46105f8763a99868e204a2a56a938517476625
+  postgresqlProvider:
+    enabled: true
+    image: registry.re8ch.com/image/re8ch-postgresql-provider@sha256:740dc318d8df8347ad73dffe198f4a33d26806132fed967b019f19b9e7171ab8
+    primaryHost: pg-re8ch-primary.pigsty-external.svc.cluster.local
   state:
     size: 1Gi
     storageClassName: rbd-r640
@@ -45,6 +53,12 @@ tenantPlatform:
     required: false
   tenantAPI:
     enabled: true
+    doubaoAuth:
+      enabled: true
+      appID: db_app_9kIh7uE
+      credentialSecret: tenant-doubao-auth
+      appSecretKey: app-secret
+      tokenEncryptionKey: token-encryption-key
     stalwartBootstrapEnabled: false
     collaboration:
       enabled: true
@@ -60,7 +74,7 @@ tenantPlatform:
     organizationsURL: https://api.re8ch.com/auth/v2/organizations
     platformSessionURL: ''
     usersURL: https://api.re8ch.com/auth/v2/users
-    image: ghcr.io/re8ch/service-backend-tenant-mcp@sha256:f9c50fa88cccad8298f4e92fe87408af0dae8b70a350f00aab2754a49f306c8d
+    image: registry.re8ch.com/image/re8ch-tenant-mcp@sha256:fb1c635486cb52cdcff636de001300afc9bd3f4db129bbc43512244dcf84567d
   tenantReadinessPath: /readyz
   tenants:
   - byocAllowed: true
@@ -139,7 +153,11 @@ tenantPlatform:
     visibility: Private
   - deletionPolicy: Retain
     displayName: RE8CH Platform Administration
-    grants: []
+    grants:
+    - consumableRef: integration.github.enterprise-governance.v1
+      lifecycle: Active
+      name: admin-github-enterprise-governance
+      roleRef: admin
     harborProjectRef: re8ch
     identityBindings:
     - group: re8ch:k8s-admins

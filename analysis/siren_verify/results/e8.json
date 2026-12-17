@@ -1,0 +1,1378 @@
+{
+ "summary": {
+  "services": 12,
+  "pairs": 66,
+  "related_pairs": 34,
+  "direct_edges": 14,
+  "naive_levels_BH": {
+   "reported": 64,
+   "true_related": 34,
+   "unrelated_reported": 30
+  },
+  "verify_batch_seconds": 80.507613117,
+  "verify_L1+": {
+   "reported": 0,
+   "true_related": 0,
+   "unrelated_reported": 0
+  },
+  "verify_L2+": {
+   "reported": 0,
+   "true_related": 0,
+   "unrelated_reported": 0
+  },
+  "verify_L3+": {
+   "reported": 0,
+   "true_related": 0,
+   "unrelated_reported": 0
+  },
+  "blocked_by_related": {
+   "spike_driven": 5,
+   "shared_daily_cycle": 3,
+   "not_significant": 26
+  },
+  "blocked_by_unrelated": {
+   "spike_driven": 1,
+   "shared_daily_cycle": 4,
+   "not_significant": 27
+  },
+  "lag_of_related_L1plus": {},
+  "deploys": {
+   "benign": 25,
+   "benign_false_confirm": 0,
+   "bad": 1,
+   "bad_confirmed": 1,
+   "bad_p": [
+    0.004
+   ]
+  },
+  "fault_windows": {
+   "aff_pairs": 238,
+   "aff_L1": 8,
+   "aff_L2": 5,
+   "aff_L3": 0,
+   "other_pairs": 1082,
+   "other_L1": 2,
+   "other_L2": 0,
+   "other_L3": 0
+  }
+ },
+ "pairs": [
+  {
+   "x": "inventory",
+   "y": "postgres",
+   "related": true,
+   "direct": true,
+   "level": 0,
+   "lag": 0,
+   "effect": 0.2193,
+   "q": 5.592285513984298e-23,
+   "blocked_by": "spike_driven",
+   "all": [
+    "spike_driven",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "catalog",
+   "y": "recommend",
+   "related": true,
+   "direct": true,
+   "level": 0,
+   "lag": 0,
+   "effect": 0.0648,
+   "q": 1.9690971209293803e-06,
+   "blocked_by": "spike_driven",
+   "all": [
+    "spike_driven",
+    "not_replicated",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "frontend",
+   "y": "catalog",
+   "related": true,
+   "direct": true,
+   "level": 0,
+   "lag": 0,
+   "effect": 0.0567,
+   "q": 3.5268563680448497e-06,
+   "blocked_by": "spike_driven",
+   "all": [
+    "spike_driven",
+    "not_replicated",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "catalog",
+   "y": "inventory",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": 0,
+   "effect": 0.0621,
+   "q": 3.5268563680448497e-06,
+   "blocked_by": "spike_driven",
+   "all": [
+    "spike_driven",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "catalog",
+   "y": "postgres",
+   "related": true,
+   "direct": true,
+   "level": 0,
+   "lag": 0,
+   "effect": 0.133,
+   "q": 3.6417737538376237e-06,
+   "blocked_by": "spike_driven",
+   "all": [
+    "spike_driven",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "gateway",
+   "y": "catalog",
+   "related": true,
+   "direct": false,
+   "level": 0,
+   "lag": 0,
+   "effect": 0.0457,
+   "q": 0.0006317019707149528,
+   "blocked_by": "spike_driven",
+   "all": [
+    "spike_driven",
+    "not_replicated",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "gateway",
+   "y": "postgres",
+   "related": true,
+   "direct": false,
+   "level": 0,
+   "lag": 0,
+   "effect": 0.0277,
+   "q": 0.0825,
+   "blocked_by": "shared_daily_cycle",
+   "all": [
+    "shared_daily_cycle",
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "recommend",
+   "y": "postgres",
+   "related": true,
+   "direct": false,
+   "level": 0,
+   "lag": 0,
+   "effect": 0.0251,
+   "q": 0.0825,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "gateway",
+   "y": "psp-external",
+   "related": true,
+   "direct": false,
+   "level": 0,
+   "lag": -4,
+   "effect": 0.0265,
+   "q": 0.11420084918329007,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "cart",
+   "y": "recommend",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": 1,
+   "effect": 0.0285,
+   "q": 0.11420084918329007,
+   "blocked_by": "shared_daily_cycle",
+   "all": [
+    "shared_daily_cycle",
+    "not_significant",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "gateway",
+   "y": "payment",
+   "related": true,
+   "direct": false,
+   "level": 0,
+   "lag": 0,
+   "effect": 0.0241,
+   "q": 0.18,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "gateway",
+   "y": "inventory",
+   "related": true,
+   "direct": false,
+   "level": 0,
+   "lag": 0,
+   "effect": 0.0264,
+   "q": 0.1976341918995513,
+   "blocked_by": "shared_daily_cycle",
+   "all": [
+    "shared_daily_cycle",
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "payment",
+   "y": "shipping",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": -5,
+   "effect": -0.0243,
+   "q": 0.19920591480278413,
+   "blocked_by": "shared_daily_cycle",
+   "all": [
+    "shared_daily_cycle",
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "catalog",
+   "y": "redis",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": -5,
+   "effect": -0.0246,
+   "q": 0.2253202176463597,
+   "blocked_by": "shared_daily_cycle",
+   "all": [
+    "shared_daily_cycle",
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "cart",
+   "y": "inventory",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": -1,
+   "effect": -0.0251,
+   "q": 0.2457801119932724,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "shipping",
+   "y": "psp-external",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": -3,
+   "effect": -0.0233,
+   "q": 0.29319390792883016,
+   "blocked_by": "shared_daily_cycle",
+   "all": [
+    "shared_daily_cycle",
+    "not_significant",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "shipping",
+   "y": "postgres",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": 4,
+   "effect": 0.0195,
+   "q": 0.31058823529411766,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "gateway",
+   "y": "checkout",
+   "related": true,
+   "direct": false,
+   "level": 0,
+   "lag": -1,
+   "effect": 0.0217,
+   "q": 0.31263157894736837,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "frontend",
+   "y": "recommend",
+   "related": true,
+   "direct": true,
+   "level": 0,
+   "lag": 0,
+   "effect": 0.0212,
+   "q": 0.31263157894736837,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "frontend",
+   "y": "checkout",
+   "related": true,
+   "direct": true,
+   "level": 0,
+   "lag": 3,
+   "effect": 0.0206,
+   "q": 0.429,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "checkout",
+   "y": "payment",
+   "related": true,
+   "direct": true,
+   "level": 0,
+   "lag": 2,
+   "effect": -0.021,
+   "q": 0.44,
+   "blocked_by": "shared_daily_cycle",
+   "all": [
+    "shared_daily_cycle",
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "checkout",
+   "y": "cart",
+   "related": true,
+   "direct": true,
+   "level": 0,
+   "lag": -2,
+   "effect": 0.0197,
+   "q": 0.45,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "frontend",
+   "y": "postgres",
+   "related": true,
+   "direct": false,
+   "level": 0,
+   "lag": 0,
+   "effect": 0.0184,
+   "q": 0.533076923076923,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "checkout",
+   "y": "postgres",
+   "related": true,
+   "direct": false,
+   "level": 0,
+   "lag": 3,
+   "effect": -0.0188,
+   "q": 0.533076923076923,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "cart",
+   "y": "payment",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": 3,
+   "effect": 0.0197,
+   "q": 0.533076923076923,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "catalog",
+   "y": "payment",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": 2,
+   "effect": -0.0166,
+   "q": 0.533076923076923,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "checkout",
+   "y": "catalog",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": -3,
+   "effect": -0.017,
+   "q": 0.5535483870967742,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "cart",
+   "y": "catalog",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": 1,
+   "effect": 0.018,
+   "q": 0.5535483870967742,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "inventory",
+   "y": "recommend",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": 0,
+   "effect": 0.0178,
+   "q": 0.5535483870967742,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "recommend",
+   "y": "shipping",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": 5,
+   "effect": 0.0191,
+   "q": 0.5535483870967742,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "recommend",
+   "y": "redis",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": -4,
+   "effect": -0.0182,
+   "q": 0.5535483870967742,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "gateway",
+   "y": "frontend",
+   "related": true,
+   "direct": true,
+   "level": 0,
+   "lag": 0,
+   "effect": 0.0172,
+   "q": 0.64,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "gateway",
+   "y": "redis",
+   "related": true,
+   "direct": false,
+   "level": 0,
+   "lag": 5,
+   "effect": 0.0168,
+   "q": 0.64,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "checkout",
+   "y": "recommend",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": -2,
+   "effect": 0.0166,
+   "q": 0.6788571428571428,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "inventory",
+   "y": "redis",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": 4,
+   "effect": 0.0166,
+   "q": 0.6788571428571428,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "gateway",
+   "y": "recommend",
+   "related": true,
+   "direct": false,
+   "level": 0,
+   "lag": 4,
+   "effect": 0.016,
+   "q": 0.7095,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "gateway",
+   "y": "shipping",
+   "related": true,
+   "direct": false,
+   "level": 0,
+   "lag": 3,
+   "effect": 0.0162,
+   "q": 0.7095,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "checkout",
+   "y": "redis",
+   "related": true,
+   "direct": false,
+   "level": 0,
+   "lag": 5,
+   "effect": -0.0166,
+   "q": 0.7095,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "catalog",
+   "y": "shipping",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": 2,
+   "effect": -0.0153,
+   "q": 0.7095,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "redis",
+   "y": "postgres",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": 5,
+   "effect": -0.0146,
+   "q": 0.7095,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "frontend",
+   "y": "inventory",
+   "related": true,
+   "direct": false,
+   "level": 0,
+   "lag": 3,
+   "effect": 0.0147,
+   "q": 0.8048780487804879,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "frontend",
+   "y": "redis",
+   "related": true,
+   "direct": false,
+   "level": 0,
+   "lag": 3,
+   "effect": -0.0138,
+   "q": 0.8134883720930234,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "recommend",
+   "y": "psp-external",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": -3,
+   "effect": -0.0158,
+   "q": 0.8134883720930234,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "frontend",
+   "y": "cart",
+   "related": true,
+   "direct": true,
+   "level": 0,
+   "lag": -4,
+   "effect": 0.0141,
+   "q": 0.8184,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "checkout",
+   "y": "shipping",
+   "related": true,
+   "direct": true,
+   "level": 0,
+   "lag": 1,
+   "effect": 0.0142,
+   "q": 0.8184,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "checkout",
+   "y": "psp-external",
+   "related": true,
+   "direct": false,
+   "level": 0,
+   "lag": 0,
+   "effect": -0.013,
+   "q": 0.8184,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "cart",
+   "y": "shipping",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": 4,
+   "effect": 0.0139,
+   "q": 0.8184,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "catalog",
+   "y": "psp-external",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": -5,
+   "effect": 0.013,
+   "q": 0.8184,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "payment",
+   "y": "redis",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": 5,
+   "effect": 0.0139,
+   "q": 0.8184,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "redis",
+   "y": "psp-external",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": 5,
+   "effect": 0.0148,
+   "q": 0.8184,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "frontend",
+   "y": "shipping",
+   "related": true,
+   "direct": false,
+   "level": 0,
+   "lag": -3,
+   "effect": -0.0137,
+   "q": 0.8376923076923077,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "cart",
+   "y": "psp-external",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": -4,
+   "effect": 0.0138,
+   "q": 0.8376923076923077,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "frontend",
+   "y": "payment",
+   "related": true,
+   "direct": false,
+   "level": 0,
+   "lag": 4,
+   "effect": -0.0124,
+   "q": 0.84,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "checkout",
+   "y": "inventory",
+   "related": true,
+   "direct": true,
+   "level": 0,
+   "lag": 0,
+   "effect": 0.0124,
+   "q": 0.84,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "shipping",
+   "y": "redis",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": 4,
+   "effect": 0.0124,
+   "q": 0.84,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "inventory",
+   "y": "payment",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": -5,
+   "effect": -0.0129,
+   "q": 0.8485714285714285,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "inventory",
+   "y": "psp-external",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": -4,
+   "effect": -0.0115,
+   "q": 0.891578947368421,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "frontend",
+   "y": "psp-external",
+   "related": true,
+   "direct": false,
+   "level": 0,
+   "lag": 1,
+   "effect": 0.0113,
+   "q": 0.9019999999999999,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "cart",
+   "y": "redis",
+   "related": true,
+   "direct": true,
+   "level": 0,
+   "lag": 2,
+   "effect": -0.0112,
+   "q": 0.9019999999999999,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "payment",
+   "y": "psp-external",
+   "related": true,
+   "direct": true,
+   "level": 0,
+   "lag": -5,
+   "effect": 0.0113,
+   "q": 0.9019999999999999,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "gateway",
+   "y": "cart",
+   "related": true,
+   "direct": false,
+   "level": 0,
+   "lag": 5,
+   "effect": -0.011,
+   "q": 0.9367741935483871,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "cart",
+   "y": "postgres",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": -3,
+   "effect": -0.0088,
+   "q": 0.9367741935483871,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "payment",
+   "y": "postgres",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": 1,
+   "effect": -0.0087,
+   "q": 0.9590625,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "postgres",
+   "y": "psp-external",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": 3,
+   "effect": -0.009,
+   "q": 0.9590625,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "recommend",
+   "y": "payment",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": 5,
+   "effect": 0.0065,
+   "q": 0.995076923076923,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  },
+  {
+   "x": "inventory",
+   "y": "shipping",
+   "related": false,
+   "direct": false,
+   "level": 0,
+   "lag": -3,
+   "effect": 0.0055,
+   "q": 1.0,
+   "blocked_by": "not_significant",
+   "all": [
+    "not_significant",
+    "no_direction",
+    "no_intervention_evidence"
+   ]
+  }
+ ],
+ "deploys": [
+  {
+   "svc": "shipping",
+   "at": 743,
+   "benign": true,
+   "p": 0.546
+  },
+  {
+   "svc": "cart",
+   "at": 870,
+   "benign": true,
+   "p": 0.652
+  },
+  {
+   "svc": "checkout",
+   "at": 1532,
+   "benign": true,
+   "p": 0.452
+  },
+  {
+   "svc": "catalog",
+   "at": 1590,
+   "benign": true,
+   "p": 0.372
+  },
+  {
+   "svc": "payment",
+   "at": 2360,
+   "benign": true,
+   "p": 0.62
+  },
+  {
+   "svc": "recommend",
+   "at": 5253,
+   "benign": true,
+   "p": 0.084
+  },
+  {
+   "svc": "frontend",
+   "at": 5924,
+   "benign": true,
+   "p": 1.0
+  },
+  {
+   "svc": "checkout",
+   "at": 7387,
+   "benign": true,
+   "p": 0.468
+  },
+  {
+   "svc": "postgres",
+   "at": 7751,
+   "benign": true,
+   "p": 1.0
+  },
+  {
+   "svc": "psp-external",
+   "at": 8299,
+   "benign": true,
+   "p": 0.63
+  },
+  {
+   "svc": "cart",
+   "at": 8487,
+   "benign": false,
+   "p": 0.004
+  },
+  {
+   "svc": "payment",
+   "at": 9050,
+   "benign": true,
+   "p": 0.132
+  },
+  {
+   "svc": "psp-external",
+   "at": 9751,
+   "benign": true,
+   "p": 1.0
+  },
+  {
+   "svc": "postgres",
+   "at": 10024,
+   "benign": true,
+   "p": 0.72
+  },
+  {
+   "svc": "frontend",
+   "at": 10706,
+   "benign": true,
+   "p": 0.922
+  },
+  {
+   "svc": "shipping",
+   "at": 10974,
+   "benign": true,
+   "p": 0.426
+  },
+  {
+   "svc": "inventory",
+   "at": 11248,
+   "benign": true,
+   "p": 0.888
+  },
+  {
+   "svc": "checkout",
+   "at": 11271,
+   "benign": true,
+   "p": 0.542
+  },
+  {
+   "svc": "postgres",
+   "at": 12106,
+   "benign": true,
+   "p": 0.718
+  },
+  {
+   "svc": "psp-external",
+   "at": 14824,
+   "benign": true,
+   "p": 1.0
+  },
+  {
+   "svc": "frontend",
+   "at": 16263,
+   "benign": true,
+   "p": 0.334
+  },
+  {
+   "svc": "postgres",
+   "at": 16632,
+   "benign": true,
+   "p": 1.0
+  },
+  {
+   "svc": "checkout",
+   "at": 18639,
+   "benign": true,
+   "p": 0.766
+  },
+  {
+   "svc": "frontend",
+   "at": 18740,
+   "benign": true,
+   "p": 0.782
+  },
+  {
+   "svc": "recommend",
+   "at": 18812,
+   "benign": true,
+   "p": 1.0
+  },
+  {
+   "svc": "payment",
+   "at": 18981,
+   "benign": true,
+   "p": 0.92
+  }
+ ],
+ "fault_window_findings": [
+  {
+   "fault": "slow_query",
+   "root": "postgres",
+   "x": "inventory",
+   "y": "postgres",
+   "level": 2,
+   "lag": 0,
+   "blocked_by": "no_direction",
+   "affected": true
+  },
+  {
+   "fault": "slow_query",
+   "root": "postgres",
+   "x": "catalog",
+   "y": "inventory",
+   "level": 2,
+   "lag": 0,
+   "blocked_by": "no_direction",
+   "affected": true
+  },
+  {
+   "fault": "slow_query",
+   "root": "postgres",
+   "x": "gateway",
+   "y": "cart",
+   "level": 1,
+   "lag": 4,
+   "blocked_by": "not_replicated",
+   "affected": false
+  },
+  {
+   "fault": "conn_exhaust",
+   "root": "postgres",
+   "x": "catalog",
+   "y": "postgres",
+   "level": 2,
+   "lag": 0,
+   "blocked_by": "no_direction",
+   "affected": true
+  },
+  {
+   "fault": "conn_exhaust",
+   "root": "postgres",
+   "x": "catalog",
+   "y": "inventory",
+   "level": 2,
+   "lag": 0,
+   "blocked_by": "no_direction",
+   "affected": true
+  },
+  {
+   "fault": "net_delay",
+   "root": "catalog",
+   "x": "catalog",
+   "y": "recommend",
+   "level": 2,
+   "lag": 0,
+   "blocked_by": "no_direction",
+   "affected": true
+  },
+  {
+   "fault": "net_delay",
+   "root": "catalog",
+   "x": "gateway",
+   "y": "catalog",
+   "level": 1,
+   "lag": 0,
+   "blocked_by": "not_replicated",
+   "affected": true
+  },
+  {
+   "fault": "net_delay",
+   "root": "catalog",
+   "x": "gateway",
+   "y": "recommend",
+   "level": 1,
+   "lag": 0,
+   "blocked_by": "not_replicated",
+   "affected": true
+  },
+  {
+   "fault": "conn_exhaust",
+   "root": "postgres",
+   "x": "checkout",
+   "y": "payment",
+   "level": 1,
+   "lag": 2,
+   "blocked_by": "not_replicated",
+   "affected": false
+  },
+  {
+   "fault": "conn_exhaust",
+   "root": "postgres",
+   "x": "catalog",
+   "y": "recommend",
+   "level": 1,
+   "lag": -2,
+   "blocked_by": "not_replicated",
+   "affected": true
+  }
+ ]
+}

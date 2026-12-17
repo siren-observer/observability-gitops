@@ -9,14 +9,14 @@ spec:
     namespace: toolhive-system
   source:
     renderer: kustomize
-    revision: git-chart@sha256:b77bcebcbe66000b3f97a4044a11783d3d76ffa9c46c4ca2963ef28cde9e2daf
+    revision: git-chart@sha256:2b53bc8a5dfc6ad6ea6d1031d190db96766b0640121a60f42f88de7a4702364f
     repository: siren-observer/observability-gitops
     path: releases/observability-chart-birfucate-metering-toolhive-system
     values:
     - path: releases/observability-chart-birfucate-metering-toolhive-system/values.yaml
-      digest: sha256:6bae9eeb921725fb5ed2eaed0deb248486cafcc7e7e92908d263635192ad8d19
+      digest: sha256:ab198ae96797e5cd093829055ebbf72d3eb19cb121ad15041cbb920c88dd50ed
     chart: clusters/re8ch/charts/birfucate-metering
-    chartDigest: sha256:b77bcebcbe66000b3f97a4044a11783d3d76ffa9c46c4ca2963ef28cde9e2daf
+    chartDigest: sha256:2b53bc8a5dfc6ad6ea6d1031d190db96766b0640121a60f42f88de7a4702364f
   provenance:
     repository: siren-observer/observability-gitops
     workflow: .github/workflows/static-release.yml

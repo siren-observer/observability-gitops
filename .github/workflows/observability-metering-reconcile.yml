@@ -9,14 +9,21 @@ on:
         description: Release webhook delivery for accepted-field observation
         required: false
         type: string
+      inject_governance_secrets:
+        description: Inject the reviewed GitHub App SOPS Secrets into tenant-infrastructure
+        required: false
+        default: false
+        type: boolean
 permissions:
   contents: read
 concurrency:
   group: observability-metering-accepted-reconcile
   cancel-in-progress: false
+env:
+  CLOUD_SSA_WRITER_PROTOCOL: ${{ vars.CLOUD_SSA_WRITER_PROTOCOL }}
 jobs:
   select:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && inputs.inject_governance_secrets != true
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     environment: release-reconciler-observability-metering
@@ -33,6 +40,8 @@ jobs:
         with: {version: v1.33.1}
       - run: python -m pip install --disable-pip-version-check 'PyYAML>=6.0.2' 'jsonschema>=4.23'
       - name: Prepare private read identity
+        env:
+          KUBE_API_CA_PEM: '${{ secrets.KUBE_API_CA_PEM }}'
         run: |
           set -euo pipefail
           export KUBECONFIG="$RUNNER_TEMP/reconcile-select.kubeconfig"
@@ -44,6 +53,95 @@ jobs:
         if: failure()
         run: |
           python -c 'import datetime as dt,json,os; print(json.dumps({"apiVersion":"delivery.re8ch.com/workflow-failure/v1alpha1","outcome":"failed","finishedAt":dt.datetime.now(dt.timezone.utc).isoformat(),"runId":os.environ.get("GITHUB_RUN_ID"),"job":os.environ.get("GITHUB_JOB"),"health":{"status":"unknown","reason":"workflow step failed; inspect this run before trusting older accepted state"}}))' > "$RUNNER_TEMP/workflow-failure.json"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: failure()
+        with:
+          name: 'workflow-failure-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}'
+          path: '${{ runner.temp }}/workflow-failure.json'
+          retention-days: 30
+          if-no-files-found: error
+  inject-governance-secrets:
+    if: github.ref == 'refs/heads/main' && inputs.inject_governance_secrets == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release-reconciler-observability-metering
+    permissions: {contents: read, id-token: write}
+    env:
+      EXECUTOR_AUDIENCE: https://kube-api.re8ch.com/release-reconciler-observability-metering
+      SOURCE_REVISION: ec76aa8b2efb66afce1ceb6ef541f1408f9429af
+      TARGET_NAMESPACE: tenant-infrastructure
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: azure/setup-kubectl@c0c8b32d33a5244f1e5947304550403b63930415 # v4
+        with: {version: v1.33.1}
+      - name: Install pinned SOPS
+        run: |
+          curl -fsSL --retry 4 https://github.com/getsops/sops/releases/download/v3.13.1/sops-v3.13.1.linux.amd64 -o "$RUNNER_TEMP/sops"
+          echo "620a9d7e3352ababeca6908cea24a6e8b14ce89a448ddbd3f94f1ef3398f470a  $RUNNER_TEMP/sops" | sha256sum --check
+          chmod +x "$RUNNER_TEMP/sops"
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - name: Acquire exact OIDC identity and prove bounded Secret access
+        env:
+          KUBE_API_CA_PEM: '${{ secrets.KUBE_API_CA_PEM }}'
+        run: |
+          set -euo pipefail
+          curl -fsS --get -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" --data-urlencode "audience=$EXECUTOR_AUDIENCE" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL" > "$RUNNER_TEMP/oidc.json"
+          token="$(jq -r .value "$RUNNER_TEMP/oidc.json")"; echo "::add-mask::$token"
+          kubeconfig="$RUNNER_TEMP/governance-secret-injector.kubeconfig"
+          printf '%s' "$KUBE_API_CA_PEM" > "$RUNNER_TEMP/re8ch-ca.crt"
+          kubectl config --kubeconfig "$kubeconfig" set-cluster re8ch-main --server=https://kube-api.service.re8ch.com \
+            --certificate-authority="$RUNNER_TEMP/re8ch-ca.crt" --embed-certs=true
+          kubectl config --kubeconfig "$kubeconfig" set-credentials release-executor --token="$token"
+          kubectl config --kubeconfig "$kubeconfig" set-context release-executor --cluster=re8ch-main --user=release-executor
+          kubectl config --kubeconfig "$kubeconfig" use-context release-executor
+          export KUBECONFIG="$kubeconfig"
+          for name in github-enterprise-{delivery,security,collaboration,developer-ai,identity,billing}-app; do
+            test "$(kubectl auth can-i patch "secret/$name" -n "$TARGET_NAMESPACE")" = yes
+          done
+          for denied in "get secrets" "list secrets" "create secrets" "delete secrets"; do
+            read -r -a request <<<"$denied"
+            test "$(kubectl auth can-i "${request[@]}" -n "$TARGET_NAMESPACE")" = no
+          done
+          echo "KUBECONFIG=$kubeconfig" >> "$GITHUB_ENV"
+      - name: Install writer transaction dependency
+        run: python -m pip install --disable-pip-version-check 'PyYAML>=6.0.2'
+      - name: Inject reviewed encrypted GitHub App Secrets
+        env:
+          SOPS_AGE_KEY: '${{ secrets.SOPS_AGE_KEY }}'
+        run: |
+          cat > "$RUNNER_TEMP/shared-writer-body.sh" <<'RE8CH_WRITER_BODY'
+          set -euo pipefail
+          install -d -m 0700 "$RUNNER_TEMP/governance-secrets"
+          trap 'find "$RUNNER_TEMP/governance-secrets" -type f -exec shred -u {} + 2>/dev/null || true' EXIT
+          checksums="$RUNNER_TEMP/governance-secret-checksums"
+          cat > "$checksums" <<'EOF'
+          33f0f250cc287b3348e12c27327e6e9b6959b1bd9df7d7ab8d6caf0b3d66a383  github-enterprise-delivery-app.sops.yaml
+          b0b8e72306b6a78e4e7acec16feeca52ece726aa214bddaffd363851f70e501d  github-enterprise-security-app.sops.yaml
+          4888484714d6d4775c67ef5e206a7713a16c13424d862c9a7e9e29968b6758c2  github-enterprise-collaboration-app.sops.yaml
+          24c2025929defc46481ff68f4c76350c140551c305dc785039316982feddbd86  github-enterprise-developer-ai-app.sops.yaml
+          fbf932b7b733139d583d3494a96d934b00a910d6c96d739c2a6b299a40ca48dd  github-enterprise-identity-app.sops.yaml
+          a40c1a6f6c5c11343752e79f844a022024d39fae321e08ca343979384fd464c9  github-enterprise-billing-app.sops.yaml
+          EOF
+          while read -r _ file; do
+            curl -fsSL --retry 4 \
+              "https://raw.githubusercontent.com/re8ch/service-backend/$SOURCE_REVISION/clusters/re8ch/secrets/$file" \
+              -o "$RUNNER_TEMP/governance-secrets/$file"
+          done < "$checksums"
+          (cd "$RUNNER_TEMP/governance-secrets" && sha256sum --check "$checksums")
+          while read -r _ file; do
+            plain="$RUNNER_TEMP/governance-secrets/${file%.sops.yaml}.yaml"
+            umask 077
+            sops --decrypt "$RUNNER_TEMP/governance-secrets/$file" > "$plain"
+            kubectl apply --server-side --field-manager=re8ch-governance-secret-injector -f "$plain" -o name
+            shred -u "$plain"
+          done < "$checksums"
+          RE8CH_WRITER_BODY
+          python operations/releases/shared_writer.py --cluster re8ch "$RUNNER_TEMP/shared-writer-body.sh"
+      - name: Preserve workflow failure evidence
+        if: failure()
+        run: |
+          python -c 'import datetime as dt,json,os; print(json.dumps({"apiVersion":"delivery.re8ch.com/workflow-failure/v1alpha1","outcome":"failed","finishedAt":dt.datetime.now(dt.timezone.utc).isoformat(),"runId":os.environ.get("GITHUB_RUN_ID"),"job":os.environ.get("GITHUB_JOB"),"health":{"status":"unknown","reason":"workflow step failed; inspect this run before trusting governance Secret injection"}}))' > "$RUNNER_TEMP/workflow-failure.json"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: failure()
         with:
@@ -90,6 +188,7 @@ jobs:
           echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - name: Acquire exact OIDC identity and prove denials
         env:
+          KUBE_API_CA_PEM: '${{ secrets.KUBE_API_CA_PEM }}'
           RELEASE_ID: '${{ matrix.release-id }}'
           TARGET_NAMESPACE: '${{ matrix.namespace }}'
         run: |
@@ -98,7 +197,9 @@ jobs:
             "$ACTIONS_ID_TOKEN_REQUEST_URL" > "$RUNNER_TEMP/oidc.json"
           token="$(jq -r .value "$RUNNER_TEMP/oidc.json")"; echo "::add-mask::$token"
           kubeconfig="$RUNNER_TEMP/executor.kubeconfig"
-          kubectl config --kubeconfig "$kubeconfig" set-cluster re8ch-main --server=https://kube-api.service.re8ch.com
+          printf '%s' "$KUBE_API_CA_PEM" > "$RUNNER_TEMP/re8ch-ca.crt"
+          kubectl config --kubeconfig "$kubeconfig" set-cluster re8ch-main --server=https://kube-api.service.re8ch.com \
+            --certificate-authority="$RUNNER_TEMP/re8ch-ca.crt" --embed-certs=true
           kubectl config --kubeconfig "$kubeconfig" set-credentials release-executor --token="$token"
           kubectl config --kubeconfig "$kubeconfig" set-context release-executor --cluster=re8ch-main --user=release-executor
           kubectl config --kubeconfig "$kubeconfig" use-context release-executor
@@ -120,6 +221,7 @@ jobs:
           RELEASE_ID: '${{ matrix.release-id }}'
           TARGET_NAMESPACE: '${{ matrix.namespace }}'
         run: |
+          cat > "$RUNNER_TEMP/shared-writer-body.sh" <<'RE8CH_WRITER_BODY'
           set -euo pipefail
           root="$RUNNER_TEMP/executor-state"; install -d "$RUNNER_TEMP/pulled" "$root/state" "$root/results/$RELEASE_ID"
           state_name="$(python operations/releases/operation_materialize.py state-name --release-id "$RELEASE_ID")"
@@ -164,6 +266,8 @@ jobs:
           fi
           if (( executor_status != 0 )); then exit "$executor_status"; fi
           jq -e '.outcome == "applied" or .outcome == "healthy" or .outcome == "degraded"' "$RUNNER_TEMP/result.json" >/dev/null
+          RE8CH_WRITER_BODY
+          python operations/releases/shared_writer.py --contract "$CONTRACT" "$RUNNER_TEMP/shared-writer-body.sh" --result "$RUNNER_TEMP/executor-result.json" --result "$RUNNER_TEMP/result.json"
       - name: Observe runtime health (read-only)
         if: always()
         run: python operations/releases/observe_runtime.py

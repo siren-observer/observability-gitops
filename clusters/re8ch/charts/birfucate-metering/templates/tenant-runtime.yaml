@@ -207,6 +207,22 @@ spec:
             - {name: TENANT_SERVICE_DB, value: /var/lib/tenant-platform/tenant-services.db}
             - {name: TENANT_USAGE_CLIENT, value: 'system:serviceaccount:{{ .Release.Namespace }}:{{ include "birfucate-metering.fullname" . }}'}
             - {name: DEVICE_REGISTRY_PATH, value: /var/lib/tenant-platform/tenant-devices.db}
+            {{- if .Values.tenantPlatform.provider.githubEnterpriseGovernance.enabled }}
+            - {name: GITHUB_GOVERNANCE_APP_ID, valueFrom: {secretKeyRef: {name: github-enterprise-governance-app, key: app-id}}}
+            - {name: GITHUB_GOVERNANCE_PRIVATE_KEY, valueFrom: {secretKeyRef: {name: github-enterprise-governance-app, key: private-key}}}
+            - {name: GITHUB_DELIVERY_APP_ID, valueFrom: {secretKeyRef: {name: github-enterprise-delivery-app, key: app-id}}}
+            - {name: GITHUB_DELIVERY_PRIVATE_KEY, valueFrom: {secretKeyRef: {name: github-enterprise-delivery-app, key: private-key}}}
+            - {name: GITHUB_SECURITY_APP_ID, valueFrom: {secretKeyRef: {name: github-enterprise-security-app, key: app-id}}}
+            - {name: GITHUB_SECURITY_PRIVATE_KEY, valueFrom: {secretKeyRef: {name: github-enterprise-security-app, key: private-key}}}
+            - {name: GITHUB_COLLABORATION_APP_ID, valueFrom: {secretKeyRef: {name: github-enterprise-collaboration-app, key: app-id}}}
+            - {name: GITHUB_COLLABORATION_PRIVATE_KEY, valueFrom: {secretKeyRef: {name: github-enterprise-collaboration-app, key: private-key}}}
+            - {name: GITHUB_DEVELOPER_AI_APP_ID, valueFrom: {secretKeyRef: {name: github-enterprise-developer-ai-app, key: app-id}}}
+            - {name: GITHUB_DEVELOPER_AI_PRIVATE_KEY, valueFrom: {secretKeyRef: {name: github-enterprise-developer-ai-app, key: private-key}}}
+            - {name: GITHUB_IDENTITY_APP_ID, valueFrom: {secretKeyRef: {name: github-enterprise-identity-app, key: app-id}}}
+            - {name: GITHUB_IDENTITY_PRIVATE_KEY, valueFrom: {secretKeyRef: {name: github-enterprise-identity-app, key: private-key}}}
+            - {name: GITHUB_BILLING_APP_ID, valueFrom: {secretKeyRef: {name: github-enterprise-billing-app, key: app-id}}}
+            - {name: GITHUB_BILLING_PRIVATE_KEY, valueFrom: {secretKeyRef: {name: github-enterprise-billing-app, key: private-key}}}
+            {{- end }}
             {{- if .Values.tenantPlatform.tenantAPI.enabled }}
             {{- if .Values.tenantPlatform.tenantAPI.platformSessionURL }}
             - {name: PLATFORM_SESSION_URL, value: {{ .Values.tenantPlatform.tenantAPI.platformSessionURL | quote }}}
@@ -236,6 +252,21 @@ spec:
             - {name: DYNAMIC_SKILL_DB, value: /var/lib/tenant-platform/dynamic-skills.db}
             - {name: DYNAMIC_SKILL_ADMIN_TOKEN, valueFrom: {secretKeyRef: {name: admin-vmcp-backend-auth, key: token}}}
             - {name: ADMIN_LISTEN_PORT, value: "19450"}
+            {{- if .Values.tenantPlatform.tenantAPI.doubaoAuth.enabled }}
+            - {name: DOUBAO_APP_ID, value: {{ required "tenantPlatform.tenantAPI.doubaoAuth.appID is required when Doubao auth is enabled" .Values.tenantPlatform.tenantAPI.doubaoAuth.appID | quote }}}
+            - name: DOUBAO_APP_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.tenantPlatform.tenantAPI.doubaoAuth.credentialSecret | quote }}
+                  key: {{ .Values.tenantPlatform.tenantAPI.doubaoAuth.appSecretKey | quote }}
+                  optional: false
+            - name: DOUBAO_TOKEN_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.tenantPlatform.tenantAPI.doubaoAuth.credentialSecret | quote }}
+                  key: {{ .Values.tenantPlatform.tenantAPI.doubaoAuth.tokenEncryptionKey | quote }}
+                  optional: false
+            {{- end }}
             {{- end }}
           ports:
             - {name: http, containerPort: 19448}
@@ -309,6 +340,23 @@ spec:
     - matches: [{path: {type: Exact, value: /.well-known/oauth-protected-resource/tenant-native/mcp}}]
       backendRefs: [{name: tenant-api, port: 80}]
     - matches: [{path: {type: Exact, value: /.well-known/oauth-protected-resource/tenant-self-service/mcp}}]
+      backendRefs: [{name: tenant-api, port: 80}]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: tenant-plugin-mcp, namespace: tenant-infrastructure}
+spec:
+  parentRefs: [{name: re8ch-gateway-canary, namespace: kube-system, sectionName: service-wildcard-https}]
+  hostnames: [tools.service.re8ch.com]
+  rules:
+    - matches: [{path: {type: Exact, value: /tenant-plugin/mcp}}]
+      backendRefs: [{name: tenant-api, port: 80}]
+    - matches: [{path: {type: Exact, value: /.well-known/oauth-protected-resource/tenant-plugin/mcp}}]
+      backendRefs: [{name: tenant-api, port: 80}]
+    - matches: [{path: {type: PathPrefix, value: /tenant-native/doubao}}]
+      filters:
+        - type: URLRewrite
+          urlRewrite: {path: {type: ReplacePrefixMatch, replacePrefixMatch: /doubao}}
       backendRefs: [{name: tenant-api, port: 80}]
 ---
 apiVersion: gateway.networking.k8s.io/v1

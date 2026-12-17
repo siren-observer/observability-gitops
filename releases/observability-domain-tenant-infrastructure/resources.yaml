@@ -30,6 +30,10 @@ spec:
           value: http://core.harbor.svc.cluster.local:8080/api/v2.0
         - name: HARBOR_REGISTRY
           value: registry.re8ch.com
+        - name: SOURCE_CREDENTIAL_REVOKE_URL
+          value: http://re8ch-catalog-runtime.tenant-infrastructure.svc.cluster.local:19448/internal/source-credentials/revoke
+        - name: SOURCE_CREDENTIAL_REVOKE_TOKEN_FILE
+          value: /var/run/secrets/re8ch-source-cleanup/token
         - name: COSIGN_KEY_REF
           value: /etc/cosign/cosign.key
         - name: COSIGN_PUBLIC_KEY_REF
@@ -41,12 +45,24 @@ spec:
               name: harbor-supply-chain-signing
         - name: HOME
           value: /tmp
+        - name: HTTP_PROXY
+          value: http://mihomos-byoc-egress.egress-fabric.svc.cluster.local:17891
+        - name: HTTPS_PROXY
+          value: http://mihomos-byoc-egress.egress-fabric.svc.cluster.local:17891
+        - name: NO_PROXY
+          value: $(KUBERNETES_SERVICE_HOST),localhost,127.0.0.1,.svc,.cluster.local
+        - name: http_proxy
+          value: http://mihomos-byoc-egress.egress-fabric.svc.cluster.local:17891
+        - name: https_proxy
+          value: http://mihomos-byoc-egress.egress-fabric.svc.cluster.local:17891
+        - name: no_proxy
+          value: $(KUBERNETES_SERVICE_HOST),localhost,127.0.0.1,.svc,.cluster.local
         envFrom:
         - secretRef:
             name: tenant-registry-supply-chain
         - secretRef:
             name: harbor-supply-chain-provider
-        image: registry.re8ch.com/image/re8ch-harbor-supply-chain@sha256:73c704456496e5f94a087223544f31b28530d0b7992aabc38081455e96d9ed48
+        image: registry.re8ch.com/image/re8ch-harbor-supply-chain@sha256:aefad6d801d6d936c80746c5ee469145d42c518fca777a68ae965da50971cf61
         livenessProbe:
           httpGet:
             path: /livez
@@ -99,6 +115,9 @@ spec:
         - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
           name: api-access
           readOnly: true
+        - mountPath: /var/run/secrets/re8ch-source-cleanup
+          name: source-cleanup-identity
+          readOnly: true
       - args:
         - --config
         - /etc/buildkit/buildkitd.toml
@@ -108,6 +127,19 @@ spec:
         - '0'
         - --oci-worker-no-process-sandbox
         - --oci-worker-snapshotter=native
+        env:
+        - name: HTTP_PROXY
+          value: http://mihomos-byoc-egress.egress-fabric.svc.cluster.local:17891
+        - name: HTTPS_PROXY
+          value: http://mihomos-byoc-egress.egress-fabric.svc.cluster.local:17891
+        - name: NO_PROXY
+          value: $(KUBERNETES_SERVICE_HOST),localhost,127.0.0.1,.svc,.cluster.local
+        - name: http_proxy
+          value: http://mihomos-byoc-egress.egress-fabric.svc.cluster.local:17891
+        - name: https_proxy
+          value: http://mihomos-byoc-egress.egress-fabric.svc.cluster.local:17891
+        - name: no_proxy
+          value: $(KUBERNETES_SERVICE_HOST),localhost,127.0.0.1,.svc,.cluster.local
         image: moby/buildkit@sha256:995077ff90af1afff56ff23018699d7511d122b2b111041f2011bd12afd5c0fe
         name: buildkit
         resources:
@@ -172,6 +204,14 @@ spec:
               - key: ca.crt
                 path: ca.crt
               name: kube-root-ca.crt
+      - name: source-cleanup-identity
+        projected:
+          defaultMode: 288
+          sources:
+          - serviceAccountToken:
+              audience: re8ch-source-cleanup
+              expirationSeconds: 600
+              path: token
 ---
 apiVersion: v1
 data:

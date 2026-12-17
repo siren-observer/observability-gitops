@@ -1,76 +1,86 @@
-# RE8CH Observability GitOps
+# Siren · Correlation and notification
+
+**English** · [简体中文](README.zh-CN.md)
 
 <!-- gitops-status:start -->
-[![Reconcile](https://github.com/siren-observer/observability-gitops/actions/workflows/observability-metering-reconcile.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/observability-metering-reconcile.yml?query=branch%3Amain)
+[![Legacy customer delivery](https://github.com/siren-observer/observability-gitops/actions/workflows/observability-metering-reconcile.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/observability-metering-reconcile.yml?query=branch%3Amain)
 [![Contract validation](https://github.com/siren-observer/observability-gitops/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/validate.yml?query=branch%3Amain)
 
-These live badges show the latest workflow result on `main`, including scheduled
-and manual runs. Reconcile runs can cover a single release; a passing badge is
-not proof that every release is healthy or that SSA changed an object. Open the
-run for its release scope, accepted digest, comparison, apply and health results.
-The [domain observation Project](https://github.com/orgs/siren-observer/projects/1) retains release-level evidence;
-receipt dispatch and governance checks do not replace runtime health verification.
-Private workflow badges require repository access.
+A badge reports its latest workflow, not whole-domain health. Inspect the run's
+declared scope, accepted digest, SSA result and separate runtime observation.
 <!-- gitops-status:end -->
 
-Private desired-state authority for RE8CH metrics, logs, alerts, and metering. Siren product source remains outside this repository.
+Siren is an independent observability product: correlation and notification
+evidence built from native Grafana, telemetry, IncidentRelay and Secretary
+components. Re8ch and Atlantic are customers. Product contracts and releases
+remain customer-independent; this repository holds reviewed integration and
+delivery declarations, while component implementation stays product-owned.
 
-The `observability-kube-state-metrics` ReleaseContract is the first static
-executor migration. It binds the reviewed render to both the Helm chart digest
-and the multi-architecture container image digest. Flux remains live until the
-protected server-side dry-run and conflict takeover are recorded.
+Siren focuses on [correlation and notification evidence](docs/siren-product-boundary.md).
+IncidentRelay and Secretary are Siren components. Reuse native component
+CLI, MCP and API interfaces through the [data access contract](docs/native-data-access.md);
+Siren needs no separate umbrella CLI.
 
-## Native domain cloud handoff
+## Customers
 
-`python operations/releases/compile_domain.py` reuses the established SSA contract
-and bundle validators to partition the production root by namespace. Generated
-`contracts/*-domain-*.yaml` run through the existing `static-release` workflow.
-`operations/releases/domain-access.yaml` is the exact reviewed access/state seed
-for platform bootstrap; it is not included in this domain's runtime root.
+<!-- customers:start -->
+| Customer | Native installation | Native reconcile | Live data read |
+| --- | --- | --- | --- |
+| **Re8ch** | [![Re8ch installation](https://img.shields.io/endpoint?url=https%3A%2F%2Fsiren-observer.github.io%2Fobservability-gitops%2Fcustomer-status%2Fre8ch-installation.json)](https://siren-observer.github.io/observability-gitops/customer-status/index.json) | [![Re8ch reconcile](https://img.shields.io/endpoint?url=https%3A%2F%2Fsiren-observer.github.io%2Fobservability-gitops%2Fcustomer-status%2Fre8ch-reconcile.json)](https://siren-observer.github.io/observability-gitops/customer-status/index.json) | [![Re8ch live-read](https://img.shields.io/endpoint?url=https%3A%2F%2Fsiren-observer.github.io%2Fobservability-gitops%2Fcustomer-status%2Fre8ch-live-read.json)](https://siren-observer.github.io/observability-gitops/customer-status/index.json) |
+| **Atlantic** | [![Atlantic installation](https://img.shields.io/endpoint?url=https%3A%2F%2Fsiren-observer.github.io%2Fobservability-gitops%2Fcustomer-status%2Fatlantic-installation.json)](https://siren-observer.github.io/observability-gitops/customer-status/index.json) | [![Atlantic reconcile](https://img.shields.io/endpoint?url=https%3A%2F%2Fsiren-observer.github.io%2Fobservability-gitops%2Fcustomer-status%2Fatlantic-reconcile.json)](https://siren-observer.github.io/observability-gitops/customer-status/index.json) | [![Atlantic live-read](https://img.shields.io/endpoint?url=https%3A%2F%2Fsiren-observer.github.io%2Fobservability-gitops%2Fcustomer-status%2Fatlantic-live-read.json)](https://siren-observer.github.io/observability-gitops/customer-status/index.json) |
+<!-- customers:end -->
 
-The cohort report lists every source object, either in a publishable release or
-with a specific remaining migration reason. Secret payloads and encrypted
-configuration never enter public OCI bundles. Existing chart snapshot contracts
-remain separate owners. Initial adoption permits only the exact reviewed object
-inventory through `force_takeover=true`, after the previous writer is stopped.
-Pruning is disabled during this first adoption; no migration deletes resources.
+Badges report only their named component scope. A registered customer without
+an opted-in producer shows `not onboarded`; unknown and stale states remain
+explicit until qualified native evidence exists. Legacy delivery, native
+installation and current functional data reads are separate claims. Rows are
+generated from [`customers/customers.json`](customers/customers.json); see the
+[customer evidence contract](customers/README.md) to onboard another customer.
 
-CI verifies deterministic outputs and compiles every generated contract. Actual
-cloud adoption still requires the platform access seed and a successful release
-run; generated bundles alone do not establish runtime ownership.
+## Authority
 
-Role and RoleBinding desired objects remain platform-owned until admission can enforce their exact reviewed contents. Runtime groups receive no RBAC writes, bind, escalate or impersonate permission. Exact role names alone are not an escalation boundary.
+- `clusters/re8ch` is the current legacy customer integration root, not the product identity.
+- GitHub Actions and the bounded cloud SSA executor are the only delivery path.
+- Secret values, tenant/resource mappings and raw telemetry do not belong in
+  Git, public Issues, Discussions, Wiki, Pages or Actions artifacts.
 
-## Remaining Helm runtime adoption
+## Delivery
 
-Four remaining Helm declarations have digest-locked runtime snapshots under
-`releases/observability-chart-*`: IncidentRelay, OpenTelemetry operator,
-VictoriaMetrics operator and the local Birfucate chart. Birfucate's cross-namespace
-output is split into five contracts. The existing kube-state-metrics snapshot
-remains a separate contract. `compile_chart_access.py` emits exact namespace
-access in `chart-access.yaml`, with no RBAC writes or Secret access.
+Reviewed changes compile deterministic, signed release artifacts. `publish`
+creates a new artifact; `reconcile` verifies and replays an already accepted
+digest without rebuilding it. Blocked or suspended releases fail closed.
 
-`lock_chart_runtimes.py` explicitly refreshes snapshots from pinned charts;
-normal publish/reconcile uses those snapshots without downloading charts again.
-Values, render bytes, local-chart contents and Helm declaration digests are
-checked before release. Operator image pins retain the observed running image
-IDs. The resolved tenant image input is an immutable digest with platform audit
-reference. Updating that input requires a reviewed snapshot refresh.
+Runtime contracts cannot write RBAC, bind, escalate or impersonate. Adoption
+requires each declared object to exist and uses its resource version as a
+concurrency precondition. CRDs, RBAC, generated credentials, hooks and
+platform-owned bootstrap resources stay outside replay ownership.
 
-CRDs, RBAC, webhook configurations, generated TLS Secrets and Helm hook Pods are
-listed as platform-owned in `helm-cohort.json`; their current runtime objects are
-retained. These snapshots do not claim to implement their lifecycle or upgrades.
+An SSA result proves delivery execution, not service health. A separate
+read-only observation records `healthy`, `degraded` or `unknown` without
+changing accepted state or triggering automatic rollback.
 
-Adoption contracts set `authorization.requireExisting=true`: the executor verifies the artifact, reads each exact object's resourceVersion and sends it as the SSA precondition. Missing objects and concurrent changes fail closed; adoption never silently recreates a deleted object. Ordinary release contracts without this flag retain creation behavior. One-shot Jobs are platform-owned and excluded from replay, and protected storage objects are excluded from force-conflict requests.
+## Collaboration
 
-## Independent SSA and Observe actions
+```text
+Project → parent Issue → Issue → branch/worktree → signed commits → PR
+        → checks → runtime evidence → Project status
+```
 
-Reconcile reports SSA execution and runtime observation separately. The SSA step
-validates authorization and the signed accepted artifact, performs server-side
-dry-run and apply, then records `outcome: applied` and `acceptedDigest`. It does
-not claim a healthy runtime. The following read-only Observe step publishes a
-separate observation artifact and records healthy, degraded or unknown health.
-Runtime health does not fail SSA, lock the release or trigger rollback. Signature,
-authorization, field ownership and API write failures remain execution failures.
-Legacy `healthyDigest` is only a fallback for older accepted records; new replay
-authorization uses the explicitly accepted digest without inventing health proof.
+Use [the Project context template](.github/PROJECT_CONTEXT_TEMPLATE.md). Standard views are `List`, `Status`, and `Timeline`. Runtime observations belong in Issues, Discussions, the Wiki or observability systems; start at [Runtime context](docs/RUNTIME-CONTEXT.md).
+
+## Evidence and context
+
+Public evidence follows the shared
+[privacy contract](https://github.com/re8ch/service-backend/blob/main/contracts/public-evidence-privacy/README.md).
+Only coarse signed claims and randomized commitments are public; private
+witnesses stay in the
+[Observability GitOps Observations Project](https://github.com/orgs/siren-observer/projects/1)
+or an approved evidence system.
+
+Current contracts:
+
+- [Telemetry correlation](docs/telemetry-correlation-contract.md)
+- [Collaboration runtime](operations/releases/COLLABORATION.md)
+- [Cross-organization context](docs/CROSS-ORGANIZATION-CONTEXT.md)
+- [Dynamic tools](docs/RE8CH-TOOLS.md)
+- [Long-term product build and external integration acceptance criteria](docs/hybrid-acceptance.zh.md) (Simplified Chinese)

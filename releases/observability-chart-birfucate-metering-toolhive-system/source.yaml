@@ -9,13 +9,13 @@ spec:
   namespace: toolhive-system
   releaseNamespace: observability-ai
   values: values.yaml
-  valuesDigest: sha256:6bae9eeb921725fb5ed2eaed0deb248486cafcc7e7e92908d263635192ad8d19
+  valuesDigest: sha256:ab198ae96797e5cd093829055ebbf72d3eb19cb121ad15041cbb920c88dd50ed
   renderedResources: resources.yaml
   renderedResourcesDigest: sha256:5789ad0ec3a6067edce72016eb0e0b8bdafa3cedac38bc75bdb7c124ca3c7af8
   helmRelease:
     namespace: flux-observability-system
     name: birfucate-metering
-  helmDeclarationDigest: sha256:9118651b8ef36759b200b8b9c45e365879327cc1a1019e3ce7701811c8ad61a1
+  helmDeclarationDigest: sha256:15ed0e3a9c06eddcfcc1c045a919c39539a7756ce86602d4f377f10ec38c7014
   imagePins:
     registry.k8s.io/pause:3.10.1: registry.k8s.io/pause@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
     ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.153.0: ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator@sha256:71c80734e698e0a38039aeb5a6fad7129ca68eaa31eb262752c1e5015b319a24
@@ -60,6 +60,12 @@ spec:
   - kind: Namespace
     name: stalwart-credentials
     reason: platform-bootstrap
+  - kind: Secret
+    name: mcp-catalog-database
+    reason: secret-provisioning
+  - kind: ClusterRole
+    name: agent-federation-controller
+    reason: platform-owned-rbac
   - kind: ClusterRole
     name: birfucate-metering-discovery
     reason: platform-owned-rbac
@@ -70,16 +76,25 @@ spec:
     name: tenant-resource-provisioner
     reason: platform-owned-rbac
   - kind: ClusterRole
+    name: postgresql-provider
+    reason: platform-owned-rbac
+  - kind: ClusterRole
     name: tenant-provider-reconciler
     reason: platform-owned-rbac
   - kind: ClusterRole
     name: tenant-usage-token-reviewer
     reason: platform-owned-rbac
   - kind: ClusterRoleBinding
+    name: agent-federation-controller
+    reason: platform-owned-rbac
+  - kind: ClusterRoleBinding
     name: birfucate-metering-discovery
     reason: platform-owned-rbac
   - kind: ClusterRoleBinding
     name: tenant-control-controller
+    reason: platform-owned-rbac
+  - kind: ClusterRoleBinding
+    name: postgresql-provider
     reason: platform-owned-rbac
   - kind: ClusterRoleBinding
     name: tenant-provider-reconciler
@@ -89,6 +104,21 @@ spec:
     reason: platform-owned-rbac
   - kind: Role
     name: tenant-api-stalwart-credentials
+    reason: platform-owned-rbac
+  - kind: Role
+    name: postgresql-provider-admin-credential
+    reason: platform-owned-rbac
+  - kind: Role
+    name: postgresql-provider-credential-broker
+    reason: platform-owned-rbac
+  - kind: Role
+    name: postgresql-provider-catalog-broker-patch
+    reason: platform-owned-rbac
+  - kind: Role
+    name: postgresql-provider-catalog-projection
+    reason: platform-owned-rbac
+  - kind: Role
+    name: postgresql-provider-re8ch-binding-state
     reason: platform-owned-rbac
   - kind: Role
     name: tenant-provider-database-metrics-anysite
@@ -116,6 +146,21 @@ spec:
     reason: platform-owned-rbac
   - kind: RoleBinding
     name: tenant-api-stalwart-credentials
+    reason: platform-owned-rbac
+  - kind: RoleBinding
+    name: postgresql-provider-admin-credential
+    reason: platform-owned-rbac
+  - kind: RoleBinding
+    name: postgresql-provider-credential-broker
+    reason: platform-owned-rbac
+  - kind: RoleBinding
+    name: postgresql-provider-catalog-broker-patch
+    reason: platform-owned-rbac
+  - kind: RoleBinding
+    name: postgresql-provider-catalog-projection
+    reason: platform-owned-rbac
+  - kind: RoleBinding
+    name: postgresql-provider-re8ch-binding-state
     reason: platform-owned-rbac
   - kind: RoleBinding
     name: tenant-provider-database-metrics-anysite
@@ -179,6 +224,9 @@ spec:
     reason: platform-bootstrap
   - kind: Consumable
     name: sandbox-runtime
+    reason: platform-bootstrap
+  - kind: Consumable
+    name: github-enterprise-governance
     reason: platform-bootstrap
   - kind: MCPExternalAuthConfig
     name: admin-vmcp-backend-auth
@@ -312,9 +360,33 @@ spec:
   - kind: TenantNamespace
     name: tenant-ci-4d8e6b2e153260b9
     reason: platform-bootstrap
-  chartDigest: sha256:b77bcebcbe66000b3f97a4044a11783d3d76ffa9c46c4ca2963ef28cde9e2daf
+  - kind: TenantServiceInstance
+    name: github-enterprise-governance
+    reason: platform-bootstrap
+  - kind: TenantServiceInstance
+    name: pg-re8ch
+    reason: platform-bootstrap
+  - kind: TenantServiceInstance
+    name: pg-identity
+    reason: platform-bootstrap
+  - kind: TenantServiceInstance
+    name: pg-billing
+    reason: platform-bootstrap
+  - kind: TenantServiceInstance
+    name: mcp-catalog-runtime
+    reason: platform-bootstrap
+  chartDigest: sha256:e967526c05abba15a960c1b5e384f62b431f12a65d7413535d390f6a18c3b035
   valuesFromEvidence:
     configMap: flux-observability-system/tenant-mcp-image
     key: image
-    releaseRun: https://github.com/re8ch/service-backend/actions/runs/41915117718
-    sourceRevision: be44df62354f425261655c26b91231ee637eb55b
+    releaseRun: https://github.com/re8ch/service-backend/actions/runs/47220627592
+    sourceRevision: cd248dea9991f93662117ebc0ead98aa260bc81b
+  imageSourceEvidence:
+  - image: registry.re8ch.com/image/re8ch-ai-operations@sha256:77cff2d86573d72b80051bc6aa46105f8763a99868e204a2a56a938517476625
+    releaseRun: https://github.com/re8ch/service-backend/actions/runs/46981816288
+    sourceRepository: https://github.com/re8ch/service-backend
+    sourceRevision: 200c747eba7cfb9163fbd4d4aa10a0af20438327
+  - image: registry.re8ch.com/image/re8ch-postgresql-provider@sha256:740dc318d8df8347ad73dffe198f4a33d26806132fed967b019f19b9e7171ab8
+    releaseRun: https://github.com/re8ch/service-backend/actions/runs/46268130589
+    sourceRepository: https://github.com/re8ch/service-backend
+    sourceRevision: 1ad27ccec951717b92f7afb51313286e727a3d23

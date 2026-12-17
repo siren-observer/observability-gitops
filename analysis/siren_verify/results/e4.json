@@ -1,0 +1,82 @@
+{
+ "水平值 Pearson + iid p + BH【对照：无采集变化】": {
+  "discoveries": 72,
+  "artifact_pairs": 14,
+  "true_pair_found": true
+ },
+ "差分 Pearson + iid p + BH【对照：无采集变化】": {
+  "discoveries": 31,
+  "artifact_pairs": 10,
+  "true_pair_found": true
+ },
+ "差分 Spearman + iid p + BH【对照：无采集变化】": {
+  "discoveries": 35,
+  "artifact_pairs": 8,
+  "true_pair_found": true
+ },
+ "水平值 环移替代 + BH【对照：无采集变化】": {
+  "discoveries": 7,
+  "artifact_pairs": 2,
+  "true_pair_found": false
+ },
+ "差分 Pearson | 控制覆盖元指标【对照：无采集变化】": {
+  "discoveries": 31,
+  "artifact_pairs": 10,
+  "true_pair_found": true
+ },
+ "差分 Spearman | 控制覆盖元指标【对照：无采集变化】": {
+  "discoveries": 40,
+  "artifact_pairs": 10,
+  "true_pair_found": true
+ },
+ "差分 Pearson | 控制面板 PC1【对照：无采集变化】": {
+  "discoveries": 51,
+  "artifact_pairs": 16,
+  "true_pair_found": true
+ },
+ "水平值 Pearson + iid p + BH【有采集变化】": {
+  "discoveries": 239,
+  "artifact_pairs": 107,
+  "true_pair_found": true
+ },
+ "差分 Pearson + iid p + BH【有采集变化】": {
+  "discoveries": 31,
+  "artifact_pairs": 11,
+  "true_pair_found": true
+ },
+ "差分 Spearman + iid p + BH【有采集变化】": {
+  "discoveries": 35,
+  "artifact_pairs": 7,
+  "true_pair_found": true
+ },
+ "水平值 环移替代 + BH【有采集变化】": {
+  "discoveries": 20,
+  "artifact_pairs": 13,
+  "true_pair_found": false
+ },
+ "差分 Pearson | 控制覆盖元指标【有采集变化】": {
+  "discoveries": 31,
+  "artifact_pairs": 10,
+  "true_pair_found": true
+ },
+ "差分 Spearman | 控制覆盖元指标【有采集变化】": {
+  "discoveries": 41,
+  "artifact_pairs": 11,
+  "true_pair_found": true
+ },
+ "差分 Pearson | 控制面板 PC1【有采集变化】": {
+  "discoveries": 46,
+  "artifact_pairs": 14,
+  "true_pair_found": true
+ },
+ "cochange": {
+  "hot_bucket_start": 576,
+  "series_changed": 11,
+  "p": 0.001,
+  "true_t0": 600,
+  "affected_detected": 10,
+  "affected_total": 17,
+  "frac_series_jump_gt3": 0.26666666666666666,
+  "coverage_changes_same_bucket": true
+ }
+}
