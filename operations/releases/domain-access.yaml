@@ -561,7 +561,6 @@ rules:
   - vmrules
   resourceNames:
   - re8ch-observability
-  - siren-sensing
   verbs:
   - get
   - patch

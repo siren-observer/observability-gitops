@@ -89,7 +89,6 @@ spec:
     - re8ch-observability-grafana-alerts
     - re8ch-routing-advisor
     - re8ch-traces
-    - siren-sensing
     - tenant-metrics
     - toolchain-among-broker
     - toolchain-among-hub
@@ -103,7 +102,7 @@ spec:
     - operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-exporter
     - operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-kube-state-metrics
   inventory:
-    digest: sha256:4f37af7a2c2d68097e8bc362d03d054d40fe5957def857c7faf8dd521d861bae
+    digest: sha256:7ddd2fe38b80056b2b0e2cd7f207c6d3b690a09ffb8d778c5e38c4d2b0512425
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300
