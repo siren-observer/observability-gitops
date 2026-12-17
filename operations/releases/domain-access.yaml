@@ -381,6 +381,7 @@ rules:
   resources:
   - deployments
   resourceNames:
+  - ops-lens
   - re8ch-fair-value-controller
   verbs:
   - get
@@ -391,6 +392,7 @@ rules:
   resources:
   - configmaps
   resourceNames:
+  - ops-lens-code
   - re8ch-fair-value-controller-code
   - re8ch-fair-value-controller-config
   - re8ch-notification-receiver-catalog
@@ -428,8 +430,19 @@ rules:
   resources:
   - services
   resourceNames:
+  - ops-lens
   - re8ch-fair-value-controller
   - re8ch-node-storage-exporter
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - gateway.networking.k8s.io
+  resources:
+  - httproutes
+  resourceNames:
+  - ops-lens-public
   verbs:
   - get
   - patch
@@ -567,10 +580,16 @@ rules:
   - kube-state-metrics
   - opencost-exporter
   - opencost-kube-state-metrics
+  - ops-lens
   - pigsty-postgresql
   - re8ch-fair-value-controller
   - re8ch-node-storage
   - re8ch-routing-advisor
+  - toolchain-among-broker
+  - toolchain-among-hub
+  - toolchain-cloud-platform
+  - toolchain-connectool-gateway
+  - toolchain-tenant-control
   - victoria-logs
   verbs:
   - get
@@ -658,6 +677,77 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: observability-domain-opencost
+subjects:
+- apiGroup: rbac.authorization.k8s.io
+  kind: Group
+  name: re8ch:release-executor:observability-metering
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ssa-state-observability-domain-qianwen-ops
+  namespace: qianwen-ops
+  labels:
+    delivery.re8ch.com/state: accepted
+    delivery.re8ch.com/authority-domain: observability-metering
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: observability-domain-qianwen-ops
+  namespace: qianwen-ops
+rules:
+- apiGroups:
+  - apps
+  resources:
+  - deployments
+  resourceNames:
+  - panel-pg-re8ch-primary-vmagent
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - ''
+  resources:
+  - configmaps
+  resourceNames:
+  - panel-pg-re8ch-primary-vmagent-config
+  - ssa-state-observability-domain-qianwen-ops
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - ''
+  resources:
+  - endpoints
+  resourceNames:
+  - pigsty-pg-re8ch-exporters
+  verbs:
+  - get
+  - patch
+  - update
+- apiGroups:
+  - ''
+  resources:
+  - services
+  resourceNames:
+  - pigsty-pg-re8ch-exporters
+  verbs:
+  - get
+  - patch
+  - update
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: observability-domain-qianwen-ops
+  namespace: qianwen-ops
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: observability-domain-qianwen-ops
 subjects:
 - apiGroup: rbac.authorization.k8s.io
   kind: Group

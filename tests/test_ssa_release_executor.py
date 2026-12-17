@@ -156,7 +156,7 @@ class Runner:
             body = self.live or {"metadata": {"generation": 2}, "spec": {"replicas": 1},
                                  "status": {"observedGeneration": 2, "availableReplicas": 1}}
             return subprocess.CompletedProcess(argv, 0, json.dumps(body), "")
-        if argv[:3] == ["flux", "pull", "artifact"] and self.pulled_bundle:
+        if argv[:3] == ["gitops", "artifact", "pull"] and self.pulled_bundle:
             Path(argv[argv.index("--output") + 1], "release.bundle").write_bytes(self.pulled_bundle)
         return subprocess.CompletedProcess(argv, 0, "ok", "")
 
@@ -178,6 +178,35 @@ def test_reconcile_dry_runs_applies_persists_and_is_idempotent(tmp_path):
     count = len(runner.calls)
     assert instance.reconcile(value, operation, bundle_path, tmp_path / "state", verify_signature=False) == result
     assert len(runner.calls) == count
+
+
+def test_blocked_release_accepts_only_exact_reviewed_reset(tmp_path):
+    value, initial, bundle_path = prepare(tmp_path)
+    runner = Runner()
+    instance = executor.Executor(runner=runner, now=lambda: NOW, sleeper=lambda _: None)
+    instance.reconcile(value, initial, bundle_path, tmp_path / "state", verify_signature=False)
+    store = executor.Store(tmp_path / "state", "demo")
+    blocked = dict(store.state())
+    blocked.update(blocked=True, blockedReason="manual recovery required")
+    store.accept(blocked)
+
+    reset = dict(initial)
+    reset.update(operationId=str(uuid.uuid4()), sequence=2, action="reset",
+                 previousApprovedDigest=initial["bundle"]["digest"])
+    with pytest.raises(executor.Rejected, match="release is blocked"):
+        instance.reconcile(value, reset, bundle_path, tmp_path / "state", verify_signature=False)
+
+    reset["operationId"] = str(uuid.uuid4())
+    reset["approvalRef"] = "github/environment/another-run"
+    with pytest.raises(executor.Rejected, match="release is blocked"):
+        instance.reconcile(value, reset, bundle_path, tmp_path / "state", verify_signature=False)
+
+    reset["operationId"] = str(uuid.uuid4())
+    reset["approvalRef"] = "github/environment/123"
+    result = instance.reconcile(value, reset, bundle_path, tmp_path / "state", verify_signature=False)
+    assert result["outcome"] == "healthy"
+    assert result["health"]["reason"] == "reset state recorded"
+    assert store.state()["blocked"] is False
 
 
 def test_explicit_empty_stage_selection_finalizes_without_applying_objects(tmp_path):
@@ -307,7 +336,7 @@ def test_rollback_pull_keeps_oci_scheme(tmp_path):
     instance = executor.Executor(runner=runner, now=lambda: NOW, sleeper=lambda _: None)
     observed, _ = instance.rollback(previous, manifest, objects, value, operation, "re8ch-release/demo",
                                     executor.Store(tmp_path / "state", "demo"), "drill")
-    pull = next(call[0] for call in runner.calls if call[0][:3] == ["flux", "pull", "artifact"])
+    pull = next(call[0] for call in runner.calls if call[0][:3] == ["gitops", "artifact", "pull"])
     assert pull[3].startswith("oci://registry.example/releases/demo@sha256:")
     assert observed == operation["bundle"]["digest"]
     applied = [json.loads(call[1]) for call in runner.calls if call[0][:2] == ["kubectl", "apply"]]
@@ -398,3 +427,18 @@ def test_archive_path_or_extra_member_is_rejected(tmp_path):
     path.write_bytes(gzip.compress(raw.getvalue()))
     with pytest.raises(executor.Rejected, match="unexpected archive members"):
         executor.load_archive(path)
+
+
+@pytest.mark.parametrize('action',['reconcile','force-reconcile','reset','suspend','resume','rollback'])
+def test_retired_tenant_writer_rejects_all_actions_before_cache_or_external_calls(tmp_path,action):
+    import yaml
+    from types import SimpleNamespace
+    retired='observability-chart-birfucate-metering-tenant-infrastructure'
+    value=yaml.safe_load((ROOT/'contracts'/f'{retired}.yaml').read_text())
+    _,operation,bundle_path=prepare(tmp_path)
+    operation.update(action=action,releaseId=retired,target='re8ch/tenant-infrastructure',
+                     contractDigest=digest(canonical(value)),inventoryDigest=value['spec']['inventory']['digest'])
+    def forbidden(*a,**kw):pytest.fail('retired writer must reject before cache, signature or cluster access')
+    store=SimpleNamespace(result=forbidden,state=forbidden)
+    with pytest.raises(executor.Rejected,match='write fenced'):
+        executor.Executor(runner=forbidden,now=lambda:NOW).validate(value,operation,bundle_path,store)

@@ -1,0 +1,101 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-town-supervisor
+  namespace: tenant-infrastructure
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: agent-town-supervisor
+  template:
+    metadata:
+      labels:
+        app: agent-town-supervisor
+        saas.re8ch.com/tenant: platform
+    spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+      - name: harbor-registry-pull
+      tolerations:
+      - operator: Exists
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values:
+                - r640
+      containers:
+      - name: supervisor
+        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:77cff2d86573d72b80051bc6aa46105f8763a99868e204a2a56a938517476625
+        command:
+        - python
+        - /app/agent_town_supervisor.py
+        env:
+        - name: IDENTITY_REST_URL
+          value: http://supabase-identity-rest.supabase-identity.svc:3000
+        - name: IDENTITY_SERVICE_KEY
+          valueFrom:
+            secretKeyRef:
+              name: tenant-provider-identity
+              key: service-role-key
+        - name: AGENT_FEDERATION_CHANNEL_REF
+          value: re8ch-github-enterprise
+        - name: AGENT_TOWN_MAX_ACTIVE
+          value: '3'
+        - name: AGENT_TOWN_POLL_SECONDS
+          value: '45'
+        resources:
+          requests:
+            cpu: 10m
+            memory: 32Mi
+          limits:
+            cpu: 100m
+            memory: 96Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: agent-town-supervisor
+  namespace: tenant-infrastructure
+spec:
+  podSelector:
+    matchLabels:
+      app: agent-town-supervisor
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: supabase-identity
+      podSelector:
+        matchLabels:
+          app.kubernetes.io/component: rest
+    ports:
+    - port: 3000
+      protocol: TCP
+  - to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+      podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+    ports:
+    - port: 53
+      protocol: UDP
+    - port: 53
+      protocol: TCP

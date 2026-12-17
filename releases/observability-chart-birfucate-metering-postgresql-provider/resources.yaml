@@ -1,0 +1,76 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgresql-provider
+  namespace: tenant-infrastructure
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: postgresql-provider
+  template:
+    metadata:
+      labels:
+        app: postgresql-provider
+        saas.re8ch.com/tenant: platform
+    spec:
+      serviceAccountName: postgresql-provider
+      imagePullSecrets:
+      - name: harbor-registry-pull
+      tolerations:
+      - operator: Exists
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+            - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values:
+                - r640
+      containers:
+      - name: provider
+        image: registry.re8ch.com/image/re8ch-postgresql-provider@sha256:740dc318d8df8347ad73dffe198f4a33d26806132fed967b019f19b9e7171ab8
+        envFrom:
+        - secretRef:
+            name: tenant-claim-internal-auth
+            optional: false
+        env:
+        - name: LISTEN_PORT
+          value: '8080'
+        - name: PIGSTY_PRIMARY_HOST
+          value: pg-re8ch-primary.pigsty-external.svc.cluster.local
+        ports:
+        - name: health
+          containerPort: 8080
+        readinessProbe:
+          httpGet:
+            path: /readyz
+            port: health
+          periodSeconds: 5
+          timeoutSeconds: 3
+        livenessProbe:
+          httpGet:
+            path: /livez
+            port: health
+          periodSeconds: 15
+          timeoutSeconds: 3
+        resources:
+          requests:
+            cpu: 25m
+            memory: 64Mi
+          limits:
+            cpu: 500m
+            memory: 256Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+            - ALL

@@ -31,6 +31,11 @@ def test_existing_release_remains_single_writer():
     assert compiler.classify(item,{ident})=='existing-release-contract'
     assert compiler.classify(item,set()) is None
 
+def test_selectorless_service_endpoints_are_publishable():
+    endpoints=obj('Endpoints', subsets=[{'addresses':[{'ip':'192.0.2.1'}], 'ports':[{'port':9630}]}])
+    assert compiler.classify(endpoints,set()) is None
+    assert compiler.PLURALS['Endpoints']=='endpoints'
+
 def test_long_namespace_names_do_not_collide():
     names=[compiler.release_name('a'*56+suffix) for suffix in ['-first','-other']]
     assert len(set(names))==2
@@ -45,3 +50,34 @@ def test_runtime_profiles_cannot_write_rbac_or_escalate():
         for rule in role['rules']:
             assert 'rbac.authorization.k8s.io' not in rule['apiGroups']
             assert not {'bind','escalate','impersonate'} & set(rule['verbs'])
+
+
+def test_siren_readiness_and_customer_alerts_are_separate():
+    import yaml
+    from observe_runtime import runtime_checks
+    release = 'observability-domain-observability-system'
+    objects = list(yaml.safe_load_all((ROOT/'releases'/release/'resources.yaml').read_text()))
+    contract = yaml.safe_load((ROOT/'contracts'/f'{release}.yaml').read_text())
+    checks = runtime_checks(objects, contract)
+    assert {c['kind'] for c in checks} == {'VMCluster', 'VLSingle', 'VTCluster', 'VMAlertmanager', 'VMAlert', 'VMAgent'}
+    assert all(c['jsonPointer'] == '/status/updateStatus' and c['equals'] == 'operational' for c in checks)
+    groups = next(o['spec']['groups'] for o in objects if o['kind'] == 'VMRule')
+    alerts = {r['alert']: r for g in groups for r in g['rules'] if 'alert' in r}
+    assert alerts['Re8chNodeInventoryNotReady']['labels']['severity'] == 'warning'
+    assert alerts['SirenCoreNodeNotReady']['labels']['severity'] == 'critical'
+    assert alerts['SirenNodeReadyDegraded']['labels']['signal_domain'] == 'customer'
+    assert 'unless' in alerts['SirenUnmatchedMetricsService']['expr']
+    for name in ('SirenPigstyTargetMissing', 'SirenNetworkTargetMissing'):
+        assert 'absent_over_time' in alerts[name]['expr']
+        assert alerts[name]['labels']['signal_domain'] == 'coverage'
+
+
+def test_telemetry_takeover_excludes_all_unrelated_objects():
+    import yaml
+    spec = yaml.safe_load((ROOT/'contracts/observability-domain-observability-system.yaml').read_text())['spec']
+    assert spec['authorization']['requireExisting'] is True
+    assert spec['lifecycle']['prune'] is False
+    assert spec['authorization']['forceConflictObjects'] == [
+        'operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-exporter',
+        'operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-kube-state-metrics',
+    ]

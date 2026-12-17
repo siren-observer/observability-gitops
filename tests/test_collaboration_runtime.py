@@ -1,11 +1,31 @@
+import ast
 import json
 from pathlib import Path
+import re
 import subprocess
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 CHART = ROOT / 'clusters/re8ch/charts/birfucate-metering'
 VALUES = ROOT / 'releases/observability-chart-birfucate-metering/values.yaml'
+TENANT_MCP_IMAGE = re.compile(r'registry\.re8ch\.com/image/re8ch-tenant-mcp@sha256:[0-9a-f]{64}')
+
+
+def reviewed_tenant_mcp_image(source=None):
+    source = source or (ROOT / 'operations/releases/lock_chart_runtimes.py').read_text()
+    assignments = []
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, ast.Assign):
+            continue
+        if any(isinstance(target, ast.Name) and target.id == 'tenant_mcp_image'
+               for target in node.targets):
+            assignments.append(node.value.value if isinstance(node.value, ast.Constant) else None)
+    assert len(assignments) == 1, 'expected exactly one reviewed tenant_mcp_image assignment'
+    image = assignments[0]
+    assert isinstance(image, str) and TENANT_MCP_IMAGE.fullmatch(image), \
+        'reviewed tenant_mcp_image must be one immutable Harbor digest'
+    return image
 
 
 def render(*extra, success=True):
@@ -136,12 +156,14 @@ def test_bootstrap_publication_is_exact_and_does_not_enable_steady_state_admin()
 
 
 def test_production_activation_enables_user_collaboration_and_closes_bootstrap_window():
-    docs = list(yaml.safe_load_all((ROOT / 'releases/observability-chart-birfucate-metering-tenant-infrastructure/resources.yaml').read_text()))
+    docs = render()
+    locked = list(yaml.safe_load_all((ROOT / 'releases/observability-chart-birfucate-metering-tenant-infrastructure/resources.yaml').read_text()))
     modules = next(d for d in docs if d['kind'] == 'ConfigMap' and d['metadata']['name'] == 'tenant-platform-modules')
     allowed = json.loads(modules['data']['modules.json'])['backends']['native']['allowed']
     assert not {k for k in allowed if 'stalwart' in k}
-    dep = next(d for d in docs if d['kind'] == 'Deployment' and d['metadata']['name'] == 'tenant-api')
-    env = {e['name']: e.get('value') for e in dep['spec']['template']['spec']['containers'][0]['env']}
+    dep = next(d for d in locked if d['kind'] == 'Deployment' and d['metadata']['name'] == 'tenant-api')
+    env_entries = {e['name']: e for e in dep['spec']['template']['spec']['containers'][0]['env']}
+    env = {name: entry.get('value') for name, entry in env_entries.items()}
     assert env['COLLABORATION_ENABLED'] == 'true'
     assert env['STALWART_URL'] == 'https://id.re8ch.com'
     assert env['STALWART_CONNECT_URL'] == 'http://stalwart.mail-system.svc.cluster.local:8080'
@@ -153,5 +175,24 @@ def test_production_activation_enables_user_collaboration_and_closes_bootstrap_w
     route = next(d for d in docs if d['kind'] == 'HTTPRoute' and d['metadata']['name'] == 'tenant-native-mcp')
     paths = {m['path']['value'] for rule in route['spec']['rules'] for m in rule.get('matches', [])}
     assert '/collaboration/oauth/callback' in paths
-    assert dep['spec']['template']['spec']['containers'][0]['image'].endswith('@sha256:76b83c4fe55e94870f61df42acd42539d67947e91dae2f43287abccaa7564a8b')
-    assert not any(d['kind'] in {'Secret', 'Role', 'RoleBinding', 'Namespace'} for d in docs)
+    assert dep['spec']['template']['spec']['containers'][0]['image'] == reviewed_tenant_mcp_image()
+    plugin_route = next(d for d in locked if d['kind'] == 'HTTPRoute' and d['metadata']['name'] == 'tenant-plugin-mcp')
+    assert {m['path']['value'] for rule in plugin_route['spec']['rules'] for m in rule['matches']} == {
+        '/tenant-plugin/mcp', '/.well-known/oauth-protected-resource/tenant-plugin/mcp',
+        '/tenant-native/doubao',
+    }
+    assert env['DOUBAO_APP_ID'] == 'db_app_9kIh7uE'
+    assert env_entries['DOUBAO_APP_SECRET']['valueFrom']['secretKeyRef'] == {
+        'name': 'tenant-doubao-auth', 'key': 'app-secret', 'optional': False}
+    assert env_entries['DOUBAO_TOKEN_ENCRYPTION_KEY']['valueFrom']['secretKeyRef'] == {
+        'name': 'tenant-doubao-auth', 'key': 'token-encryption-key', 'optional': False}
+    assert all(rule['backendRefs'] == [{'name': 'tenant-api', 'port': 80}]
+               for rule in plugin_route['spec']['rules'])
+    assert not any(d['kind'] in {'Secret', 'Role', 'RoleBinding', 'Namespace'} for d in locked)
+
+
+def test_reviewed_tenant_mcp_image_evidence_is_unique_and_immutable():
+    with pytest.raises(AssertionError, match='exactly one'):
+        reviewed_tenant_mcp_image("tenant_mcp_image='a'\ntenant_mcp_image='b'\n")
+    with pytest.raises(AssertionError, match='immutable Harbor digest'):
+        reviewed_tenant_mcp_image("tenant_mcp_image='registry.re8ch.com/image/re8ch-tenant-mcp:latest'\n")

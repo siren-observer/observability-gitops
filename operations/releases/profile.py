@@ -24,9 +24,14 @@ REPLAY_ENVIRONMENT = "release-reconciler-observability-metering"
 REPLAY_AUDIENCE = "https://kube-api.re8ch.com/release-reconciler-observability-metering"
 
 
-# The historical bundle includes workloads currently owned by agent-runtime.
-# Preserve its state for inspection while both scheduled and direct writes are fenced.
-WRITE_FENCED = {"observability-chart-birfucate-metering-tenant-infrastructure"}
+# Retain historical inventories for audit. Their current product owners are
+# the only writers, including 8i for the separately packaged PostgreSQL provider.
+WRITE_FENCED = {
+    "observability-chart-birfucate-metering",
+    "observability-chart-birfucate-metering-tenant-infrastructure",
+    "observability-chart-birfucate-metering-agent-town-supervisor",
+    "observability-chart-birfucate-metering-postgresql-provider",
+}
 
 
 def sha256(path: Path) -> str:
@@ -137,6 +142,8 @@ def main() -> int:
     if args.contract is None:
         parser.error("--contract is required unless --replay-matrix is used")
     result = validate_contract(args.contract)
+    if result["release-id"] in WRITE_FENCED:
+        raise ValueError("release handed off to independent product authority")
     if args.github_output:
         with args.github_output.open("a") as output:
             for key, value in result.items():

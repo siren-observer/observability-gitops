@@ -7,7 +7,7 @@ from pathlib import Path
 import yaml
 from compile_domain import ROOT, PLURALS, CUSTOM_TYPES, rendered, group
 from operation_materialize import state_configmap_name
-from profile import GROUP, validate_contract
+from profile import GROUP, validate_contract, WRITE_FENCED
 from unified_bundle import compile_bundle
 
 def outputs():
@@ -25,7 +25,7 @@ def outputs():
             rules[(group(d),plural)].add(d['metadata']['name'])
         state=state_configmap_name(name);rules[('core','configmaps')].add(state)
         access += [{'apiVersion':'v1','kind':'ConfigMap','metadata':{'name':state,'namespace':ns,'labels':{'delivery.re8ch.com/state':'accepted','delivery.re8ch.com/authority-domain':'observability-metering'}}},
-          {'apiVersion':'rbac.authorization.k8s.io/v1','kind':'Role','metadata':{'name':name,'namespace':ns},'rules':[{'apiGroups':['' if api=='core' else api],'resources':[resource],'resourceNames':sorted(names),'verbs':['get','patch','update']} for (api,resource),names in sorted(rules.items())]},
+          {'apiVersion':'rbac.authorization.k8s.io/v1','kind':'Role','metadata':{'name':name,'namespace':ns},'rules':[{'apiGroups':['' if api=='core' else api],'resources':[resource],'resourceNames':sorted(names),'verbs':(['get'] if name in WRITE_FENCED else ['get','patch','update'])} for (api,resource),names in sorted(rules.items())]},
           {'apiVersion':'rbac.authorization.k8s.io/v1','kind':'RoleBinding','metadata':{'name':name,'namespace':ns},'roleRef':{'apiGroup':'rbac.authorization.k8s.io','kind':'Role','name':name},'subjects':[{'apiGroup':'rbac.authorization.k8s.io','kind':'Group','name':GROUP}]}]
         summary.append({'release':name,'contract':str(path.relative_to(ROOT)),'namespace':ns,'objects':len(objects)})
     return {ROOT/'operations/releases/chart-access.yaml':yaml.safe_dump_all(access,sort_keys=False,explicit_start=True),ROOT/'operations/releases/chart-releases.json':json.dumps(summary,indent=2)+'\n'}

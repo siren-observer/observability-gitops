@@ -1,0 +1,56 @@
+apiVersion: delivery.re8ch.com/v1alpha1
+kind: ReleaseContract
+metadata:
+  name: observability-chart-birfucate-metering-agent-federation
+spec:
+  authorityDomain: observability-metering
+  target:
+    cluster: re8ch
+    namespace: tenant-infrastructure
+  source:
+    renderer: kustomize
+    revision: git-chart@sha256:e967526c05abba15a960c1b5e384f62b431f12a65d7413535d390f6a18c3b035
+    repository: siren-observer/observability-gitops
+    path: releases/observability-chart-birfucate-metering-agent-federation
+    values:
+    - path: releases/observability-chart-birfucate-metering-agent-federation/values.yaml
+      digest: sha256:fb9976fc7753360bb13dd2874f52d8eb2b0b3bf09e35bfd58a1a4d6bd5383db2
+    chart: clusters/re8ch/charts/birfucate-metering
+    chartDigest: sha256:e967526c05abba15a960c1b5e384f62b431f12a65d7413535d390f6a18c3b035
+  provenance:
+    repository: siren-observer/observability-gitops
+    workflow: .github/workflows/static-release.yml
+    ref: refs/heads/main
+    environment: release-executor-observability-metering
+    audience: https://kube-api.re8ch.com/release-executor-observability-metering
+    signer: https://github.com/siren-observer/observability-gitops/.github/workflows/static-release.yml@refs/heads/main
+    issuer: https://token.actions.githubusercontent.com
+  authorization:
+    fieldManager: re8ch-release/observability-chart-birfucate-metering-agent-federation
+    resources:
+    - apps/Deployment
+    - cilium.io/CiliumNetworkPolicy
+    - core/Service
+    - core/ServiceAccount
+    - gateway.networking.k8s.io/HTTPRoute
+    objectNames:
+    - agent-federation-controller
+    - agent-federation-github-webhook
+    allowClusterScoped: false
+    requireExisting: false
+    forceConflictObjects:
+    - apps/Deployment/tenant-infrastructure/agent-federation-controller
+    - cilium.io/CiliumNetworkPolicy/tenant-infrastructure/agent-federation-controller
+    - gateway.networking.k8s.io/HTTPRoute/tenant-infrastructure/agent-federation-github-webhook
+  inventory:
+    digest: sha256:0574027baa4804cca3adb5ec831abba6c3f90dccf4ac6ec31d8c57c1ca728734
+  lifecycle:
+    prune: false
+    healthTimeoutSeconds: 300
+    protectedKinds:
+    - Namespace
+    - CustomResourceDefinition
+    - PersistentVolume
+    - PersistentVolumeClaim
+    - StorageClass
+    deletionAllowlist: []
