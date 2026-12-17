@@ -59,6 +59,15 @@ An SSA result proves delivery execution, not service health. A separate
 read-only observation records `healthy`, `degraded` or `unknown` without
 changing accepted state or triggering automatic rollback.
 
+## Collaboration
+
+```text
+Project → parent Issue → Issue → branch/worktree → signed commits → PR
+        → checks → runtime evidence → Project status
+```
+
+Use [the Project context template](.github/PROJECT_CONTEXT_TEMPLATE.md). Standard views are `List`, `Status`, and `Timeline`. Runtime observations belong in Issues, Discussions, the Wiki or observability systems; start at [Runtime context](docs/RUNTIME-CONTEXT.md).
+
 ## Evidence and context
 
 Public evidence follows the shared

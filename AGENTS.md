@@ -23,6 +23,19 @@
   Public surfaces contain sanitized claims and commitments, never raw tenant or
   resource mappings, topology, telemetry, exact event timing or nonces.
 
+## Delivery context
+
+```text
+Project → parent Issue → Issue → branch/worktree → commits → PR
+        → checks → runtime evidence → Project status
+```
+
+- Give Project items type, status, lifecycle, dates, priority, risk, and context readiness.
+- Use parent Issues and Milestones for outcomes and phases.
+- Build each source revision and configuration once, then reuse its immutable digest.
+- Put Kubernetes output, experiments, incidents, and migration stories in Issues, Discussions, Wiki, or observability.
+- Use `.github/PROJECT_CONTEXT_TEMPLATE.md` and `docs/RUNTIME-CONTEXT.md`.
+
 ## Agent presence (all runtimes)
 
 Before editing any shared resource (Issue, pull request, branch, path or
