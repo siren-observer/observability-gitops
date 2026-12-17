@@ -5199,6 +5199,58 @@ spec:
         signal_domain: stateless
         tier: high
   - interval: 1m
+    name: re8ch.siren.alerts
+    rules:
+    # Pressure is calibrated per node: 1.0 = as extreme as that node's own
+    # 1-in-1000 five-minute point over the last week, and abnormal versus the
+    # last day too. Fingerprint = the most deviant signals.
+    - alert: SirenNodeAnomaly
+      annotations:
+        description: 'Siren pressure {{ $value | printf "%.2f" }} on {{ $labels.entity }}; most deviant signals: {{ $labels.fingerprint }}.'
+        runbook_url: https://ops-lens.tools.re8ch.com/
+        summary: '{{ $labels.entity }} is behaving unlike its own last week ({{ $labels.fingerprint }})'
+      expr: max by (entity, fingerprint) (siren_entity_pressure{kind="node"}) > 1
+      for: 15m
+      labels:
+        alert_layer: prometheus
+        owner: platform-observability
+        policy_id: platform-default
+        service: siren-sensing
+        severity: warning
+        signal_domain: platform
+        tier: high
+    # Severe pressure always pages: in offline replay this bypass never demoted a real fault.
+    - alert: SirenNodeAnomalySevere
+      annotations:
+        description: 'Siren pressure {{ $value | printf "%.2f" }} (twice the anomaly line) on {{ $labels.entity }}; most deviant signals: {{ $labels.fingerprint }}.'
+        runbook_url: https://ops-lens.tools.re8ch.com/
+        summary: '{{ $labels.entity }} is far outside its own normal range ({{ $labels.fingerprint }})'
+      expr: max by (entity, fingerprint) (siren_entity_pressure{kind="node"}) > 2
+      for: 5m
+      labels:
+        alert_layer: prometheus
+        owner: platform-observability
+        policy_id: platform-default
+        service: siren-sensing
+        severity: critical
+        signal_domain: platform
+        tier: high
+    - alert: SirenSensingStalled
+      annotations:
+        description: 'ops-lens has not completed a Siren sensing pass for over 15 minutes, or it sees no nodes; Siren anomaly alerts are silent.'
+        runbook_url: https://github.com/siren-observer/observability-gitops/tree/main/clusters/re8ch/ops-lens
+        summary: Siren sensing is not running
+      expr: (time() - max(siren_sensing_last_run_timestamp_seconds) > 900) or (max(siren_sensing_entities) == 0) or absent(siren_sensing_last_run_timestamp_seconds)
+      for: 15m
+      labels:
+        alert_layer: prometheus
+        owner: platform-observability
+        policy_id: platform-default
+        service: siren-sensing
+        severity: warning
+        signal_domain: platform
+        tier: high
+  - interval: 1m
     name: re8ch.meta.alerts
     rules:
     - alert: Re8chVmalertRemoteWriteFailing
