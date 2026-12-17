@@ -72,5 +72,33 @@ class SharedWriterTests(unittest.TestCase):
                         self.assertLess(script.index('RE8CH_WRITER_BODY'), script.index('ssa_executor.py' if 'ssa_executor.py' in script else 'kubectl apply'))
 
 
+    def test_zero_exit_failed_result_retains_ownership(self):
+        import json
+        for outcome in ['degraded', 'failed', 'unknown', None]:
+            with self.subTest(outcome=outcome), tempfile.TemporaryDirectory() as directory:
+                self.events.clear()
+                script = Path(directory) / 'success.sh'
+                script.write_text('exit 0\n')
+                result = Path(directory) / 'result.json'
+                result.write_text(json.dumps({'outcome': outcome}))
+                with patch.dict(os.environ, {'CLOUD_SSA_WRITER_PROTOCOL':'shared-v1'}):
+                    with self.assertRaisesRegex(ValueError,'ownership recovery'):
+                        self.module.run(script, cluster='re8ch', results=[result])
+                self.assertEqual(self.events,['claim','retain'])
+
+    def test_verified_result_releases_ownership(self):
+        import json
+        for outcome in ['healthy', 'applied', 'rolled-back', 'unchanged']:
+            with self.subTest(outcome=outcome), tempfile.TemporaryDirectory() as directory:
+                self.events.clear()
+                script = Path(directory) / 'success.sh'
+                script.write_text('exit 0\n')
+                result = Path(directory) / 'result.json'
+                result.write_text(json.dumps({'outcome': outcome}))
+                with patch.dict(os.environ, {'CLOUD_SSA_WRITER_PROTOCOL':'shared-v1'}):
+                    self.module.run(script, cluster='re8ch', results=[result])
+                self.assertEqual(self.events,['claim','release'])
+
+
 if __name__ == '__main__':
     unittest.main()
