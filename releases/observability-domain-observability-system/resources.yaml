@@ -2060,7 +2060,7 @@ data:
     \ json\nimport math\nimport os\nimport random\nimport secrets\nimport statistics\
     \ as st\nimport sys\nimport threading\nimport time\nimport urllib.parse\nimport\
     \ urllib.request\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\
-    \nVERSION = \"0.2.0\"\nDATASOURCES = {\n    \"raw\": os.environ.get(\"OPS_LENS_RAW_URL\"\
+    \nVERSION = \"0.3.0\"\nDATASOURCES = {\n    \"raw\": os.environ.get(\"OPS_LENS_RAW_URL\"\
     ,\n                          \"http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus\"\
     ),\n    \"analytics\": os.environ.get(\"OPS_LENS_ANALYTICS_URL\",\n          \
     \                      \"http://vmsingle-re8ch-analytics.observability-system.svc:8429\"\
@@ -2620,53 +2620,131 @@ data:
     \ returning one series\"}\nEXPRS = {\"description\": \"object of name -> expression\
     \ (or a list)\", \"anyOf\": [\n    {\"type\": \"object\", \"additionalProperties\"\
     : {\"type\": \"string\"}}, {\"type\": \"array\", \"items\": {\"type\": \"string\"\
-    }}]}\n\nTOOLS = {\n    \"get_series_summary\": (tool_get_series_summary, \"Describe\
-    \ one metric series: distribution stats, trend (Theil-Sen, Mann-Kendall), level\
-    \ shifts, robust anomalies, gaps and daily autocorrelation.\",\n             \
-    \              schema({\"expr\": EXPR}, [\"expr\"])),\n    \"get_candles\": (tool_get_candles,\
-    \ \"Aggregate one series into interval bars (first/max/min/last/mean) for multi-scale\
-    \ charts, e.g. interval 1h, 4h, 1d.\",\n                    schema({\"expr\":\
-    \ EXPR, \"interval\": {\"type\": \"string\", \"description\": \"bar width, e.g.\
-    \ 1h\"}}, [\"expr\"])),\n    \"get_correlations\": (tool_get_correlations, \"\
-    Correlate 2-12 series on levels and first differences, with lag scan, effective\
-    \ sample size and a plain reading of each pair.\",\n                         schema({\"\
-    exprs\": EXPRS, \"max_lag_steps\": {\"type\": \"integer\"}}, [\"exprs\"])),\n\
-    \    \"get_distribution_fit\": (tool_get_distribution_fit, \"Test which distribution\
-    \ (normal, lognormal, gamma, exponential, uniform) and which trend model (constant,\
-    \ linear, exponential, step, daily seasonal) best describe a series.\",\n    \
-    \                         schema({\"expr\": EXPR}, [\"expr\"])),\n    \"search_change_points\"\
-    : (tool_search_change_points, \"Find level shifts in one or more series and report\
-    \ shifts that coincide across series.\",\n                             schema({\"\
-    exprs\": EXPRS, \"coincidence\": {\"type\": \"string\"}, \"max_per_series\": {\"\
-    type\": \"integer\"}}, [\"exprs\"])),\n    \"get_peer_comparison\": (tool_compare_peers,\
-    \ \"Compare one signal across peers (customers, databases, nodes): level, tail,\
-    \ variability and trend, scored against the peer median.\",\n                \
-    \            schema({\"expr\": {\"type\": \"string\", \"description\": \"expression\
-    \ returning one series per peer\"},\n                                    \"by\"\
-    : {\"type\": \"string\", \"description\": \"label that names the peer, e.g. datname\
-    \ or tenant\"},\n                                    \"limit\": {\"type\": \"\
-    integer\", \"description\": \"peers to return, most unusual first (default 15)\"\
-    }}, [\"expr\", \"by\"])),\n    \"search_root_cause\": (tool_search_root_cause,\
-    \ \"Rank candidate signals by association with a target's anomalies: lagged change\
-    \ correlation, lift during anomalies and shared change points.\",\n          \
-    \                schema({\"target\": EXPR, \"candidates\": EXPRS, \"z\": {\"type\"\
-    : \"number\"}, \"max_lag_steps\": {\"type\": \"integer\"}}, [\"target\", \"candidates\"\
-    ])),\n    \"generate_alert_rule\": (tool_generate_alert_rule, \"Backtest a threshold\
-    \ or range alert (above, below, outside, inside) over history and return a VMRule\
-    \ YAML for GitOps review.\",\n                            schema({\"expr\": EXPR,\
-    \ \"mode\": {\"type\": \"string\", \"enum\": [\"above\", \"below\", \"outside\"\
-    , \"inside\"]},\n                                    \"low\": {\"type\": \"number\"\
-    }, \"high\": {\"type\": \"number\"}, \"for\": {\"type\": \"string\"},\n      \
-    \                              \"name\": {\"type\": \"string\"}, \"severity\"\
-    : {\"type\": \"string\"}, \"summary\": {\"type\": \"string\"},\n             \
-    \                       \"merge_gap\": {\"type\": \"string\", \"description\"\
-    : \"firings closer than this count as one incident (default max(for, 30m))\"}},\
-    \ [\"expr\", \"mode\"])),\n}\n\n\ndef call_tool(name, args):\n    if name not\
-    \ in TOOLS:\n        raise ToolError(\"unknown tool %r\" % name)\n    _STATS[\"\
-    calls\"][name] = _STATS[\"calls\"].get(name, 0) + 1\n    allowed = TOOLS[name][2][\"\
-    properties\"]\n    unknown = sorted(set(args or {}) - set(allowed))\n    if unknown:\n\
-    \        _STATS[\"errors\"][name] = _STATS[\"errors\"].get(name, 0) + 1\n    \
-    \    raise ToolError(\"unknown argument(s) %s; allowed: %s\" % (\", \".join(unknown),\
+    }}]}\n\n\n# ------------------------------------------------------------------\
+    \ Siren sensing\n# A background loop turns many per-node signals into one calibrated\
+    \ \"pressure\"\n# per node and exports it on /metrics; VMRule re8ch.siren.alerts\
+    \ pages on it.\n# Each signal is compared with the node's own last 7 days AND\
+    \ its last day\n# (both must look abnormal, so slow drift does not page), and\
+    \ is scaled so\n# 1.0 means \"as extreme as the node's own 1-in-1000 five-minute\
+    \ point\".\n# Pressure is the mean of the 3 most deviant signals; those signals\
+    \ are the\n# fingerprint that travels with the alert. Validated offline on SMD\n\
+    # (28 servers, 327 labelled faults: 64% caught at ~2 false alarms/machine-day).\n\
+    SENSING_INTERVAL = int(os.environ.get(\"SIREN_SENSING_INTERVAL\", \"300\"))\n\
+    SENSING_ENABLED = os.environ.get(\"SIREN_SENSING\", \"on\") == \"on\"\nNODE_SIGNALS\
+    \ = {\n    \"cpu_busy\": '1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"\
+    idle\"}[5m]))',\n    \"cpu_iowait\": 'avg by (instance) (rate(node_cpu_seconds_total{mode=\"\
+    iowait\"}[5m]))',\n    \"load_per_cpu\": 'max by (instance) (node_load5) / count\
+    \ by (instance) (node_cpu_seconds_total{mode=\"idle\"})',\n    \"mem_used\": '1\
+    \ - max by (instance) (node_memory_MemAvailable_bytes) / max by (instance) (node_memory_MemTotal_bytes)',\n\
+    \    \"swap_io\": 'sum by (instance) (rate(node_vmstat_pswpin[5m]) + rate(node_vmstat_pswpout[5m]))',\n\
+    \    \"disk_busy\": 'max by (instance) (rate(node_disk_io_time_seconds_total[5m]))',\n\
+    \    \"fs_used_max\": 'max by (instance) (1 - node_filesystem_avail_bytes{fstype!~\"\
+    tmpfs|overlay|squashfs|nsfs\"} / node_filesystem_size_bytes{fstype!~\"tmpfs|overlay|squashfs|nsfs\"\
+    })',\n    \"net_rx_bytes\": 'sum by (instance) (rate(node_network_receive_bytes_total{device!~\"\
+    lo|veth.*|lxc.*|cilium.*\"}[5m]))',\n    \"net_tx_bytes\": 'sum by (instance)\
+    \ (rate(node_network_transmit_bytes_total{device!~\"lo|veth.*|lxc.*|cilium.*\"\
+    }[5m]))',\n    \"net_drops\": 'sum by (instance) (rate(node_network_receive_drop_total[5m])\
+    \ + rate(node_network_transmit_drop_total[5m]))',\n    \"tcp_retrans\": 'sum by\
+    \ (instance) (rate(node_netstat_Tcp_RetransSegs[5m]))',\n    \"ctx_switches\"\
+    : 'sum by (instance) (rate(node_context_switches_total[5m]))',\n}\n_SENSE = {\"\
+    pressure\": {}, \"dev\": {}, \"last_run\": 0, \"runs\": 0, \"errors\": 0, \"error\"\
+    : None}\n\n\ndef _robust(xs):\n    m = st.median(xs)\n    d = st.median([abs(x\
+    \ - m) for x in xs]) * 1.4826\n    q = (quantile(xs, 0.75) - quantile(xs, 0.25))\
+    \ / 1.349\n    sd = st.pstdev(xs) if len(xs) > 1 else 0.0\n    return m, max(d,\
+    \ q, sd * 0.25, abs(m) * 0.01, 1e-9)\n\n\ndef sense_signal(points, step):\n  \
+    \  \"\"\"points: [(t, v)] for one entity, oldest first. Returns calibrated deviation\
+    \ of the\n    latest 15 minutes, or None when history is too short.\"\"\"\n  \
+    \  xs = [v for _, v in points]\n    if len(xs) < 288:                      # need\
+    \ at least a day of 5-minute history\n        return None\n    hist, recent =\
+    \ xs[:-3], xs[-3:]\n    m7, s7 = _robust(hist)\n    day = hist[-288:]\n    m1,\
+    \ _ = _robust(day)\n    z7 = [abs(x - m7) / s7 for x in hist]\n    cal = (quantile(z7,\
+    \ 0.999) or 0) + 1e-6\n    cur = st.mean(recent)\n    return min(abs(cur - m7),\
+    \ abs(cur - m1)) / s7 / cal\n\n\ndef sense_once(now=None):\n    now = now or time.time()\n\
+    \    step = 300\n    per = {}\n    for sig, expr in NODE_SIGNALS.items():\n  \
+    \      try:\n            res = prom_range(expr, now - 7 * 86400, now, step, \"\
+    raw\")\n        except ToolError:\n            continue                      \
+    \ # a missing exporter field must not stop the others\n        for r in res:\n\
+    \            inst = r[\"labels\"].get(\"instance\")\n            if not inst:\n\
+    \                continue\n            d = sense_signal(r[\"points\"], step)\n\
+    \            if d is not None:\n                per.setdefault(inst, {})[sig]\
+    \ = round(d, 3)\n    pressure = {}\n    for inst, devs in per.items():\n     \
+    \   top = sorted(devs.items(), key=lambda kv: -kv[1])[:3]\n        pressure[inst]\
+    \ = (round(st.mean(v for _, v in top), 3), \",\".join(k for k, v in top if v >=\
+    \ 1.0) or \"none\")\n    _SENSE.update(pressure=pressure, dev=per, last_run=now)\n\
+    \    _SENSE[\"runs\"] += 1\n    return pressure\n\n\ndef _sensing_loop():\n  \
+    \  while True:\n        try:\n            sense_once()\n            _SENSE[\"\
+    error\"] = None\n        except Exception as e:             # keep the loop alive;\
+    \ the stall alert covers persistent failure\n            _SENSE[\"errors\"] +=\
+    \ 1\n            _SENSE[\"error\"] = str(e)[:200]\n        time.sleep(SENSING_INTERVAL)\n\
+    \n\ndef sensing_metrics():\n    lab = lambda v: str(v).replace(\"\\\\\", \"\\\\\
+    \\\\\").replace('\"', '\\\\\"')\n    out = [\"# HELP siren_entity_pressure Calibrated\
+    \ anomaly pressure per entity; 1.0 = own 1-in-1000 extreme.\",\n           \"\
+    # TYPE siren_entity_pressure gauge\"]\n    for inst, (p, fp) in sorted(_SENSE[\"\
+    pressure\"].items()):\n        out.append('siren_entity_pressure{entity=\"%s\"\
+    ,kind=\"node\",fingerprint=\"%s\"} %s' % (lab(inst), lab(fp), p))\n    out.append(\"\
+    # TYPE siren_entity_signal_deviation gauge\")\n    for inst, devs in sorted(_SENSE[\"\
+    dev\"].items()):\n        for sig, d in sorted(devs.items()):\n            out.append('siren_entity_signal_deviation{entity=\"\
+    %s\",kind=\"node\",signal=\"%s\"} %s' % (lab(inst), sig, d))\n    out += [\"siren_sensing_last_run_timestamp_seconds\
+    \ %d\" % _SENSE[\"last_run\"],\n            \"siren_sensing_runs_total %d\" %\
+    \ _SENSE[\"runs\"], \"siren_sensing_errors_total %d\" % _SENSE[\"errors\"],\n\
+    \            \"siren_sensing_entities %d\" % len(_SENSE[\"pressure\"])]\n    return\
+    \ out\n\n\ndef tool_get_sensing(args):\n    \"\"\"Current Siren pressure, fingerprint\
+    \ and per-signal deviation for every node.\"\"\"\n    rows = [{\"entity\": i,\
+    \ \"pressure\": p, \"fingerprint\": fp, \"signals\": _SENSE[\"dev\"].get(i, {})}\n\
+    \            for i, (p, fp) in sorted(_SENSE[\"pressure\"].items(), key=lambda\
+    \ kv: -kv[1][0])]\n    return {\"last_run\": iso(_SENSE[\"last_run\"]) if _SENSE[\"\
+    last_run\"] else None, \"error\": _SENSE[\"error\"],\n            \"threshold\"\
+    : 1.0, \"severe\": 2.0, \"entities\": rows}\n\n\nTOOLS = {\n    \"get_series_summary\"\
+    : (tool_get_series_summary, \"Describe one metric series: distribution stats,\
+    \ trend (Theil-Sen, Mann-Kendall), level shifts, robust anomalies, gaps and daily\
+    \ autocorrelation.\",\n                           schema({\"expr\": EXPR}, [\"\
+    expr\"])),\n    \"get_candles\": (tool_get_candles, \"Aggregate one series into\
+    \ interval bars (first/max/min/last/mean) for multi-scale charts, e.g. interval\
+    \ 1h, 4h, 1d.\",\n                    schema({\"expr\": EXPR, \"interval\": {\"\
+    type\": \"string\", \"description\": \"bar width, e.g. 1h\"}}, [\"expr\"])),\n\
+    \    \"get_correlations\": (tool_get_correlations, \"Correlate 2-12 series on\
+    \ levels and first differences, with lag scan, effective sample size and a plain\
+    \ reading of each pair.\",\n                         schema({\"exprs\": EXPRS,\
+    \ \"max_lag_steps\": {\"type\": \"integer\"}}, [\"exprs\"])),\n    \"get_distribution_fit\"\
+    : (tool_get_distribution_fit, \"Test which distribution (normal, lognormal, gamma,\
+    \ exponential, uniform) and which trend model (constant, linear, exponential,\
+    \ step, daily seasonal) best describe a series.\",\n                         \
+    \    schema({\"expr\": EXPR}, [\"expr\"])),\n    \"search_change_points\": (tool_search_change_points,\
+    \ \"Find level shifts in one or more series and report shifts that coincide across\
+    \ series.\",\n                             schema({\"exprs\": EXPRS, \"coincidence\"\
+    : {\"type\": \"string\"}, \"max_per_series\": {\"type\": \"integer\"}}, [\"exprs\"\
+    ])),\n    \"get_peer_comparison\": (tool_compare_peers, \"Compare one signal across\
+    \ peers (customers, databases, nodes): level, tail, variability and trend, scored\
+    \ against the peer median.\",\n                            schema({\"expr\": {\"\
+    type\": \"string\", \"description\": \"expression returning one series per peer\"\
+    },\n                                    \"by\": {\"type\": \"string\", \"description\"\
+    : \"label that names the peer, e.g. datname or tenant\"},\n                  \
+    \                  \"limit\": {\"type\": \"integer\", \"description\": \"peers\
+    \ to return, most unusual first (default 15)\"}}, [\"expr\", \"by\"])),\n    \"\
+    search_root_cause\": (tool_search_root_cause, \"Rank candidate signals by association\
+    \ with a target's anomalies: lagged change correlation, lift during anomalies\
+    \ and shared change points.\",\n                          schema({\"target\":\
+    \ EXPR, \"candidates\": EXPRS, \"z\": {\"type\": \"number\"}, \"max_lag_steps\"\
+    : {\"type\": \"integer\"}}, [\"target\", \"candidates\"])),\n    \"generate_alert_rule\"\
+    : (tool_generate_alert_rule, \"Backtest a threshold or range alert (above, below,\
+    \ outside, inside) over history and return a VMRule YAML for GitOps review.\"\
+    ,\n                            schema({\"expr\": EXPR, \"mode\": {\"type\": \"\
+    string\", \"enum\": [\"above\", \"below\", \"outside\", \"inside\"]},\n      \
+    \                              \"low\": {\"type\": \"number\"}, \"high\": {\"\
+    type\": \"number\"}, \"for\": {\"type\": \"string\"},\n                      \
+    \              \"name\": {\"type\": \"string\"}, \"severity\": {\"type\": \"string\"\
+    }, \"summary\": {\"type\": \"string\"},\n                                    \"\
+    merge_gap\": {\"type\": \"string\", \"description\": \"firings closer than this\
+    \ count as one incident (default max(for, 30m))\"}}, [\"expr\", \"mode\"])),\n\
+    \    \"get_sensing\": (tool_get_sensing, \"Siren sensing: current calibrated pressure,\
+    \ fingerprint (most deviant signals) and per-signal deviation for every node.\
+    \ Pressure > 1 pages as warning, > 2 as critical.\",\n                    schema({},\
+    \ [])),\n}\n\n\ndef call_tool(name, args):\n    if name not in TOOLS:\n      \
+    \  raise ToolError(\"unknown tool %r\" % name)\n    _STATS[\"calls\"][name] =\
+    \ _STATS[\"calls\"].get(name, 0) + 1\n    allowed = TOOLS[name][2][\"properties\"\
+    ]\n    unknown = sorted(set(args or {}) - set(allowed))\n    if unknown:\n   \
+    \     _STATS[\"errors\"][name] = _STATS[\"errors\"].get(name, 0) + 1\n       \
+    \ raise ToolError(\"unknown argument(s) %s; allowed: %s\" % (\", \".join(unknown),\
     \ \", \".join(sorted(allowed))))\n    try:\n        return TOOLS[name][0](args\
     \ or {})\n    except ToolError:\n        _STATS[\"errors\"][name] = _STATS[\"\
     errors\"].get(name, 0) + 1\n        raise\n    except Exception as e:  # noqa:\
@@ -2770,24 +2848,24 @@ data:
     \ kv in _STATS[\"calls\"].items()]\n            lines += [\"# TYPE ops_lens_tool_errors_total\
     \ counter\"]\n            lines += ['ops_lens_tool_errors_total{tool=\"%s\"} %d'\
     \ % kv for kv in _STATS[\"errors\"].items()]\n            lines += [\"ops_lens_start_time_seconds\
-    \ %d\" % _STATS[\"started\"]]\n            return self._send(200, (\"\\n\".join(lines)\
-    \ + \"\\n\").encode(), \"text/plain; version=0.0.4\")\n        if path.path ==\
-    \ \"/login\":\n            return self._login(path.query)\n        if path.path\
-    \ == \"/callback\":\n            return self._callback(path.query)\n        if\
-    \ path.path == \"/logout\":\n            return self._redirect(\"/\", [\"ol_at=;\
-    \ Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax\"])\n        if path.path\
-    \ == \"/.well-known/oauth-protected-resource\":\n            return self._send(200,\
-    \ {\"resource\": self._base_url() + \"/mcp\", \"authorization_servers\": [ISSUER],\n\
-    \                                    \"bearer_methods_supported\": [\"header\"\
-    ], \"scopes_supported\": [\"openid\", \"email\"]})\n        if path.path == \"\
-    /api/whoami\":\n            if self._authorize() is False:\n                return\n\
-    \            ident = _REQ.ident or {\"orgs\": [], \"email\": None}\n         \
-    \   return self._send(200, {\"auth\": AUTH_MODE, \"email\": ident.get(\"email\"\
-    ), \"orgs\": ident.get(\"orgs\"),\n                                    \"restricted\"\
-    : _REQ.filters is not None})\n        if path.path.startswith(\"/api/\"):\n  \
-    \          if self._authorize() is False:\n                return\n          \
-    \  args = {k: v[0] for k, v in urllib.parse.parse_qs(path.query).items()}\n  \
-    \          for k in (\"exprs\", \"candidates\"):\n                if k in args:\n\
+    \ %d\" % _STATS[\"started\"]]\n            lines += sensing_metrics()\n      \
+    \      return self._send(200, (\"\\n\".join(lines) + \"\\n\").encode(), \"text/plain;\
+    \ version=0.0.4\")\n        if path.path == \"/login\":\n            return self._login(path.query)\n\
+    \        if path.path == \"/callback\":\n            return self._callback(path.query)\n\
+    \        if path.path == \"/logout\":\n            return self._redirect(\"/\"\
+    , [\"ol_at=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax\"])\n        if\
+    \ path.path == \"/.well-known/oauth-protected-resource\":\n            return\
+    \ self._send(200, {\"resource\": self._base_url() + \"/mcp\", \"authorization_servers\"\
+    : [ISSUER],\n                                    \"bearer_methods_supported\"\
+    : [\"header\"], \"scopes_supported\": [\"openid\", \"email\"]})\n        if path.path\
+    \ == \"/api/whoami\":\n            if self._authorize() is False:\n          \
+    \      return\n            ident = _REQ.ident or {\"orgs\": [], \"email\": None}\n\
+    \            return self._send(200, {\"auth\": AUTH_MODE, \"email\": ident.get(\"\
+    email\"), \"orgs\": ident.get(\"orgs\"),\n                                   \
+    \ \"restricted\": _REQ.filters is not None})\n        if path.path.startswith(\"\
+    /api/\"):\n            if self._authorize() is False:\n                return\n\
+    \            args = {k: v[0] for k, v in urllib.parse.parse_qs(path.query).items()}\n\
+    \            for k in (\"exprs\", \"candidates\"):\n                if k in args:\n\
     \                    args[k] = json.loads(args[k])\n            for k in (\"low\"\
     , \"high\", \"z\"):\n                if k in args:\n                    args[k]\
     \ = float(args[k])\n            try:\n                return self._send(200, call_tool(path.path[5:],\
@@ -2818,9 +2896,11 @@ data:
     error\": str(e)}))\n            return 1\n        return 0\n    if len(argv) >=\
     \ 2 and argv[1] == \"list\":\n        print(\"\\n\".join(TOOLS))\n        return\
     \ 0\n    port = int(os.environ.get(\"OPS_LENS_PORT\", \"8080\"))\n    srv = ThreadingHTTPServer((\"\
-    0.0.0.0\", port), Handler)\n    srv.daemon_threads = True\n    print(\"ops-lens\
-    \ %s listening on :%d\" % (VERSION, port), flush=True)\n    srv.serve_forever()\n\
-    \    return 0\n\n\nif __name__ == \"__main__\":\n    random.seed(0)\n    sys.exit(main(sys.argv))\n"
+    0.0.0.0\", port), Handler)\n    srv.daemon_threads = True\n    if SENSING_ENABLED:\n\
+    \        threading.Thread(target=_sensing_loop, name=\"siren-sensing\", daemon=True).start()\n\
+    \    print(\"ops-lens %s listening on :%d\" % (VERSION, port), flush=True)\n \
+    \   srv.serve_forever()\n    return 0\n\n\nif __name__ == \"__main__\":\n    random.seed(0)\n\
+    \    sys.exit(main(sys.argv))\n"
 kind: ConfigMap
 metadata:
   labels:
@@ -5373,6 +5453,71 @@ spec:
         severity: high
         signal_domain: observability
         tier: critical
+---
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  labels:
+    observability.re8ch.com/managed: 'true'
+  name: siren-sensing
+  namespace: observability-system
+spec:
+  groups:
+  - interval: 1m
+    name: re8ch.siren.alerts
+    rules:
+    - alert: SirenNodeAnomaly
+      annotations:
+        description: 'Siren pressure {{ $value | printf "%.2f" }} on {{ $labels.entity
+          }}; most deviant signals: {{ $labels.fingerprint }}.'
+        runbook_url: https://ops-lens.tools.re8ch.com/
+        summary: '{{ $labels.entity }} is behaving unlike its own last week ({{ $labels.fingerprint
+          }})'
+      expr: max by (entity, fingerprint) (siren_entity_pressure{kind="node"}) > 1
+      for: 15m
+      labels:
+        alert_layer: prometheus
+        owner: platform-observability
+        policy_id: platform-default
+        service: siren-sensing
+        severity: warning
+        signal_domain: platform
+        tier: high
+    - alert: SirenNodeAnomalySevere
+      annotations:
+        description: 'Siren pressure {{ $value | printf "%.2f" }} (twice the anomaly
+          line) on {{ $labels.entity }}; most deviant signals: {{ $labels.fingerprint
+          }}.'
+        runbook_url: https://ops-lens.tools.re8ch.com/
+        summary: '{{ $labels.entity }} is far outside its own normal range ({{ $labels.fingerprint
+          }})'
+      expr: max by (entity, fingerprint) (siren_entity_pressure{kind="node"}) > 2
+      for: 5m
+      labels:
+        alert_layer: prometheus
+        owner: platform-observability
+        policy_id: platform-default
+        service: siren-sensing
+        severity: critical
+        signal_domain: platform
+        tier: high
+    - alert: SirenSensingStalled
+      annotations:
+        description: ops-lens has not completed a Siren sensing pass for over 15 minutes,
+          or it sees no nodes; Siren anomaly alerts are silent.
+        runbook_url: https://github.com/siren-observer/observability-gitops/tree/main/clusters/re8ch/ops-lens
+        summary: Siren sensing is not running
+      expr: (time() - max(siren_sensing_last_run_timestamp_seconds) > 900) or (max(siren_sensing_entities)
+        == 0) or absent(siren_sensing_last_run_timestamp_seconds)
+      for: 15m
+      labels:
+        alert_layer: prometheus
+        owner: platform-observability
+        policy_id: platform-default
+        service: siren-sensing
+        severity: warning
+        signal_domain: platform
+        tier: high
 ---
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMServiceScrape

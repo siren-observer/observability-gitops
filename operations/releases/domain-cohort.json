@@ -1,6 +1,6 @@
 {
   "domain": "observability-metering",
-  "sourceObjects": 126,
+  "sourceObjects": 127,
   "releases": [
     {
       "name": "observability-domain-flux-system",
@@ -35,7 +35,7 @@
     {
       "name": "observability-domain-observability-system",
       "namespace": "observability-system",
-      "objects": 60,
+      "objects": 61,
       "contract": "contracts/observability-domain-observability-system.yaml"
     },
     {
@@ -69,7 +69,7 @@
       "contract": "contracts/observability-domain-tenant-infrastructure.yaml"
     }
   ],
-  "publishableObjects": 102,
+  "publishableObjects": 103,
   "deferred": [
     {
       "identity": "apps/DaemonSet/observability-system/re8ch-node-storage-exporter",
