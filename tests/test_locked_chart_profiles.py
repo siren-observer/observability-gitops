@@ -50,6 +50,15 @@ def test_changed_chart_values_require_new_locked_render(tmp_path,monkeypatch):
     with pytest.raises(ValueError,match='values digest mismatch'):
         profile.validate_contract(tmp_path/'contracts'/f'{name}.yaml')
 
+def test_admin_adoption_list_is_reviewed_and_locked_without_core_namespaces():
+    values=yaml.safe_load((ROOT/'releases/observability-chart-birfucate-metering/values.yaml').read_text())
+    admin=next(item for item in values['tenantPlatform']['tenants'] if item['name']=='admin')
+    adopted=set(admin['namespacePolicy']['adoptedNamespaces'])
+    assert {'tenant-infrastructure','toolhive-system','observability-system','rook-ceph','flux-system'} <= adopted
+    assert not {'default','kube-system','kube-public','kube-node-lease'} & adopted
+    assert admin['namespacePolicy']['maxNamespaces'] == 100
+
+
 def test_broker_forward_promotion_isolated_and_exact_takeover():
     name='observability-chart-birfucate-metering-agent-federation'
     image='registry.re8ch.com/image/re8ch-ai-operations@sha256:142f560db3c00fc991744134f070dd74d4b8c95e826992e8b41613676c23b67c'
