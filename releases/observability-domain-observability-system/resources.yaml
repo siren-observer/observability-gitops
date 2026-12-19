@@ -2050,7 +2050,8 @@ data:
     \ over VictoriaMetrics.\n\nServes three surfaces from one process, standard library\
     \ only:\n  * POST /mcp      MCP (streamable HTTP, JSON responses) tools for agents\n\
     \  * GET  /api/...  the same tools as JSON for the browser page\n  * GET  /  \
-    \       a chart page (Lightweight Charts by TradingView)\nand a CLI:  python3\
+    \       a chart page (Lightweight Charts by TradingView)\n  * GET  /siren    the\
+    \ Siren triage page, built on the fixed get_panel queries\nand a CLI:  python3\
     \ ops_lens.py call <tool> '<json arguments>'\n\nWhen OPS_LENS_OAUTH_CLIENT_ID\
     \ is set, /mcp and /api require a Re8ch OAuth\nsession (browser cookie from /login,\
     \ or an Authorization: Bearer token), and\neach organization's visibility comes\
@@ -2060,7 +2061,7 @@ data:
     \ json\nimport math\nimport os\nimport random\nimport secrets\nimport statistics\
     \ as st\nimport sys\nimport threading\nimport time\nimport urllib.parse\nimport\
     \ urllib.request\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\
-    \nVERSION = \"0.3.0\"\nDATASOURCES = {\n    \"raw\": os.environ.get(\"OPS_LENS_RAW_URL\"\
+    \nVERSION = \"0.4.0\"\nDATASOURCES = {\n    \"raw\": os.environ.get(\"OPS_LENS_RAW_URL\"\
     ,\n                          \"http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus\"\
     ),\n    \"analytics\": os.environ.get(\"OPS_LENS_ANALYTICS_URL\",\n          \
     \                      \"http://vmsingle-re8ch-analytics.observability-system.svc:8429\"\
@@ -2694,7 +2695,51 @@ data:
     \            for i, (p, fp) in sorted(_SENSE[\"pressure\"].items(), key=lambda\
     \ kv: -kv[1][0])]\n    return {\"last_run\": iso(_SENSE[\"last_run\"]) if _SENSE[\"\
     last_run\"] else None, \"error\": _SENSE[\"error\"],\n            \"threshold\"\
-    : 1.0, \"severe\": 2.0, \"entities\": rows}\n\n\nTOOLS = {\n    \"get_series_summary\"\
+    : 1.0, \"severe\": 2.0, \"entities\": rows}\n\n# ----------------------------------------------------------\
+    \ Siren triage page\n# The /siren page reads only these named queries; it never\
+    \ sends PromQL.\n_RST = \"kube_pod_container_status_restarts_total\"\n_WL = ('label_replace(rate(container_cpu_usage_seconds_total{container!=\"\
+    \"}[10m]), '\n       '\"workload\", \"$1\", \"pod\", \"(.+?)(-[a-z0-9]{8,10})?-[a-z0-9]{5}$\"\
+    )')\nPANELS = {\n    \"targets\": (\"raw\", 'label_replace(count by (job) (up),\
+    \ \"k\", \"total\", \"\", \"\") or '\n                       'label_replace(sum\
+    \ by (job) (up), \"k\", \"up\", \"\", \"\")', None, None),\n    \"alerts_now\"\
+    : (\"analytics\", 'count by (alertname, severity, owner) (ALERTS{alertstate=\"\
+    firing\"})', None, None),\n    \"alert_history\": (\"analytics\", 'count by (alertname)\
+    \ (ALERTS{alertstate=\"firing\"})', 7 * 86400, 3600),\n    \"node_ready\": (\"\
+    raw\", 'sum by (node) (kube_node_status_condition{condition=\"Ready\",status=\"\
+    true\"})', 7 * 86400, 3600),\n    \"node_cpu\": (\"raw\", '1 - avg by (instance,\
+    \ node) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))', 3 * 86400, 600),\n\
+    \    \"ns_cpu\": (\"raw\", 'sum by (namespace) (rate(container_cpu_usage_seconds_total{container!=\"\
+    \"}[10m]))', 3 * 86400, 1800),\n    \"workload_cpu\": (\"raw\", 'sum by (namespace,\
+    \ workload) (%s) > 0.05' % _WL, 3 * 86400, 1800),\n    \"cadvisor_up\": (\"raw\"\
+    , 'sum(up{job=\"observability-system/kubelet-cadvisor\"})', 3 * 86400, 1800),\n\
+    \    \"restarts_top\": (\"raw\", 'topk(12, sum by (exported_namespace, exported_pod)\
+    \ (increase(%s[24h])))' % _RST, None, None),\n    \"restarts_sum\": (\"raw\",\
+    \ 'label_replace(sum(increase(%s[24h])), \"k\", \"restarts\", \"\", \"\") or '\n\
+    \                            'label_replace(count(sum by (exported_namespace,\
+    \ exported_pod) (increase(%s[24h])) > 20), '\n                            '\"\
+    k\", \"looping\", \"\", \"\")' % (_RST, _RST), None, None),\n    \"pressure\"\
+    : (\"raw\", 'max by (entity) (siren_entity_pressure)', None, None),\n}\n\n\ndef\
+    \ prom_instant(expr, ds=\"raw\"):\n    base = DATASOURCES[ds]\n    params = [(\"\
+    query\", expr)]\n    filters = getattr(_REQ, \"filters\", None)\n    if filters\
+    \ is not None:\n        params += [(\"extra_filters[]\", f) for f in filters]\n\
+    \    req = urllib.request.Request(base.rstrip(\"/\") + \"/api/v1/query?\" + urllib.parse.urlencode(params),\n\
+    \                                 headers={\"User-Agent\": \"re8ch-ops-lens/\"\
+    \ + VERSION})\n    try:\n        with urllib.request.urlopen(req, timeout=QUERY_TIMEOUT)\
+    \ as r:\n            body = json.load(r)\n    except urllib.error.HTTPError as\
+    \ e:\n        raise ToolError(\"query failed (%s): %s\" % (e.code, e.read()[:400].decode(\"\
+    utf-8\", \"replace\")))\n    except OSError as e:\n        raise ToolError(\"\
+    datasource %s unreachable: %s\" % (ds, e))\n    if body.get(\"status\") != \"\
+    success\":\n        raise ToolError(\"query error: %s\" % body.get(\"error\"))\n\
+    \    return body[\"data\"][\"result\"][:MAX_SERIES]\n\n\ndef tool_get_panel(args):\n\
+    \    \"\"\"One named Siren panel query, in Prometheus result shape: [{metric,\
+    \ value}] or [{metric, values}].\"\"\"\n    pid = req(args, \"id\")\n    if pid\
+    \ not in PANELS:\n        raise ToolError(\"unknown panel %r; use one of %s\"\
+    \ % (pid, \", \".join(sorted(PANELS))))\n    ds, expr, span, step = PANELS[pid]\n\
+    \    if span is None:\n        data = prom_instant(expr, ds)\n    else:\n    \
+    \    end = time.time()\n        data = [{\"metric\": r[\"labels\"], \"values\"\
+    : [[t, str(v)] for t, v in r[\"points\"]]}\n                for r in prom_range(expr,\
+    \ end - span, end, step, ds)]\n    return {\"panel\": pid, \"datasource\": ds,\
+    \ \"query\": expr, \"data\": data}\n\n\nTOOLS = {\n    \"get_series_summary\"\
     : (tool_get_series_summary, \"Describe one metric series: distribution stats,\
     \ trend (Theil-Sen, Mann-Kendall), level shifts, robust anomalies, gaps and daily\
     \ autocorrelation.\",\n                           schema({\"expr\": EXPR}, [\"\
@@ -2736,15 +2781,18 @@ data:
     }, \"summary\": {\"type\": \"string\"},\n                                    \"\
     merge_gap\": {\"type\": \"string\", \"description\": \"firings closer than this\
     \ count as one incident (default max(for, 30m))\"}}, [\"expr\", \"mode\"])),\n\
-    \    \"get_sensing\": (tool_get_sensing, \"Siren sensing: current calibrated pressure,\
-    \ fingerprint (most deviant signals) and per-signal deviation for every node.\
-    \ Pressure > 1 pages as warning, > 2 as critical.\",\n                    schema({},\
-    \ [])),\n}\n\n\ndef call_tool(name, args):\n    if name not in TOOLS:\n      \
-    \  raise ToolError(\"unknown tool %r\" % name)\n    _STATS[\"calls\"][name] =\
-    \ _STATS[\"calls\"].get(name, 0) + 1\n    allowed = TOOLS[name][2][\"properties\"\
-    ]\n    unknown = sorted(set(args or {}) - set(allowed))\n    if unknown:\n   \
-    \     _STATS[\"errors\"][name] = _STATS[\"errors\"].get(name, 0) + 1\n       \
-    \ raise ToolError(\"unknown argument(s) %s; allowed: %s\" % (\", \".join(unknown),\
+    \    \"get_panel\": (tool_get_panel, \"One of the fixed read-only queries behind\
+    \ the /siren triage page, by id: \" + \", \".join(sorted(PANELS)) + \".\",\n \
+    \                 schema({\"id\": {\"type\": \"string\", \"enum\": sorted(PANELS)}},\
+    \ [\"id\"])),\n    \"get_sensing\": (tool_get_sensing, \"Siren sensing: current\
+    \ calibrated pressure, fingerprint (most deviant signals) and per-signal deviation\
+    \ for every node. Pressure > 1 pages as warning, > 2 as critical.\",\n       \
+    \             schema({}, [])),\n}\n\n\ndef call_tool(name, args):\n    if name\
+    \ not in TOOLS:\n        raise ToolError(\"unknown tool %r\" % name)\n    _STATS[\"\
+    calls\"][name] = _STATS[\"calls\"].get(name, 0) + 1\n    allowed = TOOLS[name][2][\"\
+    properties\"]\n    unknown = sorted(set(args or {}) - set(allowed))\n    if unknown:\n\
+    \        _STATS[\"errors\"][name] = _STATS[\"errors\"].get(name, 0) + 1\n    \
+    \    raise ToolError(\"unknown argument(s) %s; allowed: %s\" % (\", \".join(unknown),\
     \ \", \".join(sorted(allowed))))\n    try:\n        return TOOLS[name][0](args\
     \ or {})\n    except ToolError:\n        _STATS[\"errors\"][name] = _STATS[\"\
     errors\"].get(name, 0) + 1\n        raise\n    except Exception as e:  # noqa:\
@@ -2871,7 +2919,9 @@ data:
     \ = float(args[k])\n            try:\n                return self._send(200, call_tool(path.path[5:],\
     \ args))\n            except ToolError as e:\n                return self._send(400,\
     \ {\"error\": str(e)})\n        files = {\"/\": (\"index.html\", \"text/html;\
-    \ charset=utf-8\"),\n                 \"/lwc.js\": (\"lightweight-charts.standalone.production.js\"\
+    \ charset=utf-8\"),\n                 \"/siren\": (\"siren.html\", \"text/html;\
+    \ charset=utf-8\"),\n                 \"/siren-verify.js\": (\"siren-verify.js\"\
+    , \"application/javascript\"),\n                 \"/lwc.js\": (\"lightweight-charts.standalone.production.js\"\
     , \"application/javascript\")}\n        if path.path in files:\n            fn,\
     \ ct = files[path.path]\n            try:\n                with open(os.path.join(STATIC_DIR,\
     \ fn), \"rb\") as f:\n                    return self._send(200, f.read(), ct)\n\
@@ -2901,6 +2951,802 @@ data:
     \    print(\"ops-lens %s listening on :%d\" % (VERSION, port), flush=True)\n \
     \   srv.serve_forever()\n    return 0\n\n\nif __name__ == \"__main__\":\n    random.seed(0)\n\
     \    sys.exit(main(sys.argv))\n"
+  siren-verify.js: "{\n  // siren_verify\uFF08observability-gitops analysis/siren_verify\uFF09\
+    \u5728\u6D4F\u89C8\u5668\u91CC\u7684\u79FB\u690D\uFF1A\u53EA\u505A\u5230 L2\uFF0C\
+    \u65B9\u5411\u548C\u5E72\u9884\u4E0D\u5728\u9875\u9762\u91CC\u505A\u3002\n  const\
+    \ rngOf = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed\
+    \ ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return\
+    \ ((t ^ t >>> 14) >>> 0) / 4294967296; };\n  const mean = a => a.reduce((s, x)\
+    \ => s + x, 0) / (a.length || 1);\n  const sd = a => { const m = mean(a); return\
+    \ Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / Math.max(1, a.length - 1));\
+    \ };\n  const diff = a => a.slice(1).map((x, i) => x - a[i]);\n  const pearson\
+    \ = (a, b) => {\n    const n = a.length; if (n < 3) return 0;\n    const ma =\
+    \ mean(a), mb = mean(b); let sab = 0, saa = 0, sbb = 0;\n    for (let i = 0; i\
+    \ < n; i++) { const x = a[i] - ma, y = b[i] - mb; sab += x * y; saa += x * x;\
+    \ sbb += y * y; }\n    return saa && sbb ? sab / Math.sqrt(saa * sbb) : 0;\n \
+    \ };\n  const lagged = (x, y, l) => l > 0 ? [x.slice(0, -l), y.slice(l)] : l <\
+    \ 0 ? [x.slice(-l), y.slice(0, l)] : [x, y];\n  const xcorrMax = (x, y, L) =>\
+    \ { let br = 0, bl = 0; for (let l = -L; l <= L; l++) { const [a, b] = lagged(x,\
+    \ y, l); const r = pearson(a, b); if (Math.abs(r) > Math.abs(br)) { br = r; bl\
+    \ = l; } } return [br, bl]; };\n  const shift = (y, rnd) => { const n = y.length,\
+    \ m = Math.max(1, Math.floor(n / 10)); const k = n > 2 * m ? m + Math.floor(rnd()\
+    \ * (n - 2 * m + 1)) : 1 + Math.floor(rnd() * (n - 1)); return y.slice(n - k).concat(y.slice(0,\
+    \ n - k)); };\n  const gumbelTail = (obs, nul, B) => {\n    const s = sd(nul),\
+    \ beta = s * Math.sqrt(6) / Math.PI + 1e-12, mu = mean(nul) - 0.5772 * beta;\n\
+    \    const pt = 1 - Math.exp(-Math.exp(-(obs - mu) / beta));\n    const pe = (1\
+    \ + nul.filter(v => v >= obs).length) / (1 + B);\n    return pe > 10 / (B + 1)\
+    \ ? pe : Math.min(pt, pe);\n  };\n  // \u96F6\u5206\u5E03 = \u73AF\u79FB\u66FF\
+    \u4EE3\u4E0B\"\u626B\u5B8C\u6240\u6709\u6EDE\u540E\u7684\u6700\u5927 |r|\"\uFF0C\
+    \u5C3E\u90E8 Gumbel \u5916\u63A8\n  const scan = (x, y, L, B, rnd) => {\n    const\
+    \ [r, l] = xcorrMax(x, y, L);\n    const nul = []; for (let b = 0; b < B; b++)\
+    \ nul.push(Math.abs(xcorrMax(x, shift(y, rnd), L)[0]));\n    return [r, l, gumbelTail(Math.abs(r),\
+    \ nul, B)];\n  };\n  const acf = (x, L) => { const m = mean(x), n = x.length;\
+    \ let c0 = 0; for (const v of x) c0 += (v - m) ** 2; const out = [1]; for (let\
+    \ k = 1; k <= L; k++) { let c = 0; for (let i = 0; i + k < n; i++) c += (x[i]\
+    \ - m) * (x[i + k] - m); out.push(c0 ? c / c0 : 0); } return out; };\n  const\
+    \ neff = (x, y) => { const n = x.length, L = Math.max(1, Math.floor(n / 4)), ax\
+    \ = acf(x, L), ay = acf(y, L); let s = 1; for (let k = 1; k <= L; k++) s += 2\
+    \ * (1 - k / n) * ax[k] * ay[k]; return Math.min(n, Math.max(3, n / Math.max(s,\
+    \ 1e-9))); };\n  const solve = (A, b) => { const n = b.length, M = A.map((r, i)\
+    \ => r.concat([b[i]])); for (let c = 0; c < n; c++) { let p = c; for (let r =\
+    \ c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[p][c])) p = r; [M[c],\
+    \ M[p]] = [M[p], M[c]]; if (Math.abs(M[c][c]) < 1e-12) continue; for (let r =\
+    \ 0; r < n; r++) if (r !== c) { const f = M[r][c] / M[c][c]; for (let k = c; k\
+    \ <= n; k++) M[r][k] -= f * M[c][k]; } } return M.map((r, i) => Math.abs(r[i])\
+    \ < 1e-12 ? 0 : r[n] / r[i]); };\n  const resid = (v, cols) => { const k = cols.length,\
+    \ AtA = cols.map(a => cols.map(b => a.reduce((s, x, i) => s + x * b[i], 0))),\
+    \ Atb = cols.map(a => a.reduce((s, x, i) => s + x * v[i], 0)); const w = solve(AtA,\
+    \ Atb); return v.map((x, i) => x - cols.reduce((s, c, j) => s + w[j] * c[i], 0));\
+    \ };\n  // \u5148\u5DEE\u5206\u518D\u53BB\u5B63\u8282\uFF1B\u5468\u671F\u591F\
+    \ 4 \u4E2A\u7528\u76F8\u4F4D\u4E2D\u4F4D\u6570\uFF0C\u5426\u5219 2 \u9636\u5085\
+    \u91CC\u53F6 + \u8D8B\u52BF\u56DE\u5F52\n  const deseason = (v, P) => {\n    const\
+    \ n = v.length; if (!P || P < 2 || n < 2 * P) return v;\n    if (n >= 4 * P) {\
+    \ const prof = []; for (let k = 0; k < P; k++) { const a = v.filter((_, i) =>\
+    \ i % P === k).sort((p, q) => p - q); prof.push(a[a.length >> 1]); } return v.map((x,\
+    \ i) => x - prof[i % P]); }\n    const t = v.map((_, i) => i), cols = [t.map(()\
+    \ => 1), t.map(i => i / n)];\n    for (let k = 1; k <= 2; k++) { cols.push(t.map(i\
+    \ => Math.sin(2 * Math.PI * k * i / P))); cols.push(t.map(i => Math.cos(2 * Math.PI\
+    \ * k * i / P))); }\n    return resid(v, cols);\n  };\n  const winsor = (v, q)\
+    \ => { const s = v.slice().sort((a, b) => a - b), lo = s[Math.floor(q * (s.length\
+    \ - 1))], hi = s[Math.ceil((1 - q) * (s.length - 1))]; return v.map(x => Math.min(hi,\
+    \ Math.max(lo, x))); };\n  const bh = ps => { const m = ps.length, o = ps.map((p,\
+    \ i) => [p, i]).sort((a, b) => a[0] - b[0]), q = new Array(m); let run = 1; for\
+    \ (let j = m - 1; j >= 0; j--) { run = Math.min(run, o[j][0] * m / (j + 1)); q[o[j][1]]\
+    \ = Math.min(1, run); } return q; };\n  const zs = a => { const m = mean(a), s\
+    \ = sd(a) || 1; return a.map(x => (x - m) / s); };\n  // \u9762\u677F\u7B2C\u4E00\
+    \u4E3B\u6210\u5206\uFF08\u5E42\u8FED\u4EE3\uFF09\uFF0C\u4F5C\u4E3A\u5171\u6A21\
+    \u5BF9\u7167\n  const pc1 = D => { const k = D.length, n = D[0].length, Z = D.map(zs);\
+    \ const C = Z.map(a => Z.map(b => a.reduce((s, x, i) => s + x * b[i], 0))); let\
+    \ w = new Array(k).fill(1 / Math.sqrt(k)); for (let it = 0; it < 60; it++) { const\
+    \ u = C.map(r => r.reduce((s, x, j) => s + x * w[j], 0)); const nn = Math.hypot(...u)\
+    \ || 1; w = u.map(x => x / nn); } return Array.from({length: n}, (_, i) => Z.reduce((s,\
+    \ z, j) => s + z[i] * w[j], 0)); };\n\n  const CP_LEVEL = ['L0 \u672A\u786E\u8BA4\
+    \u7684\u6CE2\u52A8', 'L1 \u663E\u8457\u8DF3\u53D8', 'L2 \u6301\u7EED\u4E14\u53EF\
+    \u590D\u73B0\u7684\u8DF3\u53D8', 'L2 \u6301\u7EED\u4E14\u53EF\u590D\u73B0\u7684\
+    \u8DF3\u53D8', 'L4 \u5DF2\u5BF9\u4E0A\u53D8\u66F4'];\n  const LEVEL = ['L0 \u5DE7\
+    \u5408\u5019\u9009', 'L1 \u7A33\u5065\u5173\u8054', 'L2 \u53EF\u590D\u73B0\u5173\
+    \u8054', 'L3 \u6709\u65B9\u5411\u7684\u9884\u6D4B\u5173\u7CFB', 'L4 \u5E72\u9884\
+    \u9A8C\u8BC1'];\n  const BLOCK = {\n    low_n_eff: '\u6709\u6548\u6837\u672C\u91CF\
+    \u592A\u5C0F\uFF08\u5F3A\u81EA\u76F8\u5173/\u8D8B\u52BF\uFF09\uFF0C\u4EFB\u4F55\
+    \u76F8\u5173\u90FD\u4E0D\u53EF\u4FE1',\n    not_significant: '\u4E0E\u81EA\u76F8\
+    \u5173\u5339\u914D\u7684\u66FF\u4EE3\u68C0\u9A8C + \u591A\u91CD\u68C0\u9A8C\u6821\
+    \u6B63\u540E\u4E0D\u663E\u8457',\n    spike_driven: '\u53EA\u7531\u5C11\u6570\u51E0\
+    \u4E2A\u5C16\u5CF0\u6491\u8D77\uFF0C\u622A\u5C3E\u540E\u6D88\u5931',\n    shared_daily_cycle:\
+    \ '\u53EA\u662F\u4E24\u8FB9\u90FD\u6709\u540C\u4E00\u4E2A\u65E5\u5468\u671F\uFF0C\
+    \u53BB\u6389\u5468\u671F\u540E\u4E0D\u76F8\u5173',\n    not_replicated: '\u524D\
+    \u540E\u4E24\u534A\u65F6\u95F4\u6BB5\u6CA1\u6709\u5404\u81EA\u590D\u73B0\uFF08\
+    \u7B26\u53F7\u6216\u6EDE\u540E\u4E0D\u4E00\u81F4\uFF09',\n    common_mode: '\u63A7\
+    \u5236\u96C6\u7FA4\u5171\u540C\u56E0\u7D20\uFF08\u7B2C\u4E00\u4E3B\u6210\u5206\
+    \uFF09\u540E\u6D88\u5931\uFF1A\u66F4\u50CF\u5171\u540C\u9A71\u52A8',\n    collection_artifact:\
+    \ '\u4E0E\u91C7\u96C6\u53D8\u5316\u540C\u65F6\u53D1\u751F\uFF1A\u66F4\u50CF\u6D4B\
+    \u91CF\u5047\u8C61',\n    no_direction: '\u6700\u5F3A\u76F8\u5173\u5728\u540C\u4E00\
+    \u91C7\u6837\u70B9\uFF0C\u6216\u9875\u9762\u4E0D\u505A\u6761\u4EF6 Granger\uFF1A\
+    \u65E0\u6CD5\u5224\u5B9A\u8C01\u5148',\n    no_intervention_evidence: '\u8FD8\u6CA1\
+    \u5BF9\u4E0A\u540C\u4E00\u65F6\u523B\u7684\u53D8\u66F4\u6216\u53D1\u5E03\u4E8B\
+    \u4EF6\uFF08\u4E0B\u4E00\u6B65\uFF1A\u67E5\u90A3\u4E2A\u65F6\u95F4\u70B9\u7684\
+    \u5408\u5E76\u4E0E\u53D1\u5E03\u8BB0\u5F55\uFF09',\n    transient: '\u53EA\u662F\
+    \u77ED\u6682\u504F\u79BB\uFF0C\u6CA1\u6709\u6301\u7EED\u5230\u6700\u8FD1\u7684\
+    \u65F6\u95F4\u6BB5'\n  };\n  const PRI = ['low_n_eff', 'shared_daily_cycle', 'spike_driven',\
+    \ 'not_significant', 'transient', 'collection_artifact', 'common_mode', 'not_replicated',\
+    \ 'no_direction', 'no_intervention_evidence'];\n  const GATE = [[1, ['low_n_eff',\
+    \ 'not_significant', 'spike_driven', 'shared_daily_cycle', 'transient']], [2,\
+    \ ['not_replicated', 'common_mode', 'collection_artifact']], [3, ['no_direction']],\
+    \ [4, ['no_intervention_evidence']]];\n  const grade = (blocked, labels = LEVEL)\
+    \ => { blocked.sort((a, b) => PRI.indexOf(a) - PRI.indexOf(b)); let level = 0,\
+    \ first = null; for (const [lv, stops] of GATE) { const hit = blocked.filter(b\
+    \ => stops.includes(b)); if (hit.length) { first = hit[0]; break; } level = lv;\
+    \ } return {level, label: labels[level], blocked_by: first, blocked_reason: first\
+    \ ? BLOCK[first] : null}; };\n\n  // verify_batch\uFF1A\u4E24\u4E24\u68C0\u9A8C\
+    \u3001\u7EDF\u4E00 BH\uFF0C\u518D\u9010\u5BF9\u8865\u9F50\u622A\u5C3E\u3001\u534A\
+    \u6BB5\u590D\u73B0\u3001\u5171\u6A21\u5BF9\u7167\n  const verifyBatch = (X, names,\
+    \ {maxLag = 3, period = null, B = 99, seed = 7, alpha = 0.05} = {}) => {\n   \
+    \ const k = X.length, D = X.map(x => deseason(diff(x), period)), Draw = X.map(diff);\n\
+    \    const rnd = rngOf(seed), pairs = [];\n    for (let i = 0; i < k; i++) for\
+    \ (let j = i + 1; j < k; j++) pairs.push([i, j]);\n    const main = pairs.map(([i,\
+    \ j]) => scan(D[i], D[j], maxLag, B, rnd));\n    const qs = bh(main.map(m => m[2]));\n\
+    \    const F = k >= 5 ? pc1(D) : null;\n    return pairs.map(([i, j], idx) =>\
+    \ {\n      const [r, lag, p] = main[idx], q = qs[idx], dx = D[i], dy = D[j], blocked\
+    \ = [];\n      const ne = neff(dx, dy); if (ne < 30) blocked.push('low_n_eff');\n\
+    \      const sig = q < alpha; if (!sig) blocked.push('not_significant');\n   \
+    \   if (period) { const pr = scan(Draw[i], Draw[j], maxLag, B, rnd)[2]; if (pr\
+    \ < alpha && !sig) blocked.push('shared_daily_cycle'); }\n      const w = scan(winsor(dx,\
+    \ 0.01), winsor(dy, 0.01), maxLag, B, rnd);\n      if (sig && (w[2] >= alpha ||\
+    \ Math.sign(w[0]) !== Math.sign(r))) blocked.push('spike_driven');\n      const\
+    \ h = dx.length >> 1, a = scan(dx.slice(0, h), dy.slice(0, h), maxLag, B, rnd),\
+    \ b = scan(dx.slice(h), dy.slice(h), maxLag, B, rnd);\n      const rep = a[2]\
+    \ < alpha && b[2] < alpha && Math.sign(a[0]) === Math.sign(b[0]) && Math.abs(a[1]\
+    \ - b[1]) <= 1;\n      if (sig && !rep) blocked.push('not_replicated');\n    \
+    \  let rc = null;\n      if (F) { const one = F.map(() => 1); const c = scan(resid(dx,\
+    \ [one, F]), resid(dy, [one, F]), maxLag, B, rnd); rc = c[0]; if (sig && (c[2]\
+    \ >= alpha || Math.abs(c[0]) < 0.5 * Math.abs(r) || Math.sign(c[0]) !== Math.sign(r)))\
+    \ blocked.push('common_mode'); }\n      blocked.push('no_direction', 'no_intervention_evidence');\n\
+    \      return Object.assign({a: names[i], b: names[j], r: +r.toFixed(3), lag,\
+    \ p: +p.toPrecision(3), q: +q.toPrecision(3), n: dx.length, n_eff: +ne.toFixed(1),\
+    \ r_controlled: rc == null ? null : +rc.toFixed(3), half1: +a[0].toFixed(3), half2:\
+    \ +b[0].toFixed(3)}, grade(blocked));\n    });\n  };\n\n  // \u53D8\u70B9\uFF1A\
+    \u6700\u5927\u6807\u51C6\u5316\u5747\u503C\u5DEE\uFF1B\u96F6\u5206\u5E03 = \u53BB\
+    \u6389\u8DF3\u53D8\u540E\u6B8B\u5DEE\u7684\u5E73\u7A33\u5757\u81EA\u52A9\uFF08\
+    \u4FDD\u7559\u81EA\u76F8\u5173\uFF09\uFF0CGumbel \u5C3E\uFF0CBH\n  const cpStat\
+    \ = x => { const n = x.length, m = Math.max(4, Math.floor(n / 12)); const dd =\
+    \ diff(x).map(Math.abs).sort((a, b) => a - b); const s = (dd[dd.length >> 1] ||\
+    \ 0) / 0.954 / Math.SQRT2 + 1e-9; let best = [0, -1]; const cs = [0]; for (const\
+    \ v of x) cs.push(cs[cs.length - 1] + v); for (let k = m; k <= n - m; k++) { const\
+    \ d = (cs[n] - cs[k]) / (n - k) - cs[k] / k; const T = Math.abs(d) / s * Math.sqrt(k\
+    \ * (n - k) / n); if (T > best[0]) best = [T, k]; } return best; };\n  const blockBoot\
+    \ = (e, rnd) => { const n = e.length, L = Math.max(2, Math.round(2 * Math.cbrt(n))),\
+    \ out = []; while (out.length < n) { let s = Math.floor(rnd() * n); let l = 1;\
+    \ while (rnd() > 1 / L && l < n) l++; for (let i = 0; i < l && out.length < n;\
+    \ i++) out.push(e[(s + i) % n]); } return out; };\n  const changeBatch = (series,\
+    \ {B = 199, seed = 11, alpha = 0.05} = {}) => {\n    const rnd = rngOf(seed);\n\
+    \    const res = series.map(({name, t, x, artifact}) => {\n      const [T, k]\
+    \ = cpStat(x); if (k < 0) return null;\n      const pre = x.slice(0, k), post\
+    \ = x.slice(k), before = mean(pre), after = mean(post);\n      const e = x.map((v,\
+    \ i) => v - (i < k ? before : after)), nul = [];\n      for (let b = 0; b < B;\
+    \ b++) nul.push(cpStat(blockBoot(e, rnd))[0]);\n      const p = gumbelTail(T,\
+    \ nul, B);\n      const tail = post.slice(Math.floor(post.length * 2 / 3)), half\
+    \ = post.length >> 1;\n      return {name, at: t[k], k, n: x.length, before: +before.toFixed(3),\
+    \ after: +after.toFixed(3), change: +(after - before).toFixed(3), T: +T.toFixed(2),\
+    \ p: +p.toPrecision(3),\n        persistent: Math.sign(mean(tail) - before) ===\
+    \ Math.sign(after - before) && Math.abs(mean(tail) - before) >= 0.5 * Math.abs(after\
+    \ - before),\n        replicated: [post.slice(0, half), post.slice(half)].every(h\
+    \ => Math.sign(mean(h) - before) === Math.sign(after - before) && Math.abs(mean(h)\
+    \ - before) >= 0.5 * Math.abs(after - before)),\n        artifact: artifact ?\
+    \ artifact(t[k], Math.sign(after - before)) : false};\n    }).filter(Boolean);\n\
+    \    const qs = bh(res.map(r => r.p));\n    return res.map((r, i) => { const blocked\
+    \ = []; r.q = +qs[i].toPrecision(3); if (r.q >= alpha) blocked.push('not_significant');\
+    \ if (!r.persistent) blocked.push('transient'); if (!r.replicated) blocked.push('not_replicated');\
+    \ if (r.artifact) blocked.push('collection_artifact'); blocked.push('no_intervention_evidence');\
+    \ const g = grade(blocked, CP_LEVEL); if (g.level === 3) g.level = 2; return Object.assign(r,\
+    \ g); });\n  };\n\n  window.sirenVerify = {verifyBatch, changeBatch, cpStat, BLOCK,\
+    \ LEVEL};\n}\n"
+  siren.html: "<!DOCTYPE html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\"\
+    >\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
+    <title>Siren \u503C\u73ED\u5206\u8BCA \xB7 ops-lens</title>\n<style>\n:root{color-scheme:light\
+    \ dark;\n--color-fg:light-dark(#15171c,#e8e9ec);--color-fg-muted:light-dark(#5d6270,#9da2ad);--color-bg:light-dark(#f6f6f4,#121316);\n\
+    --color-panel:light-dark(#ffffff,#1b1d22);--color-border-line:light-dark(#e2e2de,#2c2f36);\n\
+    --color-ok:light-dark(#1f7a4a,#4cc38a);--color-warn:light-dark(#b45309,#f0a43a);--color-bad:light-dark(#c0262d,#ff6b6b);\n\
+    --font-anthropic-sans:system-ui,-apple-system,\"PingFang SC\",\"Noto Sans SC\"\
+    ,sans-serif;--font-anthropic-serif:Georgia,\"Songti SC\",\"Noto Serif SC\",serif;\n\
+    --cds-font-size-caption:13px;--cds-font-size-heading:19px;--cds-font-weight-medium:600;\n\
+    --cds-gap-sm:8px;--cds-gap-md:14px;--cds-gap-lg:22px;--cds-pad-lg:18px;--cds-radius:10px;\n\
+    --cds-chart-grid:light-dark(#ececea,#262930);--cds-chart-axis:light-dark(#c9c9c4,#3a3e47);--cds-chart-muted:light-dark(#c8ccd4,#3d4350);\n\
+    --cds-chart-status-critical:light-dark(#d1343b,#ff5c5c);--cds-chart-reference:light-dark(#7d8290,#8b909b);--cds-text-secondary:light-dark(#5d6270,#9da2ad);\n\
+    --cds-surface-popover:light-dark(#fff,#23262c);--cds-border:light-dark(#d9d9d4,#363a42);--cds-shadow-popover:0\
+    \ 6px 20px rgba(0,0,0,.18)}\n*{box-sizing:border-box;min-width:0}\nbody{margin:0;background:var(--color-bg);color:var(--color-fg);font:16px/1.55\
+    \ var(--font-anthropic-sans);overflow-x:clip}\n#dash-root{max-width:1240px;margin:0\
+    \ auto;padding:20px 16px 48px}\n.bar-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-size:13px;color:var(--color-fg-muted);margin-bottom:14px}\n\
+    .bar-top button{font:inherit;padding:8px 14px;min-height:40px;border-radius:8px;border:1px\
+    \ solid var(--color-border-line);background:var(--color-panel);color:var(--color-fg);cursor:pointer}\n\
+    .bar-top a{color:inherit}\n.dash-skeleton{color:transparent!important;background:var(--cds-chart-grid);border-radius:4px}\n\
+    @media(max-width:600px){.ob table{font-size:13px}}\n</style>\n<script src=\"https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js\"\
+    \ integrity=\"sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i\"\
+    \ crossorigin=\"anonymous\"></script>\n<script>\n// Minimal stand-in for the dashboard\
+    \ runtime the page was written against:\n// named datasets come from api/get_panel,\
+    \ calcs and drawings rerun when data lands.\nwindow.dash = (() => {\n  const loaders\
+    \ = {}, calcs = {}, draws = {}, state = {};\n  const colors = ['#3b6fd8', '#d8573b',\
+    \ '#2f9e6e', '#9b59b6', '#c49a1c', '#1aa3b8', '#e0679a', '#6b7280'];\n  const\
+    \ get = id => state[id] || {status: 'loading', data: []};\n  const login = ()\
+    \ => { location.href = 'login?next=' + encodeURIComponent(location.pathname);\
+    \ };\n  function settle() {\n    for (let pass = 0; pass < 6; pass++) for (const\
+    \ [id, c] of Object.entries(calcs)) {\n      const ins = c.inputs.map(get), st\
+    \ = ins.some(i => i.status === 'error') ? 'error' : ins.every(i => i.status ===\
+    \ 'ok') ? 'ok' : 'loading';\n      if (st !== 'ok') { state[id] = {status: st,\
+    \ data: []}; continue; }\n      try { state[id] = {status: 'ok', data: c.fn(...ins.map(i\
+    \ => i.data))}; } catch (e) { console.error(id, e); state[id] = {status: 'error',\
+    \ data: [], message: String(e)}; }\n    }\n    for (const [name, fn] of Object.entries(draws))\
+    \ document.querySelectorAll(`[data-draw=\"${name}\"]`).forEach(el => { try { fn(el);\
+    \ } catch (e) { console.error(name, e); } });\n  }\n  async function load(id)\
+    \ {\n    try {\n      const r = await fetch('api/get_panel?id=' + encodeURIComponent(id),\
+    \ {credentials: 'same-origin'});\n      if (r.status === 401) return login();\n\
+    \      const j = await r.json();\n      if (!r.ok) throw new Error(j.error ||\
+    \ r.status);\n      state[id] = {status: 'ok', data: await loaders[id].fn({answer:\
+    \ j})};\n    } catch (e) { state[id] = {status: 'error', data: [], message: String(e)};\
+    \ }\n    settle();\n  }\n  async function refresh() {\n    const ids = Object.keys(loaders);\n\
+    \    await Promise.all(ids.map(load));\n    const t = document.getElementById('refreshed');\n\
+    \    if (t) t.textContent = new Date().toLocaleString();\n  }\n  let w = 0;\n\
+    \  addEventListener('resize', () => { if (Math.abs(innerWidth - w) > 20) { w =\
+    \ innerWidth; settle(); } });\n  addEventListener('DOMContentLoaded', () => {\n\
+    \    w = innerWidth; settle(); refresh(); setInterval(refresh, 5 * 60 * 1000);\n\
+    \    const b = document.getElementById('refresh'); if (b) b.onclick = refresh;\n\
+    \  });\n  return {colors, loader: (id, o) => loaders[id] = o, calc: (id, o) =>\
+    \ calcs[id] = o, draw: (n, f) => draws[n] = f,\n          data: get, onData: ()\
+    \ => {}, params: () => ({}), setParams() {}, refresh};\n})();\n</script>\n</head>\n\
+    <body>\n<div id=\"dash-root\">\n<div class=\"bar-top\"><span>ops-lens \xB7 Siren\
+    \ \u503C\u73ED\u5206\u8BCA \xB7 \u5B9E\u65F6\u6570\u636E\uFF0C\u6BCF 5 \u5206\u949F\
+    \u5237\u65B0 \xB7 \u4E0A\u6B21\u5237\u65B0 <span id=\"refreshed\">\u2014</span></span><span><button\
+    \ id=\"refresh\" type=\"button\">\u73B0\u5728\u5237\u65B0</button> <a href=\"\
+    ./\">ops-lens \u56FE\u8868</a> \xB7 <a href=\"logout\">\u9000\u51FA</a></span></div>\n\
+    <style>\n.ob{--gap:var(--cds-gap-lg);font-family:var(--font-anthropic-sans);color:var(--color-fg);max-width:1240px}\n\
+    .ob h1{font-family:var(--font-anthropic-serif);font-weight:400;font-size:clamp(28px,4vw,42px);line-height:1.08;margin:0\
+    \ 0 var(--cds-gap-sm)}\n.ob h2{font-size:var(--cds-font-size-heading);font-weight:var(--cds-font-weight-medium);margin:0\
+    \ 0 4px}\n.ob .lede{font-size:17px;max-width:70ch;margin:0 0 var(--gap);color:var(--color-fg)}\n\
+    .ob .muted,.ob .note{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}\n\
+    .ob .note{margin:4px 0 10px;max-width:72ch}\n.ob .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:var(--cds-gap-md);margin-bottom:var(--gap)}\n\
+    .ob .card{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-lg)}\n\
+    .ob .kpi .big{font-family:var(--font-anthropic-serif);font-size:38px;line-height:1.1;font-variant-numeric:tabular-nums}\n\
+    .ob .kpi .lab{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}\n\
+    .ob .bad{color:var(--color-bad)}.ob .warn{color:var(--color-warn)}.ob .ok{color:var(--color-ok)}\n\
+    .ob .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:var(--cds-gap-md);margin-bottom:var(--gap)}\n\
+    .ob section.card{margin-bottom:var(--gap)}\n.ob .chart{position:relative;min-height:220px;width:100%}\n\
+    .ob .chart.tall{min-height:240px}\n.ob .chart svg{display:block;width:100%;overflow:visible}\n\
+    .ob .chart text{fill:var(--cds-text-secondary);font-size:12px}\n.ob .tip{position:absolute;pointer-events:none;background:var(--cds-surface-popover);border:1px\
+    \ solid var(--cds-border);box-shadow:var(--cds-shadow-popover);border-radius:6px;padding:6px\
+    \ 8px;font-size:12px;white-space:nowrap;z-index:3;display:none}\n.ob .bars{display:grid;gap:6px}\n\
+    .ob .bar{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:13px}\n\
+    .ob .bar .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n.ob .bar\
+    \ .tr{background:var(--cds-chart-grid);border-radius:3px;height:14px;overflow:hidden}\n\
+    .ob .bar .fl{height:100%;border-radius:3px}\n.ob .bar .vl{text-align:right;font-variant-numeric:tabular-nums}\n\
+    .ob .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:9px;border:1px\
+    \ solid currentColor;margin-left:6px}\n.ob table{width:100%;border-collapse:collapse;font-size:13px}\n\
+    .ob th,.ob td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--color-border-line)}\n\
+    .ob td.n,.ob th.n{text-align:right;font-variant-numeric:tabular-nums}\n.ob .scroll{overflow-x:auto}\n\
+    .ob details{margin-top:var(--gap)}\n.ob ul.ins{margin:6px 0 0;padding-left:1.2em}\n\
+    .ob ul.ins li{margin:3px 0}\n.ob table.tri td{vertical-align:top}\n</style>\n\n\
+    <div class=\"ob\">\n  <h1 id=\"title\">Re8ch \u96C6\u7FA4\uFF1A\u73B0\u5728\u8BE5\
+    \u53EB\u8C01\u3001\u4E3A\u4EC0\u4E48</h1>\n  <p class=\"lede\" id=\"lede\">\u73B0\
+    \u5728\u6709 <b data-draw=\"s-down\" data-source=\"kpi\" data-field=\"targets_down\"\
+    \ data-row=\"0\" class=\"dash-skeleton\">\u2014</b> \u4E2A\u6293\u53D6\u76EE\u6807\
+    \u6389\u7EBF\uFF0C<b data-draw=\"s-firing\" data-source=\"kpi\" data-field=\"\
+    firing\" data-row=\"0\" class=\"dash-skeleton\">\u2014</b> \u6761\u544A\u8B66\u6B63\
+    \u5728\u54CD\uFF1B\u8FC7\u53BB 24 \u5C0F\u65F6\u5BB9\u5668\u91CD\u542F\u4E86 <b\
+    \ data-draw=\"s-rst\" data-source=\"kpi\" data-field=\"restarts\" data-row=\"\
+    0\" class=\"dash-skeleton\">\u2014</b> \u6B21\u3002\u4E0B\u9762\u6BCF\u4E2A\u7ED3\
+    \u8BBA\u90FD\u5148\u8FC7\u4E00\u904D siren_verify \u7684\u68C0\u9A8C\uFF0C\u6807\
+    \u51FA\u8BC1\u636E\u7B49\u7EA7\uFF0C\u518D\u6309 Siren \u7684\u89C4\u5219\u51B3\
+    \u5B9A\u662F\u53EB\u4EBA\u3001\u5F00\u5DE5\u5355\uFF0C\u8FD8\u662F\u628A\u544A\
+    \u8B66\u964D\u7EA7\u6210\u770B\u677F\u3002</p>\n\n  <div class=\"kpis\">\n   \
+    \ <div class=\"card kpi\" id=\"k-targets\" data-embeddable><div class=\"lab\"\
+    >\u6293\u53D6\u76EE\u6807\u6389\u7EBF\uFF08\u6B64\u523B\uFF09</div><div class=\"\
+    big\"><span data-draw=\"k-down\" data-source=\"kpi\" data-field=\"targets_down\"\
+    \ data-row=\"0\" class=\"dash-skeleton\">\u2014</span><span class=\"muted\"> /\
+    \ </span><span class=\"muted\" data-draw=\"k-tot\" data-source=\"kpi\" data-field=\"\
+    targets_total\" data-row=\"0\">\u2014</span></div></div>\n    <div class=\"card\
+    \ kpi\" id=\"k-alerts\" data-embeddable><div class=\"lab\">\u6B63\u5728\u54CD\u7684\
+    \u544A\u8B66\uFF08\u5176\u4E2D critical\uFF09</div><div class=\"big\"><span data-draw=\"\
+    k-firing\" data-source=\"kpi\" data-field=\"firing\" data-row=\"0\" class=\"dash-skeleton\"\
+    >\u2014</span><span class=\"muted\"> \xB7 </span><span class=\"bad\" data-draw=\"\
+    k-crit\" data-source=\"kpi\" data-field=\"critical\" data-row=\"0\">\u2014</span></div></div>\n\
+    \    <div class=\"card kpi\" id=\"k-nodes\" data-embeddable><div class=\"lab\"\
+    >7 \u5929 Ready \u4E0D\u8DB3 99% \u7684\u8282\u70B9</div><div class=\"big\"><span\
+    \ data-draw=\"k-flaky\" data-source=\"kpi\" data-field=\"flaky_nodes\" data-row=\"\
+    0\" class=\"dash-skeleton\">\u2014</span><span class=\"muted\"> / </span><span\
+    \ class=\"muted\" data-draw=\"k-nodes\" data-source=\"kpi\" data-field=\"nodes\"\
+    \ data-row=\"0\">\u2014</span></div></div>\n    <div class=\"card kpi\" id=\"\
+    k-restarts\" data-embeddable><div class=\"lab\">24 \u5C0F\u65F6\u5BB9\u5668\u91CD\
+    \u542F\uFF08\u5FAA\u73AF\u4E2D\u7684 pod\uFF09</div><div class=\"big\"><span data-draw=\"\
+    k-rst\" data-source=\"kpi\" data-field=\"restarts\" data-row=\"0\" class=\"dash-skeleton\"\
+    >\u2014</span><span class=\"muted\"> \xB7 </span><span class=\"warn\" data-draw=\"\
+    k-loop\" data-source=\"kpi\" data-field=\"looping\" data-row=\"0\">\u2014</span></div></div>\n\
+    \  </div>\n\n\n  <section class=\"card\" id=\"triage\" data-embeddable>\n    <h2>\u503C\
+    \u73ED\u5206\u8BCA\uFF1A<span data-draw=\"t-sum\" data-source=\"triage\">\u2014\
+    </span></h2>\n    <p class=\"note\">\u6BCF\u4E00\u884C\u662F\u4E00\u4E2A\u7ED3\
+    \u8BBA\uFF1A\u53EB\u8C01\uFF08owner\uFF09\u3001\u505A\u4EC0\u4E48\u3001\u4E3A\u4EC0\
+    \u4E48\uFF0C\u4EE5\u53CA\u5B83\u7684\u8BC1\u636E\u6709\u591A\u786C\u3002\"\u89C2\
+    \u6D4B\u4E8B\u5B9E\"\u662F\u76F4\u63A5\u8BFB\u5230\u7684\u8BA1\u6570\u6216\u72B6\
+    \u6001\uFF0C\u4E0D\u662F\u63A8\u65AD\uFF1BL0\u2013L2 \u662F siren_verify \u7684\
+    \u8BC1\u636E\u7B49\u7EA7\u3002\u53EB\u4EBA\u7684\u89C4\u5219\uFF1A\u5E73\u53F0\
+    \u547D\u540D\u7A7A\u95F4\uFF08kube-system\u3001observability-system\u3001rook-ceph\u3001\
+    cert-manager\uFF09\u91CC\u7684\u5BB9\u5668\u6BCF\u5C0F\u65F6\u91CD\u542F 3 \u6B21\
+    \u4EE5\u4E0A\uFF0C\u6216\u8282\u70B9\u6B64\u523B NotReady\u3002\u5176\u4F59\u5F00\
+    \u5DE5\u5355\uFF1B\u5E38\u5E74\u4EAE\u7740\u7684\u544A\u8B66\u5EFA\u8BAE\u964D\
+    \u7EA7\u4E3A\u770B\u677F\u3002</p>\n    <div class=\"scroll\"><table class=\"\
+    tri\" data-source=\"triage\" data-row-key=\"id\"><thead><tr><th data-field=\"\
+    action\">\u5904\u7406</th><th data-field=\"owner\">\u53EB\u8C01</th><th data-field=\"\
+    title\">\u7ED3\u8BBA</th><th data-field=\"evidence\">\u8BC1\u636E</th><th data-field=\"\
+    why\">\u4E3A\u4EC0\u4E48</th></tr></thead><tbody data-draw=\"triage\"></tbody></table></div>\n\
+    \  </section>\n\n  <section class=\"card\" id=\"change\" data-embeddable>\n  \
+    \  <h2>\u8D1F\u8F7D\u8DF3\u53D8\uFF1A\u54EA\u4E9B\u662F\u771F\u7684\uFF0C\u662F\
+    \u8C01\u5E72\u7684</h2>\n    <p class=\"note\">\u5BF9\u6BCF\u4E2A\u547D\u540D\u7A7A\
+    \u95F4 3 \u5929\u7684 CPU \u627E\u4E00\u4E2A\u6700\u53EF\u80FD\u7684\u8DF3\u53D8\
+    \u70B9\uFF0C\u7528\"\u53BB\u6389\u8DF3\u53D8\u540E\u7684\u6B8B\u5DEE\u505A\u5757\
+    \u81EA\u52A9\"\u5F97\u5230\u96F6\u5206\u5E03\uFF08\u4FDD\u7559\u81EA\u76F8\u5173\
+    \uFF09\uFF0CGumbel \u5C3E\u6C42 p\uFF0C\u518D\u5BF9\u6240\u6709\u547D\u540D\u7A7A\
+    \u95F4\u505A BH \u6821\u6B63\u5F97 q\u3002\u8FD8\u8981\u6C42\u8DF3\u53D8\u6301\
+    \u7EED\u5230\u6700\u8FD1\u3001\u524D\u540E\u4E24\u534A\u5404\u81EA\u590D\u73B0\
+    \uFF0C\u5E76\u4E14\u4E0D\u80FD\u548C\u540C\u65B9\u5411\u7684 cAdvisor \u5728\u7EBF\
+    \u76EE\u6807\u6570\u53D8\u5316\u540C\u65F6\u53D1\u751F\uFF08\u76EE\u6807\u5C11\
+    \u4E86 CPU \u603B\u548C\u4E5F\u4F1A\u8DDF\u7740\u6389\uFF0C\u90A3\u662F\u91C7\u96C6\
+    \u5047\u8C61\uFF1B\u8FD9\u4E2A\u96C6\u7FA4\u7684 cAdvisor \u76EE\u6807\u7ECF\u5E38\
+    \u5728 5 \u5230 10 \u4E4B\u95F4\u6CE2\u52A8\uFF09\u3002\u901A\u8FC7\u7684\u8DF3\
+    \u53D8\u518D\u62C6\u5230\u5DE5\u4F5C\u8D1F\u8F7D\uFF0C\u770B\u662F\u8C01\u8D21\
+    \u732E\u7684\u3002</p>\n    <div class=\"chart\" data-draw=\"ns-lines\" data-source=\"\
+    ns_cpu ns_change\"></div>\n    <div class=\"scroll\"><table data-source=\"ns_change\"\
+    \ data-row-key=\"name\"><thead><tr><th data-field=\"name\">\u547D\u540D\u7A7A\u95F4\
+    </th><th data-field=\"at\">\u8DF3\u53D8\u65F6\u95F4</th><th class=\"n\" data-field=\"\
+    before\">\u4E4B\u524D\uFF08\u6838\uFF09</th><th class=\"n\" data-field=\"after\"\
+    >\u4E4B\u540E\uFF08\u6838\uFF09</th><th class=\"n\" data-field=\"q\">q</th><th\
+    \ data-field=\"label\">\u8BC1\u636E</th><th data-field=\"culprits\">\u4E3B\u8981\
+    \u8D21\u732E\u8005</th></tr></thead><tbody data-draw=\"ns-table\"></tbody></table></div>\n\
+    \  </section>\n\n  <section class=\"card\" id=\"cpu\" data-embeddable>\n    <h2>CPU\
+    \ \u8054\u52A8\uFF1A\u54EA\u4E9B\u76F8\u5173\u7ECF\u5F97\u8D77\u68C0\u9A8C</h2>\n\
+    \    <p class=\"note\">3 \u5929\u300110 \u5206\u949F\u7C92\u5EA6\u7684\u8282\u70B9\
+    \ CPU\uFF0C\u4E24\u4E24\u505A siren_verify \u7684 verify_batch\uFF1A\u5148\u5DEE\
+    \u5206\u3001\u53BB\u6389\u65E5\u5468\u671F\uFF0C\xB13 \u6B65\u6EDE\u540E\u626B\
+    \u63CF\u53D6\u6700\u5F3A\u76F8\u5173\uFF0C\u7528\u73AF\u79FB\u66FF\u4EE3\u6570\
+    \u636E\u7ED9\u51FA\u96F6\u5206\u5E03\uFF08Gumbel \u5C3E\u5916\u63A8\uFF09\uFF0C\
+    BH \u6821\u6B63\uFF1B\u7136\u540E\u622A\u5C3E 1% \u770B\u662F\u5426\u9760\u5C16\
+    \u5CF0\u6491\u7740\u3001\u524D\u540E\u4E24\u534A\u5404\u81EA\u590D\u73B0\u3001\
+    \u63A7\u5236\u5168\u96C6\u7FA4\u7B2C\u4E00\u4E3B\u6210\u5206\u770B\u662F\u5426\
+    \u53EA\u662F\u5171\u540C\u9A71\u52A8\u3002\u683C\u5B50\u989C\u8272\u662F\u8BC1\
+    \u636E\u7B49\u7EA7\uFF0C\u6570\u5B57\u662F\u76F8\u5173\u7CFB\u6570\uFF1B\u7070\
+    \u683C\u6CA1\u8FC7 L1\u3002\u9875\u9762\u4E0D\u505A\u6761\u4EF6 Granger \u548C\
+    \u5E72\u9884\u68C0\u9A8C\uFF0C\u6240\u4EE5\u6700\u9AD8\u5230 L2\u3002</p>\n  \
+    \  <div class=\"grid2\" style=\"margin:0\">\n      <div class=\"chart\" data-draw=\"\
+    cpu-lines\" data-source=\"node_cpu\"></div>\n      <div class=\"chart\" data-draw=\"\
+    cpu-corr\" data-source=\"cpu_verify\"></div>\n    </div>\n    <ul class=\"ins\"\
+    \ data-draw=\"cpu-ins\" data-source=\"cpu_verify\"></ul>\n  </section>\n  <section\
+    \ class=\"card\" id=\"alerts\" data-embeddable>\n    <h2>\u544A\u8B66\uFF1A\u4E00\
+    \u5927\u534A\u662F\"\u5E38\u4EAE\u706F\"\uFF0C\u4E0D\u662F\u4FE1\u53F7</h2>\n\
+    \    <p class=\"note\">\u8FC7\u53BB 7 \u5929\u6BCF\u5C0F\u65F6\u6709\u591A\u5C11\
+    \u6761\u5B9E\u4F8B\u5728\u54CD\u3002\u6574\u884C\u6D82\u6EE1\u7684\u662F\u4E00\
+    \u76F4\u4EAE\u7740\u7684\u544A\u8B66\uFF0C\u5B83\u4EEC\u4E0D\u518D\u544A\u8BC9\
+    \u503C\u73ED\u7684\u4EBA\u4EFB\u4F55\u65B0\u4E1C\u897F\uFF1B\u4E00\u6BB5\u4E00\
+    \u6BB5\u4EAE\u7684\u624D\u662F\u771F\u6B63\u5728\u53D8\u5316\u7684\u4E8B\u3002\
+    \u53F3\u8FB9\u662F\u8FD9\u6761\u544A\u8B66\u4EAE\u7740\u7684\u65F6\u95F4\u5360\
+    \u6BD4\u3002</p>\n    <div class=\"chart tall\" data-draw=\"alert-strip\" data-source=\"\
+    alert_history alert_chronic\"></div>\n    <ul class=\"ins\" data-draw=\"alert-ins\"\
+    \ data-source=\"alert_chronic\"></ul>\n  </section>\n\n  <div class=\"grid2\"\
+    >\n    <section class=\"card\" id=\"nodes\" data-embeddable>\n      <h2>\u8282\
+    \u70B9\uFF1A\u8C01\u5728\u53CD\u590D\u6389\u7EBF</h2>\n      <p class=\"note\"\
+    >7 \u5929\u5185\u6BCF\u5C0F\u65F6 Ready \u7684\u72B6\u6001\u3002\u7EA2\u683C\u662F\
+    \ NotReady\u3002\u53EF\u7528\u7387\u8D8A\u4F4E\u3001\u7FFB\u8F6C\u6B21\u6570\u8D8A\
+    \u591A\uFF0C\u8D8A\u50CF\u7F51\u7EDC\u6216\u5BBF\u4E3B\u673A\u95EE\u9898\u800C\
+    \u4E0D\u662F\u4E00\u6B21\u6027\u6545\u969C\u3002</p>\n      <div class=\"chart\"\
+    \ data-draw=\"node-strip\" data-source=\"node_ready node_avail\"></div>\n    </section>\n\
+    \    <section class=\"card\" id=\"pressure\" data-embeddable>\n      <h2>Siren\
+    \ \u538B\u529B\uFF1A\u8C01\u6700\u63A5\u8FD1\u51FA\u4E8B</h2>\n      <p class=\"\
+    note\">ops-lens \u628A 12 \u4E2A node_exporter \u4FE1\u53F7\u5408\u6210\u4E00\u4E2A\
+    \ 0\u20131 \u7684\u538B\u529B\u5206\uFF0C\u8D8A\u9AD8\u8D8A\u63A5\u8FD1\u6545\u969C\
+    \u6307\u7EB9\u3002\u6CA1\u6709\u8282\u70B9\u540D\u7684\u6761\u76EE\u662F\u96C6\
+    \u7FA4\u5916\u6216\u6CA1\u6709\u6253 node \u6807\u7B7E\u7684 exporter\u3002</p>\n\
+    \      <div class=\"bars\" data-draw=\"pressure\" data-source=\"pressure_named\"\
+    ></div>\n    </section>\n  </div>\n\n  <div class=\"grid2\">\n    <section class=\"\
+    card\" id=\"crash\" data-embeddable>\n      <h2>\u5D29\u6E83\u5FAA\u73AF\uFF1A\
+    \u91CD\u542F\u6700\u591A\u7684\u5BB9\u5668</h2>\n      <p class=\"note\">24 \u5C0F\
+    \u65F6\u91CD\u542F\u6B21\u6570\u3002\u6BCF\u5C0F\u65F6 3 \u6B21\u4EE5\u4E0A\u57FA\
+    \u672C\u5C31\u662F CrashLoopBackOff \u7684\u8282\u594F\u3002</p>\n      <div class=\"\
+    bars\" data-draw=\"restarts\" data-source=\"restarts_top\"></div>\n    </section>\n\
+    \    <section class=\"card\" id=\"targets\" data-embeddable>\n      <h2>\u91C7\
+    \u96C6\u8986\u76D6\uFF1A\u54EA\u4E9B job \u6709\u76EE\u6807\u6389\u7EBF</h2>\n\
+    \      <p class=\"note\">\u6389\u7EBF\u7684\u6293\u53D6\u76EE\u6807\u610F\u5473\
+    \u7740\u90A3\u4E00\u5757\u5B8C\u5168\u770B\u4E0D\u89C1\uFF1A\u4E0A\u9762\u6240\
+    \u6709\u7ED3\u8BBA\u90FD\u4E0D\u5305\u62EC\u5B83\u4EEC\u3002</p>\n      <div class=\"\
+    bars\" data-draw=\"targets\" data-source=\"target_health\"></div>\n    </section>\n\
+    \  </div>\n\n  <details>\n    <summary>\u8FD9\u4E9B\u6570\u5B57\u548C\u8BC1\u636E\
+    \u7B49\u7EA7\u600E\u4E48\u6765\u7684</summary>\n    <p class=\"note\">\u5168\u90E8\
+    \u7531 ops-lens \u5728\u96C6\u7FA4\u5185\u5B9E\u65F6\u67E5\u8BE2 VictoriaMetrics\uFF08\
+    vmselect \u539F\u59CB\u6307\u6807\u548C vmsingle analytics\uFF09\uFF0C\u9875\u9762\
+    \u53EA\u80FD\u6309\u540D\u5B57\u53D6 get_panel \u91CC\u56FA\u5B9A\u7684 11 \u6761\
+    \u53EA\u8BFB\u67E5\u8BE2\uFF0C\u5E76\u4E14\u53D7\u4F60\u6240\u5728\u7EC4\u7EC7\
+    \u7684\u6570\u636E\u8303\u56F4\u9650\u5236\u3002\u544A\u8B66\u5386\u53F2\u8BFB\
+    \u7684\u662F vmalert \u5199\u8FDB analytics \u7684 ALERTS \u5E8F\u5217\uFF1B\u5BB9\
+    \u5668\u91CD\u542F\u6765\u81EA kube-state-metrics\uFF0Cpod \u540D\u5728 exported_pod\
+    \ \u6807\u7B7E\u91CC\uFF1B\u8282\u70B9\u540D\u6765\u81EA node_cpu_seconds_total\
+    \ \u4E0A\u7684 node \u6807\u7B7E\uFF0C\u6CA1\u6709\u8FD9\u4E2A\u6807\u7B7E\u7684\
+    \ exporter \u53EA\u663E\u793A IP\u3002</p>\n    <p class=\"note\">\u8BC1\u636E\
+    \u7B49\u7EA7\u6CBF\u7528 siren_verify\uFF08observability-gitops analysis/siren_verify\uFF09\
+    \uFF1AL0 \u5DE7\u5408\u5019\u9009\uFF0C\u53EA\u6709\u539F\u59CB\u7CFB\u6570\uFF1B\
+    L1 \u7A33\u5065\u5173\u8054\uFF0C\u66FF\u4EE3\u68C0\u9A8C + BH \u6821\u6B63\u540E\
+    \u663E\u8457\u3001\u5DEE\u5206\u540E\u4ECD\u6210\u7ACB\u3001\u4E0D\u9760\u5C16\
+    \u5CF0\uFF1BL2 \u53EF\u590D\u73B0\u5173\u8054\uFF0C\u524D\u540E\u4E24\u534A\u5404\
+    \u81EA\u590D\u73B0\uFF0C\u4E14\u63A7\u5236\u5171\u6A21\u6216\u91C7\u96C6\u5143\
+    \u6307\u6807\u540E\u4E0D\u6D88\u5931\uFF1BL3 \u6709\u65B9\u5411\u7684\u9884\u6D4B\
+    \u5173\u7CFB\uFF0C\u9700\u8981\u6761\u4EF6 Granger \u4E0E\u62D3\u6251\u4E00\u81F4\
+    \uFF1BL4 \u5E72\u9884\u9A8C\u8BC1\uFF0C\u9700\u8981\u53D8\u66F4\u6216\u6CE8\u5165\
+    \u540E\u7684\u54CD\u5E94\u3002\u9875\u9762\u91CC\u7684\u68C0\u9A8C\u662F\u8FD9\
+    \u5957 Python \u5E93\u7684 JavaScript \u79FB\u690D\uFF0C\u66FF\u4EE3\u6B21\u6570\
+    \u8F83\u5C11\uFF08\u76F8\u5173 99 \u6B21\u3001\u53D8\u70B9 199 \u6B21\uFF09\uFF0C\
+    \u968F\u673A\u79CD\u5B50\u56FA\u5B9A\uFF0C\u6240\u4EE5\u540C\u4E00\u4EFD\u6570\
+    \u636E\u6BCF\u6B21\u7ED3\u679C\u4E00\u6837\u3002\u548C\u539F\u5E93\u6709\u4E00\
+    \u5904\u4E0D\u540C\uFF1A\u63A7\u5236\u7B2C\u4E00\u4E3B\u6210\u5206\u540E\u76F8\
+    \u5173\u7CFB\u6570\u53D8\u53F7\uFF0C\u4E5F\u7B97\u4F5C\u5171\u6A21\u3002</p>\n\
+    \  </details>\n</div>\n\n<script src=\"siren-verify.js\"></script>\n<script>\n\
+    {\n  const load = async ({answer}) => {\n    const a = typeof answer === 'string'\
+    \ ? JSON.parse(answer) : answer;\n    if (a && a.error) throw new Error(String(a.error.message\
+    \ || a.error));\n    const rows = [];\n    for (const s of (a && a.data) || [])\
+    \ {\n      const m = Object.assign({}, s.metric); delete m.__name__;\n      if\
+    \ (s.values) for (const p of s.values) rows.push(Object.assign({}, m, {t: +p[0],\
+    \ v: +p[1]}));\n      else if (s.value) rows.push(Object.assign({}, m, {v: +s.value[1]}));\n\
+    \    }\n    return rows;\n  };\n  const d = 'Prometheus \u7ED3\u679C\u62CD\u5E73\
+    \u6210\u884C\uFF1A\u6BCF\u4E2A\u6807\u7B7E\u4E00\u5217\uFF0Cv \u662F\u6570\u503C\
+    \uFF0C\u533A\u95F4\u67E5\u8BE2\u591A\u4E00\u5217 t\uFF08\u79D2\uFF09\u3002';\n\
+    \  for (const id of ['targets','alerts_now','alert_history','node_ready','node_cpu','ns_cpu','workload_cpu','cadvisor_up','restarts_top','restarts_sum','pressure'])\n\
+    \    dash.loader(id, {description: d, fn: load});\n\n  dash.calc('kpi', {inputs:\
+    \ ['targets','alerts_now','node_avail','restarts_sum'], title: '\u603B\u89C8\u6570\
+    \u5B57', description: '\u6389\u7EBF\u76EE\u6807\u3001\u5728\u54CD\u544A\u8B66\u3001\
+    \u4E0D\u7A33\u5B9A\u8282\u70B9\u3001\u91CD\u542F\u6B21\u6570\u3002',\n    fn:\
+    \ (targets, alerts, avail, rs) => {\n      const tot = targets.filter(r => r.k\
+    \ === 'total').reduce((s, r) => s + r.v, 0);\n      const up = targets.filter(r\
+    \ => r.k === 'up').reduce((s, r) => s + r.v, 0);\n      const g = k => (rs.find(r\
+    \ => r.k === k) || {v: 0}).v;\n      return [{targets_total: tot, targets_down:\
+    \ tot - up,\n        firing: alerts.reduce((s, r) => s + r.v, 0),\n        critical:\
+    \ alerts.filter(r => r.severity === 'critical').reduce((s, r) => s + r.v, 0),\n\
+    \        nodes: avail.length, flaky_nodes: avail.filter(r => r.avail < 0.99).length,\n\
+    \        restarts: Math.round(g('restarts')), looping: g('looping')}];\n    }});\n\
+    \n  dash.calc('target_health', {inputs: ['targets'], title: '\u5404 job \u6389\
+    \u7EBF\u76EE\u6807', description: '\u6BCF\u4E2A job \u7684\u76EE\u6807\u603B\u6570\
+    \u4E0E\u6389\u7EBF\u6570\u3002',\n    fn: (targets) => {\n      const m = {};\n\
+    \      for (const r of targets) { (m[r.job] = m[r.job] || {job: r.job, total:\
+    \ 0, up: 0})[r.k] = r.v; }\n      return Object.values(m).map(r => Object.assign(r,\
+    \ {down: r.total - r.up})).filter(r => r.down > 0).sort((a, b) => b.down - a.down\
+    \ || a.job.localeCompare(b.job));\n    }});\n\n  dash.calc('node_avail', {inputs:\
+    \ ['node_ready'], title: '\u8282\u70B9 7 \u5929\u53EF\u7528\u7387', description:\
+    \ 'Ready=true \u7684\u5C0F\u65F6\u5360\u6BD4\uFF0C\u4EE5\u53CA\u72B6\u6001\u7FFB\
+    \u8F6C\u6B21\u6570\u3002',\n    fn: (rows) => {\n      const m = {};\n      for\
+    \ (const r of rows) (m[r.node] = m[r.node] || []).push(r);\n      return Object.entries(m).map(([node,\
+    \ rs]) => {\n        rs.sort((a, b) => a.t - b.t);\n        let flips = 0; for\
+    \ (let i = 1; i < rs.length; i++) if ((rs[i].v >= 1) !== (rs[i - 1].v >= 1)) flips++;\n\
+    \        return {node, avail: rs.filter(r => r.v >= 1).length / rs.length, flips};\n\
+    \      }).sort((a, b) => a.avail - b.avail);\n    }});\n\n  dash.calc('alert_chronic',\
+    \ {inputs: ['alert_history'], title: '\u544A\u8B66\u5E38\u4EAE\u7A0B\u5EA6', description:\
+    \ '\u6BCF\u6761\u544A\u8B66\u5728 7 \u5929\u91CC\u4EAE\u7740\u7684\u5C0F\u65F6\
+    \u5360\u6BD4\u3001\u4EAE\u706D\u7FFB\u8F6C\u6B21\u6570\u4E0E\u5F53\u524D\u5B9E\
+    \u4F8B\u6570\u3002',\n    fn: (rows) => {\n      const ts = [...new Set(rows.map(r\
+    \ => r.t))].sort((a, b) => a - b);\n      const m = {};\n      for (const r of\
+    \ rows) (m[r.alertname] = m[r.alertname] || new Map()).set(r.t, r.v);\n      return\
+    \ Object.entries(m).map(([alertname, mp]) => {\n        let on = 0, flips = 0,\
+    \ prev = false;\n        ts.forEach((t, i) => { const x = (mp.get(t) || 0) > 0;\
+    \ if (x) on++; if (i && x !== prev) flips++; prev = x; });\n        const last\
+    \ = mp.get(ts[ts.length - 1]) || 0;\n        const share = ts.length ? on / ts.length\
+    \ : 0;\n        return {alertname, share, flips, now: last, kind: share >= 0.9\
+    \ ? '\u5E38\u4EAE' : flips >= 12 ? '\u6296\u52A8' : '\u4E8B\u4EF6'};\n      }).sort((a,\
+    \ b) => b.share - a.share);\n    }});\n\n  dash.calc('pressure_named', {inputs:\
+    \ ['pressure', 'node_cpu'], title: '\u8282\u70B9\u538B\u529B\uFF08\u5E26\u8282\
+    \u70B9\u540D\uFF09', description: '\u628A\u538B\u529B\u5206\u7684 entity\uFF08\
+    exporter \u5730\u5740\uFF09\u5BF9\u4E0A node_cpu_seconds_total \u7684 node \u6807\
+    \u7B7E\u3002',\n    fn: (pressure, cpu) => {\n      const map = {}; for (const\
+    \ r of cpu) if (r.node) map[r.instance] = r.node;\n      return pressure.map(r\
+    \ => ({entity: r.entity, node: map[r.entity] || '', v: r.v})).sort((a, b) => b.v\
+    \ - a.v);\n    }});\n\n  dash.calc('cpu_verify', {inputs: ['node_cpu'], title:\
+    \ '\u8282\u70B9 CPU \u4E24\u4E24\u76F8\u5173\u7684\u8BC1\u636E\u7B49\u7EA7', description:\
+    \ 'siren_verify verify_batch \u7684\u6D4F\u89C8\u5668\u79FB\u690D\uFF1A\u5DEE\u5206\
+    \u3001\u53BB\u65E5\u5468\u671F\u3001\xB13 \u6B65\u6EDE\u540E\u3001\u73AF\u79FB\
+    \u66FF\u4EE3 99 \u6B21 + Gumbel \u5C3E\u3001BH\u3001\u622A\u5C3E\u3001\u534A\u6BB5\
+    \u590D\u73B0\u3001\u7B2C\u4E00\u4E3B\u6210\u5206\u5171\u6A21\u5BF9\u7167\u3002\
+    ',\n    fn: (cpu) => {\n      const m = {}; for (const r of cpu) if (r.node) (m[r.node]\
+    \ = m[r.node] || new Map()).set(r.t, r.v);\n      const names = Object.keys(m).sort();\
+    \ if (names.length < 2) return [];\n      const ts = [...m[names[0]].keys()].filter(t\
+    \ => names.every(n => m[n].has(t))).sort((a, b) => a - b);\n      if (ts.length\
+    \ < 60) return [];\n      const step = ts[1] - ts[0], period = Math.round(86400\
+    \ / step);\n      return window.sirenVerify.verifyBatch(names.map(n => ts.map(t\
+    \ => m[n].get(t))), names, {maxLag: 3, period, B: 99, seed: 7});\n    }});\n\n\
+    \  dash.calc('ns_change', {inputs: ['ns_cpu', 'workload_cpu', 'cadvisor_up'],\
+    \ title: '\u547D\u540D\u7A7A\u95F4\u8D1F\u8F7D\u8DF3\u53D8\u68C0\u9A8C', description:\
+    \ '\u6BCF\u4E2A\u5E73\u5747\u8D85\u8FC7 0.15 \u6838\u7684\u547D\u540D\u7A7A\u95F4\
+    \u627E\u6700\u5927\u5747\u503C\u8DF3\u53D8\uFF1B\u5757\u81EA\u52A9\u96F6\u5206\
+    \u5E03 199 \u6B21 + Gumbel \u5C3E\uFF0CBH\uFF1B\u6301\u7EED\u3001\u534A\u6BB5\u590D\
+    \u73B0\u3001\u4E0E cAdvisor \u76EE\u6807\u6570\u53D8\u5316\u4E0D\u540C\u65F6\uFF1B\
+    \u518D\u6309\u5DE5\u4F5C\u8D1F\u8F7D\u62C6\u5206\u8D21\u732E\u3002',\n    fn:\
+    \ (ns, wl, cad) => {\n      const ts = [...new Set(ns.map(r => r.t))].sort((a,\
+    \ b) => a - b); if (ts.length < 24) return [];\n      const m = {}; for (const\
+    \ r of ns) (m[r.namespace] = m[r.namespace] || new Map()).set(r.t, r.v);\n   \
+    \   const cm = new Map(cad.map(r => [r.t, r.v]));\n      const st = ts[1] - ts[0],\
+    \ avg = a => a.length ? a.reduce((p, q) => p + q, 0) / a.length : null;\n    \
+    \  const artifact = (t0, dir) => { const pre = avg(ts.filter(t => t < t0 && t\
+    \ >= t0 - 3 * st).map(t => cm.get(t)).filter(v => v != null)), post = avg(ts.filter(t\
+    \ => t >= t0 && t < t0 + 3 * st).map(t => cm.get(t)).filter(v => v != null));\
+    \ return pre != null && post != null && Math.abs(post - pre) / Math.max(1, pre)\
+    \ >= 0.1 && Math.sign(post - pre) === dir; };\n      const series = Object.entries(m).map(([name,\
+    \ mp]) => ({name, t: ts, x: ts.map(t => mp.get(t) || 0)})).filter(s => s.x.reduce((a,\
+    \ b) => a + b, 0) / s.x.length >= 0.15).map(s => Object.assign(s, {artifact}));\n\
+    \      const res = window.sirenVerify.changeBatch(series, {B: 199, seed: 11});\n\
+    \      const w = {}; for (const r of wl) ((w[r.namespace] = w[r.namespace] ||\
+    \ {})[r.workload] = w[r.namespace][r.workload] || new Map()).set(r.t, r.v);\n\
+    \      return res.map(r => {\n        const parts = Object.entries(w[r.name] ||\
+    \ {}).map(([k, mp]) => { const x = ts.map(t => mp.get(t) || 0), pre = x.filter((_,\
+    \ i) => ts[i] < r.at), post = x.filter((_, i) => ts[i] >= r.at); const d = post.reduce((a,\
+    \ b) => a + b, 0) / (post.length || 1) - pre.reduce((a, b) => a + b, 0) / (pre.length\
+    \ || 1); return [k, d]; })\n          .filter(([, d]) => Math.sign(d) === Math.sign(r.change)\
+    \ && Math.abs(d) >= 0.1 * Math.abs(r.change)).sort((a, b) => Math.abs(b[1]) -\
+    \ Math.abs(a[1])).slice(0, 3);\n        return {name: r.name, at: new Date(r.at\
+    \ * 1000).toISOString().slice(5, 16).replace('T', ' ') + ' UTC', t: r.at, before:\
+    \ r.before, after: r.after, change: r.change, p: r.p, q: r.q, level: r.level,\
+    \ label: r.label, blocked_by: r.blocked_by, blocked_reason: r.blocked_reason,\n\
+    \          culprits: parts.map(([k, d]) => `${k} ${d > 0 ? '+' : ''}${d.toFixed(2)}`).join('\uFF0C\
+    ')};\n      }).sort((a, b) => b.level - a.level || a.q - b.q);\n    }});\n\n \
+    \ dash.calc('triage', {inputs: ['restarts_top', 'node_ready', 'node_avail', 'alert_chronic',\
+    \ 'alerts_now', 'ns_change', 'cpu_verify', 'pressure_named'], title: 'Siren \u5206\
+    \u8BCA\u961F\u5217', description: '\u628A\u5404\u9879\u7ED3\u8BBA\u6309 owner\u3001\
+    \u5904\u7406\u65B9\u5F0F\uFF08\u53EB\u4EBA/\u5DE5\u5355/\u964D\u7EA7\u4E3A\u770B\
+    \u677F\uFF09\u548C\u8BC1\u636E\u7B49\u7EA7\u6392\u6210\u4E00\u5F20\u8868\u3002\
+    ',\n    fn: (rst, ready, avail, chronic, alerts, change, corr, press) => {\n \
+    \     const PLATFORM = ['kube-system', 'observability-system', 'rook-ceph', 'cert-manager'],\
+    \ PER_HOUR = 3;\n      const own = {}; for (const a of alerts) if (a.owner &&\
+    \ !own[a.alertname]) own[a.alertname] = a.owner;\n      const nodeOwner = own.SirenNodeReadyDegraded\
+    \ || '\u672A\u767B\u8BB0 owner';\n      const out = [], add = r => out.push(Object.assign({id:\
+    \ 'f' + out.length}, r));\n      for (const r of rst) { const ph = r.v / 24; if\
+    \ (ph < 1) continue;\n        add({action: PLATFORM.includes(r.exported_namespace)\
+    \ && ph >= PER_HOUR ? '\u53EB\u4EBA' : '\u5DE5\u5355', owner: `${r.exported_namespace}\
+    \ \u8D1F\u8D23\u4EBA\uFF08\u672A\u767B\u8BB0\uFF09`, title: `${r.exported_pod}\
+    \ \u5728\u5D29\u6E83\u5FAA\u73AF`, evidence: '\u89C2\u6D4B\u4E8B\u5B9E', level:\
+    \ 9, why: `24 \u5C0F\u65F6\u91CD\u542F ${Math.round(r.v)} \u6B21\uFF0C\u7EA6\u6BCF\
+    \u5C0F\u65F6 ${ph.toFixed(1)} \u6B21` }); }\n      const last = {}; for (const\
+    \ r of ready) if (!last[r.node] || r.t > last[r.node].t) last[r.node] = r;\n \
+    \     for (const a of avail) { const now = last[a.node]; const down = now && now.v\
+    \ < 1;\n        if (down || a.avail < 0.9) add({action: down ? '\u53EB\u4EBA'\
+    \ : '\u5DE5\u5355', owner: nodeOwner, title: `\u8282\u70B9 ${a.node} ${down ?\
+    \ '\u6B64\u523B NotReady' : '\u53CD\u590D\u6389\u7EBF'}`, evidence: '\u89C2\u6D4B\
+    \u4E8B\u5B9E', level: 9, why: `7 \u5929 Ready ${(a.avail * 100).toFixed(0)}%\uFF0C\
+    \u7FFB\u8F6C ${a.flips} \u6B21${a.flips >= 10 ? '\uFF0C\u66F4\u50CF\u7F51\u7EDC\
+    \u6216\u5BBF\u4E3B\u673A\u53CD\u590D\u6296\u52A8' : ''}`}); }\n      for (const\
+    \ c of change) if (c.level >= 1) add({action: '\u5DE5\u5355', owner: `${c.name}\
+    \ \u8D1F\u8D23\u4EBA\uFF08\u672A\u767B\u8BB0\uFF09`, title: `${c.name} CPU \u5728\
+    \ ${c.at} \u8DF3\u53D8 ${c.change > 0 ? '+' : ''}${c.change.toFixed(2)} \u6838\
+    `, evidence: c.label, level: c.level, why: `q=${c.q < 0.001 ? '<0.001' : c.q}\uFF1B\
+    \u4E3B\u8981\u6765\u81EA ${c.culprits || '\u672A\u62C6\u51FA'}\uFF1B${c.blocked_reason\
+    \ || ''}`});\n      for (const p of press) if (p.v >= 0.6) add({action: '\u5DE5\
+    \u5355', owner: nodeOwner, title: `${p.node || p.entity} \u538B\u529B ${p.v.toFixed(2)}`,\
+    \ evidence: '\u6A21\u578B\u5206\u6570', level: 8, why: 'ops-lens \u538B\u529B\u5206\
+    \u8D85\u8FC7 0.6\uFF0C\u63A5\u8FD1\u5DF2\u77E5\u6545\u969C\u6307\u7EB9'});\n \
+    \     for (const c of chronic) if (c.kind === '\u5E38\u4EAE') add({action: '\u964D\
+    \u7EA7\u4E3A\u770B\u677F', owner: own[c.alertname] || '\u672A\u767B\u8BB0 owner',\
+    \ title: `${c.alertname} \u5E38\u5E74\u4EAE\u7740`, evidence: '\u89C2\u6D4B\u4E8B\
+    \u5B9E', level: 9, why: `7 \u5929\u91CC ${Math.round(c.share * 100)}% \u7684\u65F6\
+    \u95F4\u5728\u54CD\uFF0C\u5F53\u524D ${c.now} \u6761\u5B9E\u4F8B\uFF1A\u4FEE\u6839\
+    \u56E0\u6216\u6539\u6210\u770B\u677F\u6307\u6807`});\n      for (const c of corr)\
+    \ if (c.level >= 2) add({action: '\u770B\u677F', owner: '\u503C\u73ED\u53C2\u8003\
+    ', title: `${c.a} \u4E0E ${c.b} \u7684 CPU \u4E00\u8D77\u52A8`, evidence: c.label,\
+    \ level: c.level, why: `r=${c.r}\uFF0Cq=${c.q < 0.001 ? '<0.001' : c.q}\uFF0C\u524D\
+    \u540E\u534A\u6BB5 ${c.half1}/${c.half2}\uFF1B\u4E00\u53F0\u51FA\u4E8B\u65F6\u987A\
+    \u624B\u770B\u53E6\u4E00\u53F0`});\n      const rank = {'\u53EB\u4EBA': 0, '\u5DE5\
+    \u5355': 1, '\u964D\u7EA7\u4E3A\u770B\u677F': 2, '\u770B\u677F': 3};\n      return\
+    \ out.sort((a, b) => rank[a.action] - rank[b.action] || b.level - a.level).map((r,\
+    \ i) => Object.assign(r, {id: 'f' + i}));\n    }});\n}\n</script>\n\n<script>\n\
+    {\n  const fmt = d3.format(',');\n  const ok = id => dash.data(id).status ===\
+    \ 'ok';\n  const unskel = el => el.classList.remove('dash-skeleton');\n  const\
+    \ num = (name, f) => dash.draw(name, el => {\n    const k = dash.data('kpi');\n\
+    \    if (k.status === 'loading' || !k.data || !k.data.length) { el.textContent\
+    \ = '\u2014'; return; }\n    unskel(el); el.textContent = f(k.data[0]);\n  });\n\
+    \  num('s-down', r => fmt(r.targets_down)); num('s-firing', r => fmt(r.firing));\
+    \ num('s-rst', r => fmt(r.restarts));\n  num('k-down', r => fmt(r.targets_down));\
+    \ num('k-tot', r => fmt(r.targets_total));\n  num('k-firing', r => fmt(r.firing));\
+    \ num('k-crit', r => fmt(r.critical));\n  num('k-flaky', r => fmt(r.flaky_nodes));\
+    \ num('k-nodes', r => fmt(r.nodes));\n  num('k-rst', r => fmt(r.restarts)); num('k-loop',\
+    \ r => fmt(r.looping));\n\n  const fail = (el, ids) => {\n    const st = ids.map(i\
+    \ => dash.data(i).status);\n    if (st.includes('error')) { el.replaceChildren();\
+    \ const p = document.createElement('p'); p.className = 'note'; p.textContent =\
+    \ '\u8FD9\u90E8\u5206\u6570\u636E\u6CA1\u6709\u52A0\u8F7D\u51FA\u6765\u3002';\
+    \ el.append(p); return true; }\n    if (st.some(s => s !== 'ok')) { el.replaceChildren();\
+    \ return true; }\n    return false;\n  };\n  const tipOf = el => { const t = document.createElement('div');\
+    \ t.className = 'tip'; el.append(t); return t; };\n  const showTip = (el, tip,\
+    \ ev, lines) => {\n    tip.replaceChildren(...lines.map((s, i) => { const d =\
+    \ document.createElement('div'); d.textContent = s; if (i === 0) d.style.fontWeight\
+    \ = '600'; return d; }));\n    tip.style.display = 'block';\n    const b = el.getBoundingClientRect();\
+    \ let x = ev.clientX - b.left + 12, y = ev.clientY - b.top + 12;\n    if (x +\
+    \ tip.offsetWidth > b.width) x = ev.clientX - b.left - tip.offsetWidth - 12;\n\
+    \    tip.style.left = Math.max(0, x) + 'px'; tip.style.top = y + 'px';\n  };\n\
+    \  const tfmt = d3.timeFormat('%m-%d %H:%M');\n\n  // generic heat strip: rows\
+    \ {name,t,v}, order names, color fn, right label fn\n  const strip = (el, rows,\
+    \ names, color, rlabel, tipf, title) => {\n    el.replaceChildren();\n    const\
+    \ W = el.clientWidth, lw = Math.min(190, W * 0.34), rw = 56, rh = 18;\n    const\
+    \ ts = [...new Set(rows.map(r => r.t))].sort((a, b) => a - b);\n    const H =\
+    \ names.length * rh + 22;\n    const svg = d3.select(el).append('svg').attr('height',\
+    \ H).attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', title);\n\
+    \    const x = d3.scaleBand().domain(ts).range([lw, W - rw]).paddingInner(0.08);\n\
+    \    const y = d3.scaleBand().domain(names).range([0, names.length * rh]).paddingInner(0.15);\n\
+    \    const idx = new Map(rows.map(r => [r.name + '|' + r.t, r]));\n    const tip\
+    \ = tipOf(el);\n    svg.append('g').selectAll('text').data(names).join('text').attr('x',\
+    \ lw - 8).attr('y', d => y(d) + y.bandwidth() / 2 + 4).attr('text-anchor', 'end')\n\
+    \      .text(d => d.length > 26 ? d.slice(0, 25) + '\u2026' : d);\n    svg.append('g').selectAll('text').data(names).join('text').attr('x',\
+    \ W - rw + 6).attr('y', d => y(d) + y.bandwidth() / 2 + 4).text(rlabel);\n   \
+    \ const cells = [];\n    for (const n of names) for (const t of ts) cells.push({n,\
+    \ t, r: idx.get(n + '|' + t)});\n    svg.append('g').selectAll('rect').data(cells).join('rect').attr('x',\
+    \ d => x(d.t)).attr('y', d => y(d.n)).attr('width', Math.max(1, x.bandwidth())).attr('height',\
+    \ y.bandwidth())\n      .style('fill', d => color(d.r ? d.r.v : null)).attr('rx',\
+    \ 1);\n    const days = ts.filter(t => new Date(t * 1000).getHours() === 0);\n\
+    \    svg.append('g').selectAll('text').data(days).join('text').attr('x', d =>\
+    \ x(d)).attr('y', H - 4).text(d => d3.timeFormat('%m-%d')(new Date(d * 1000)));\n\
+    \    svg.on('mousemove', ev => {\n      const [mx, my] = d3.pointer(ev);\n   \
+    \   const n = names.find(k => my >= y(k) && my < y(k) + y.step());\n      const\
+    \ t = ts.find(k => mx >= x(k) && mx < x(k) + x.step());\n      if (!n || t ==\
+    \ null) { tip.style.display = 'none'; return; }\n      showTip(el, tip, ev, tipf(n,\
+    \ t, idx.get(n + '|' + t)));\n    }).on('mouseleave', () => tip.style.display\
+    \ = 'none');\n  };\n\n  dash.draw('alert-strip', el => {\n    if (fail(el, ['alert_history',\
+    \ 'alert_chronic'])) return;\n    const rows = dash.data('alert_history').data.map(r\
+    \ => ({name: r.alertname, t: r.t, v: r.v}));\n    const ch = dash.data('alert_chronic').data,\
+    \ by = new Map(ch.map(r => [r.alertname, r]));\n    const names = ch.map(r =>\
+    \ r.alertname);\n    if (!names.length) { el.replaceChildren(); const p = document.createElement('p');\
+    \ p.className = 'note'; p.textContent = '7 \u5929\u5185\u6CA1\u6709\u544A\u8B66\
+    \u54CD\u8FC7\u3002'; el.append(p); return; }\n    const mx = d3.max(rows, r =>\
+    \ r.v) || 1;\n    const c = d3.scaleSequentialLog([1, Math.max(2, mx)], d3.interpolateOrRd);\n\
+    \    strip(el, rows, names, v => v ? c(Math.max(1, v)) : 'var(--cds-chart-grid)',\
+    \ n => Math.round(by.get(n).share * 100) + '%',\n      (n, t, r) => [n, tfmt(new\
+    \ Date(t * 1000)), (r ? r.v : 0) + ' \u6761\u5B9E\u4F8B\u5728\u54CD', '7 \u5929\
+    \u4EAE\u7740 ' + Math.round(by.get(n).share * 100) + '% \xB7 ' + by.get(n).kind],\
+    \ '7 \u5929\u544A\u8B66\u70ED\u5EA6\u6761');\n  });\n\n  dash.draw('alert-ins',\
+    \ el => {\n    el.replaceChildren();\n    if (!ok('alert_chronic')) return;\n\
+    \    const ch = dash.data('alert_chronic').data;\n    const li = s => { const\
+    \ l = document.createElement('li'); l.textContent = s; el.append(l); };\n    const\
+    \ on = ch.filter(r => r.kind === '\u5E38\u4EAE'), fl = ch.filter(r => r.kind ===\
+    \ '\u6296\u52A8'), ev = ch.filter(r => r.kind === '\u4E8B\u4EF6');\n    if (ch.length)\
+    \ li(`${ch.length} \u6761\u544A\u8B66\u89C4\u5219 7 \u5929\u5185\u54CD\u8FC7\uFF0C\
+    \u5176\u4E2D ${on.length} \u6761\u51E0\u4E4E\u4ECE\u4E0D\u7184\u706D\uFF08\u2265\
+    90% \u7684\u65F6\u95F4\u4EAE\u7740\uFF09\uFF1A${on.slice(0, 5).map(r => r.alertname).join('\u3001\
+    ')}${on.length > 5 ? ' \u7B49' : ''}\u3002\u5B83\u4EEC\u8981\u4E48\u4FEE\u6389\
+    \u6839\u56E0\uFF0C\u8981\u4E48\u6539\u6210\u770B\u677F\u6307\u6807\uFF0C\u4E0D\
+    \u8BE5\u7EE7\u7EED\u5360\u7528\u544A\u8B66\u901A\u9053\u3002`);\n    if (fl.length)\
+    \ li(`${fl.length} \u6761\u5728\u53CD\u590D\u4EAE\u706D\uFF08\u7FFB\u8F6C \u2265\
+    12 \u6B21\uFF09\uFF1A${fl.map(r => `${r.alertname}\uFF08${r.flips} \u6B21\uFF09\
+    `).join('\u3001')}\u3002\u8FD9\u7C7B\u6700\u9002\u5408\u52A0 for \u65F6\u957F\u6216\
+    \u6EDE\u56DE\u9608\u503C\u3002`);\n    if (ev.length) li(`\u771F\u6B63\u50CF\"\
+    \u4E8B\u4EF6\"\u7684\u53EA\u6709 ${ev.length} \u6761\uFF1A${ev.slice(0, 6).map(r\
+    \ => r.alertname).join('\u3001')}\u3002`);\n  });\n\n  dash.draw('node-strip',\
+    \ el => {\n    if (fail(el, ['node_ready', 'node_avail'])) return;\n    const\
+    \ av = dash.data('node_avail').data, by = new Map(av.map(r => [r.node, r]));\n\
+    \    const rows = dash.data('node_ready').data.map(r => ({name: r.node, t: r.t,\
+    \ v: r.v}));\n    strip(el, rows, av.map(r => r.node), v => v == null ? 'var(--cds-chart-grid)'\
+    \ : v >= 1 ? 'var(--cds-chart-muted)' : 'var(--cds-chart-status-critical)',\n\
+    \      n => (by.get(n).avail * 100).toFixed(0) + '%',\n      (n, t, r) => [n,\
+    \ tfmt(new Date(t * 1000)), r ? (r.v >= 1 ? 'Ready' : 'NotReady') : '\u65E0\u6570\
+    \u636E', `7 \u5929\u53EF\u7528 ${(by.get(n).avail * 100).toFixed(1)}% \xB7 \u7FFB\
+    \u8F6C ${by.get(n).flips} \u6B21`], '\u8282\u70B9 7 \u5929 Ready \u72B6\u6001\
+    ');\n  });\n\n  const bars = (el, items, max, color) => {\n    el.replaceChildren(...items.map(it\
+    \ => {\n      const row = document.createElement('div'); row.className = 'bar';\n\
+    \      const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent\
+    \ = it.label; nm.title = it.label;\n      if (it.sub) { const s = document.createElement('div');\
+    \ s.className = 'muted'; s.textContent = it.sub; s.style.fontSize = '11px'; nm.append(s);\
+    \ }\n      const tr = document.createElement('div'); tr.className = 'tr';\n  \
+    \    const fl = document.createElement('div'); fl.className = 'fl'; fl.style.width\
+    \ = (100 * it.v / (max || 1)) + '%'; fl.style.background = color(it);\n      tr.append(fl);\n\
+    \      const vl = document.createElement('div'); vl.className = 'vl'; vl.textContent\
+    \ = it.text;\n      for (const k in it.mark) vl.dataset[k] = it.mark[k];\n   \
+    \   row.append(nm, tr, vl); return row;\n    }));\n  };\n\n  dash.draw('pressure',\
+    \ el => {\n    if (fail(el, ['pressure_named'])) return;\n    const rs = dash.data('pressure_named').data;\n\
+    \    bars(el, rs.map((r, i) => ({label: r.node || r.entity, sub: r.node ? r.entity\
+    \ : '', v: r.v, text: r.v.toFixed(2),\n      mark: {source: 'pressure_named',\
+    \ field: 'v', row: String(i)}})), 1,\n      it => it.v >= 0.6 ? 'var(--cds-chart-status-critical)'\
+    \ : it.v >= 0.3 ? 'var(--color-warn)' : dash.colors[0]);\n  });\n\n  dash.draw('restarts',\
+    \ el => {\n    if (fail(el, ['restarts_top'])) return;\n    const rs = dash.data('restarts_top').data.slice().sort((a,\
+    \ b) => b.v - a.v);\n    const mx = d3.max(rs, r => r.v);\n    bars(el, rs.map((r,\
+    \ i) => ({label: r.exported_pod || '?', sub: r.exported_namespace, v: r.v, text:\
+    \ fmt(Math.round(r.v)),\n      mark: {source: 'restarts_top', field: 'v', where:\
+    \ 'exported_pod=' + encodeURIComponent(r.exported_pod || '')}})), mx,\n      it\
+    \ => it.v >= 72 ? 'var(--cds-chart-status-critical)' : dash.colors[0]);\n  });\n\
+    \n  dash.draw('targets', el => {\n    if (fail(el, ['target_health'])) return;\n\
+    \    const rs = dash.data('target_health').data;\n    if (!rs.length) { el.replaceChildren();\
+    \ const p = document.createElement('p'); p.className = 'note'; p.textContent =\
+    \ '\u6240\u6709\u6293\u53D6\u76EE\u6807\u90FD\u5728\u7EBF\u3002'; el.append(p);\
+    \ return; }\n    bars(el, rs.map(r => ({label: r.job, sub: `${r.up} / ${r.total}\
+    \ \u5728\u7EBF`, v: r.down, text: fmt(r.down),\n      mark: {source: 'target_health',\
+    \ field: 'down', where: 'job=' + encodeURIComponent(r.job)}})), d3.max(rs, r =>\
+    \ r.total),\n      it => 'var(--cds-chart-status-critical)');\n  });\n\n  const\
+    \ lines = (el, rows, key, title, yfmt) => {\n    el.replaceChildren();\n    const\
+    \ W = el.clientWidth, H = 260, m = {t: 10, r: 110, b: 24, l: 40};\n    const g\
+    \ = d3.group(rows, r => r[key]);\n    const names = [...g.keys()].sort((a, b)\
+    \ => d3.mean(g.get(b), r => r.v) - d3.mean(g.get(a), r => r.v));\n    const x\
+    \ = d3.scaleTime().domain(d3.extent(rows, r => new Date(r.t * 1000))).range([m.l,\
+    \ W - m.r]);\n    const y = d3.scaleLinear().domain([0, d3.max(rows, r => r.v)\
+    \ || 1]).nice().range([H - m.b, m.t]);\n    const svg = d3.select(el).append('svg').attr('height',\
+    \ H).attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', title);\n\
+    \    svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(2,\
+    \ Math.floor(W / 110))).tickFormat(d3.timeFormat('%H:%M'))).call(a => a.select('.domain').style('stroke',\
+    \ 'var(--cds-chart-axis)'));\n    svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(yfmt)).call(a\
+    \ => a.select('.domain').remove()).call(a => a.selectAll('line').style('stroke',\
+    \ 'var(--cds-chart-grid)'));\n    const col = n => dash.colors[names.indexOf(n)\
+    \ % dash.colors.length];\n    const ln = d3.line().defined(r => r.v != null).x(r\
+    \ => x(new Date(r.t * 1000))).y(r => y(r.v));\n    const paths = svg.append('g').selectAll('path').data(names).join('path').attr('d',\
+    \ n => ln(g.get(n).slice().sort((a, b) => a.t - b.t)))\n      .style('fill', 'none').style('stroke',\
+    \ col).style('stroke-width', 1.6);\n    // end labels, nudged apart\n    const\
+    \ ends = names.map(n => { const a = g.get(n).slice().sort((p, q) => p.t - q.t);\
+    \ const l = a[a.length - 1]; return {n, y: y(l.v)}; }).sort((a, b) => a.y - b.y);\n\
+    \    for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 13)\
+    \ ends[i].y = ends[i - 1].y + 13;\n    svg.append('g').selectAll('text').data(ends).join('text').attr('x',\
+    \ W - m.r + 6).attr('y', d => d.y + 4).text(d => d.n.length > 16 ? d.n.slice(0,\
+    \ 15) + '\u2026' : d.n).style('fill', d => col(d.n));\n    const tip = tipOf(el);\n\
+    \    svg.on('mousemove', ev => {\n      const [mx] = d3.pointer(ev); const t =\
+    \ x.invert(mx) / 1000;\n      const vals = names.map(n => { const a = g.get(n);\
+    \ let best = a[0]; for (const r of a) if (Math.abs(r.t - t) < Math.abs(best.t\
+    \ - t)) best = r; return [n, best]; });\n      showTip(el, tip, ev, [tfmt(new\
+    \ Date(vals[0][1].t * 1000)), ...vals.sort((a, b) => b[1].v - a[1].v).slice(0,\
+    \ 8).map(([n, r]) => `${n}: ${yfmt(r.v)}`)]);\n    }).on('mouseleave', () => tip.style.display\
+    \ = 'none');\n  };\n\n  dash.draw('cpu-lines', el => {\n    if (fail(el, ['node_cpu']))\
+    \ return;\n    lines(el, dash.data('node_cpu').data.filter(r => r.node), 'node',\
+    \ '\u5404\u8282\u70B9 3 \u5929 CPU \u4F7F\u7528\u7387', d3.format('.0%'));\n \
+    \ });\n  dash.draw('ns-lines', el => {\n    if (fail(el, ['ns_cpu', 'ns_change']))\
+    \ return;\n    const keep = new Set(dash.data('ns_change').data.slice(0, 6).map(r\
+    \ => r.name));\n    lines(el, dash.data('ns_cpu').data.filter(r => keep.has(r.namespace)),\
+    \ 'namespace', '\u8DF3\u53D8\u68C0\u9A8C\u6392\u540D\u524D 6 \u7684\u547D\u540D\
+    \u7A7A\u95F4 3 \u5929 CPU \u6838\u6570', d3.format('.1f'));\n    const svg = el.querySelector('svg');\
+    \ if (!svg) return;\n    const W = el.clientWidth, x = d3.scaleTime().domain(d3.extent(dash.data('ns_cpu').data.filter(r\
+    \ => keep.has(r.namespace)), r => new Date(r.t * 1000))).range([40, W - 110]);\n\
+    \    const ok1 = dash.data('ns_change').data.filter(r => r.level >= 1);\n    d3.select(svg).append('g').selectAll('line').data(ok1).join('line').attr('x1',\
+    \ r => x(new Date(r.t * 1000))).attr('x2', r => x(new Date(r.t * 1000))).attr('y1',\
+    \ 10).attr('y2', 236)\n      .style('stroke', 'var(--cds-chart-reference)').style('stroke-dasharray',\
+    \ '4 3');\n    d3.select(svg).append('g').selectAll('text').data(ok1).join('text').attr('x',\
+    \ r => x(new Date(r.t * 1000)) + 4).attr('y', (r, i) => 22 + i * 14).text(r =>\
+    \ `${r.name} \u8DF3\u53D8\uFF08${r.label.slice(0, 2)}\uFF09`);\n  });\n\n  const\
+    \ LV = ['var(--cds-chart-grid)', 'color-mix(in srgb, var(--color-warn) 55%, transparent)',\
+    \ 'var(--color-warn)', 'var(--color-bad)', 'var(--color-bad)'];\n  dash.draw('cpu-corr',\
+    \ el => {\n    if (fail(el, ['cpu_verify'])) return;\n    el.replaceChildren();\n\
+    \    const rs = dash.data('cpu_verify').data; if (!rs.length) { const p = document.createElement('p');\
+    \ p.className = 'note'; p.textContent = '\u53EF\u5BF9\u9F50\u7684\u8282\u70B9\u4E0D\
+    \u8DB3\uFF0C\u6CA1\u6CD5\u505A\u68C0\u9A8C\u3002'; el.append(p); return; }\n \
+    \   const ns = [...new Set(rs.flatMap(r => [r.a, r.b]))].sort(), cell = new Map();\n\
+    \    for (const r of rs) { cell.set(r.a + '|' + r.b, r); cell.set(r.b + '|' +\
+    \ r.a, r); }\n    const W = el.clientWidth, lw = 90, top = 70, s = Math.max(26,\
+    \ Math.min(60, (W - lw) / Math.max(1, ns.length))), H = top + s * ns.length +\
+    \ 4;\n    const svg = d3.select(el).append('svg').attr('height', H).attr('viewBox',\
+    \ `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', '\u8282\u70B9 CPU \u76F8\
+    \u5173\u7684\u8BC1\u636E\u7B49\u7EA7\u77E9\u9635');\n    const cells = []; ns.forEach((a,\
+    \ i) => ns.forEach((b, j) => cells.push({a, b, i, j, r: cell.get(a + '|' + b)})));\n\
+    \    svg.append('g').selectAll('rect').data(cells).join('rect').attr('x', d =>\
+    \ lw + d.j * s).attr('y', d => top + d.i * s).attr('width', s - 2).attr('height',\
+    \ s - 2).attr('rx', 2)\n      .style('fill', d => d.i === d.j ? 'none' : LV[d.r\
+    \ ? d.r.level : 0]).style('stroke', d => d.i === d.j ? 'var(--cds-chart-grid)'\
+    \ : 'none');\n    svg.append('g').selectAll('text').data(cells.filter(d => d.r)).join('text').attr('x',\
+    \ d => lw + d.j * s + s / 2 - 1).attr('y', d => top + d.i * s + s / 2 + 3).attr('text-anchor',\
+    \ 'middle')\n      .text(d => d.r.r.toFixed(2)).style('font-size', s < 36 ? '10px'\
+    \ : '12px').style('fill', 'var(--color-fg)');\n    svg.append('g').selectAll('text').data(ns).join('text').attr('x',\
+    \ lw - 6).attr('y', (n, i) => top + i * s + s / 2 + 3).attr('text-anchor', 'end').text(n\
+    \ => n);\n    svg.append('g').selectAll('text').data(ns).join('text').attr('transform',\
+    \ (n, i) => `translate(${lw + i * s + s / 2},${top - 6}) rotate(-40)`).text(n\
+    \ => n);\n    const tip = tipOf(el);\n    svg.on('mousemove', ev => {\n      const\
+    \ [mx, my] = d3.pointer(ev), j = Math.floor((mx - lw) / s), i = Math.floor((my\
+    \ - top) / s);\n      const r = i >= 0 && j >= 0 && i < ns.length && j < ns.length\
+    \ && i !== j ? cell.get(ns[i] + '|' + ns[j]) : null;\n      if (!r) { tip.style.display\
+    \ = 'none'; return; }\n      showTip(el, tip, ev, [`${r.a} \xD7 ${r.b}`, `${r.label}`,\
+    \ `r=${r.r}\uFF08\u6EDE\u540E ${r.lag} \u6B65\uFF09\uFF0Cq=${r.q < 0.001 ? '<0.001'\
+    \ : r.q}`, `\u6709\u6548\u6837\u672C ${r.n_eff} / ${r.n}`, `\u524D\u540E\u534A\
+    \u6BB5 r\uFF1A${r.half1} / ${r.half2}`, r.r_controlled == null ? '' : `\u63A7\u5236\
+    \u5171\u6A21\u540E r=${r.r_controlled}`, `\u5361\u5728\uFF1A${r.blocked_reason\
+    \ || '\u2014'}`].filter(Boolean));\n    }).on('mouseleave', () => tip.style.display\
+    \ = 'none');\n  });\n\n  dash.draw('cpu-ins', el => {\n    el.replaceChildren();\n\
+    \    if (!ok('cpu_verify')) return;\n    const rs = dash.data('cpu_verify').data,\
+    \ li = s => { const l = document.createElement('li'); l.textContent = s; el.append(l);\
+    \ };\n    const by = {}; for (const r of rs) (by[r.blocked_by && r.level < 2 ?\
+    \ r.blocked_by : 'L' + r.level] = by[r.blocked_by && r.level < 2 ? r.blocked_by\
+    \ : 'L' + r.level] || []).push(r);\n    const l2 = rs.filter(r => r.level >= 2),\
+    \ raw = rs.filter(r => Math.abs(r.r) >= 0.3);\n    li(`${rs.length} \u5BF9\u8282\
+    \u70B9\u91CC\uFF0C\u539F\u59CB\u76F8\u5173 |r|\u22650.3 \u7684\u6709 ${raw.length}\
+    \ \u5BF9\uFF1B\u8FC7\u4E86\u66FF\u4EE3\u68C0\u9A8C\u548C BH \u7684\u6709 ${rs.filter(r\
+    \ => r.level >= 1).length} \u5BF9\uFF1B\u80FD\u590D\u73B0\u3001\u4E5F\u4E0D\u662F\
+    \u5171\u540C\u9A71\u52A8\u7684\uFF08L2\uFF09\u6709 ${l2.length} \u5BF9${l2.length\
+    \ ? '\uFF1A' + l2.map(r => `${r.a}\u2013${r.b}`).join('\u3001') : ''}\u3002`);\n\
+    \    for (const k of Object.keys(by).filter(k => !k.startsWith('L'))) li(`${by[k].length}\
+    \ \u5BF9\u5361\u5728\"${window.sirenVerify.BLOCK[k]}\"\u3002`);\n  });\n\n  dash.draw('ns-table',\
+    \ el => {\n    el.replaceChildren();\n    if (!ok('ns_change')) return;\n    for\
+    \ (const r of dash.data('ns_change').data.slice(0, 10)) {\n      const tr = document.createElement('tr');\n\
+    \      [r.name, r.at, r.before.toFixed(2), r.after.toFixed(2), r.q < 0.001 ? '<0.001'\
+    \ : String(r.q), r.label, r.culprits || '\u2014'].forEach((t, i) => {\n      \
+    \  const td = document.createElement('td'); if (i >= 2 && i <= 4) td.className\
+    \ = 'n'; td.textContent = t;\n        if (i === 5) { td.style.color = r.level\
+    \ >= 1 ? 'var(--color-fg)' : 'var(--color-fg-muted)'; if (r.blocked_reason &&\
+    \ r.level < 1) td.title = r.blocked_reason; }\n        tr.append(td);\n      });\n\
+    \      el.append(tr);\n    }\n  });\n\n  dash.draw('t-sum', el => {\n    if (!ok('triage'))\
+    \ { el.textContent = '\u2014'; return; }\n    const rs = dash.data('triage').data,\
+    \ n = a => rs.filter(r => r.action === a).length;\n    el.textContent = `\u53EB\
+    \u4EBA ${n('\u53EB\u4EBA')} \u4EF6\uFF0C\u5DE5\u5355 ${n('\u5DE5\u5355')} \u4EF6\
+    \uFF0C\u5EFA\u8BAE\u964D\u7EA7\u7684\u544A\u8B66 ${n('\u964D\u7EA7\u4E3A\u770B\
+    \u677F')} \u6761`;\n  });\n\n  dash.draw('triage', el => {\n    el.replaceChildren();\n\
+    \    if (!ok('triage')) return;\n    for (const r of dash.data('triage').data)\
+    \ {\n      const tr = document.createElement('tr'); tr.dataset.key = r.id;\n \
+    \     [r.action, r.owner, r.title, r.evidence, r.why].forEach((t, i) => {\n  \
+    \      const td = document.createElement('td'); td.textContent = t;\n        if\
+    \ (i === 0) { td.style.fontWeight = '600'; td.style.whiteSpace = 'nowrap'; td.className\
+    \ = r.action === '\u53EB\u4EBA' ? 'bad' : r.action === '\u5DE5\u5355' ? 'warn'\
+    \ : 'muted'; }\n        if (i === 3) td.style.whiteSpace = 'nowrap';\n       \
+    \ tr.append(td);\n      });\n      el.append(tr);\n    }\n  });\n}\n</script>\n\
+    \n</div>\n</body>\n</html>\n"
 kind: ConfigMap
 metadata:
   labels:

@@ -12,6 +12,8 @@ configMapGenerator:
     files:
       - ops-lens/ops_lens.py
       - ops-lens/index.html
+      - ops-lens/siren.html
+      - ops-lens/siren-verify.js
       - ops-lens/lightweight-charts.standalone.production.js
       - ops-lens/LICENSE.lightweight-charts
 patches:

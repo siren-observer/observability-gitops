@@ -5,6 +5,7 @@ Serves three surfaces from one process, standard library only:
   * POST /mcp      MCP (streamable HTTP, JSON responses) tools for agents
   * GET  /api/...  the same tools as JSON for the browser page
   * GET  /         a chart page (Lightweight Charts by TradingView)
+  * GET  /siren    the Siren triage page, built on the fixed get_panel queries
 and a CLI:  python3 ops_lens.py call <tool> '<json arguments>'
 
 When OPS_LENS_OAUTH_CLIENT_ID is set, /mcp and /api require a Re8ch OAuth
@@ -30,7 +31,7 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 DATASOURCES = {
     "raw": os.environ.get("OPS_LENS_RAW_URL",
                           "http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus"),
@@ -1175,6 +1176,63 @@ def tool_get_sensing(args):
     return {"last_run": iso(_SENSE["last_run"]) if _SENSE["last_run"] else None, "error": _SENSE["error"],
             "threshold": 1.0, "severe": 2.0, "entities": rows}
 
+# ---------------------------------------------------------- Siren triage page
+# The /siren page reads only these named queries; it never sends PromQL.
+_RST = "kube_pod_container_status_restarts_total"
+_WL = ('label_replace(rate(container_cpu_usage_seconds_total{container!=""}[10m]), '
+       '"workload", "$1", "pod", "(.+?)(-[a-z0-9]{8,10})?-[a-z0-9]{5}$")')
+PANELS = {
+    "targets": ("raw", 'label_replace(count by (job) (up), "k", "total", "", "") or '
+                       'label_replace(sum by (job) (up), "k", "up", "", "")', None, None),
+    "alerts_now": ("analytics", 'count by (alertname, severity, owner) (ALERTS{alertstate="firing"})', None, None),
+    "alert_history": ("analytics", 'count by (alertname) (ALERTS{alertstate="firing"})', 7 * 86400, 3600),
+    "node_ready": ("raw", 'sum by (node) (kube_node_status_condition{condition="Ready",status="true"})', 7 * 86400, 3600),
+    "node_cpu": ("raw", '1 - avg by (instance, node) (rate(node_cpu_seconds_total{mode="idle"}[5m]))', 3 * 86400, 600),
+    "ns_cpu": ("raw", 'sum by (namespace) (rate(container_cpu_usage_seconds_total{container!=""}[10m]))', 3 * 86400, 1800),
+    "workload_cpu": ("raw", 'sum by (namespace, workload) (%s) > 0.05' % _WL, 3 * 86400, 1800),
+    "cadvisor_up": ("raw", 'sum(up{job="observability-system/kubelet-cadvisor"})', 3 * 86400, 1800),
+    "restarts_top": ("raw", 'topk(12, sum by (exported_namespace, exported_pod) (increase(%s[24h])))' % _RST, None, None),
+    "restarts_sum": ("raw", 'label_replace(sum(increase(%s[24h])), "k", "restarts", "", "") or '
+                            'label_replace(count(sum by (exported_namespace, exported_pod) (increase(%s[24h])) > 20), '
+                            '"k", "looping", "", "")' % (_RST, _RST), None, None),
+    "pressure": ("raw", 'max by (entity) (siren_entity_pressure)', None, None),
+}
+
+
+def prom_instant(expr, ds="raw"):
+    base = DATASOURCES[ds]
+    params = [("query", expr)]
+    filters = getattr(_REQ, "filters", None)
+    if filters is not None:
+        params += [("extra_filters[]", f) for f in filters]
+    req = urllib.request.Request(base.rstrip("/") + "/api/v1/query?" + urllib.parse.urlencode(params),
+                                 headers={"User-Agent": "re8ch-ops-lens/" + VERSION})
+    try:
+        with urllib.request.urlopen(req, timeout=QUERY_TIMEOUT) as r:
+            body = json.load(r)
+    except urllib.error.HTTPError as e:
+        raise ToolError("query failed (%s): %s" % (e.code, e.read()[:400].decode("utf-8", "replace")))
+    except OSError as e:
+        raise ToolError("datasource %s unreachable: %s" % (ds, e))
+    if body.get("status") != "success":
+        raise ToolError("query error: %s" % body.get("error"))
+    return body["data"]["result"][:MAX_SERIES]
+
+
+def tool_get_panel(args):
+    """One named Siren panel query, in Prometheus result shape: [{metric, value}] or [{metric, values}]."""
+    pid = req(args, "id")
+    if pid not in PANELS:
+        raise ToolError("unknown panel %r; use one of %s" % (pid, ", ".join(sorted(PANELS))))
+    ds, expr, span, step = PANELS[pid]
+    if span is None:
+        data = prom_instant(expr, ds)
+    else:
+        end = time.time()
+        data = [{"metric": r["labels"], "values": [[t, str(v)] for t, v in r["points"]]}
+                for r in prom_range(expr, end - span, end, step, ds)]
+    return {"panel": pid, "datasource": ds, "query": expr, "data": data}
+
 
 TOOLS = {
     "get_series_summary": (tool_get_series_summary, "Describe one metric series: distribution stats, trend (Theil-Sen, Mann-Kendall), level shifts, robust anomalies, gaps and daily autocorrelation.",
@@ -1198,6 +1256,8 @@ TOOLS = {
                                     "low": {"type": "number"}, "high": {"type": "number"}, "for": {"type": "string"},
                                     "name": {"type": "string"}, "severity": {"type": "string"}, "summary": {"type": "string"},
                                     "merge_gap": {"type": "string", "description": "firings closer than this count as one incident (default max(for, 30m))"}}, ["expr", "mode"])),
+    "get_panel": (tool_get_panel, "One of the fixed read-only queries behind the /siren triage page, by id: " + ", ".join(sorted(PANELS)) + ".",
+                  schema({"id": {"type": "string", "enum": sorted(PANELS)}}, ["id"])),
     "get_sensing": (tool_get_sensing, "Siren sensing: current calibrated pressure, fingerprint (most deviant signals) and per-signal deviation for every node. Pressure > 1 pages as warning, > 2 as critical.",
                     schema({}, [])),
 }
@@ -1401,6 +1461,8 @@ class Handler(BaseHTTPRequestHandler):
             except ToolError as e:
                 return self._send(400, {"error": str(e)})
         files = {"/": ("index.html", "text/html; charset=utf-8"),
+                 "/siren": ("siren.html", "text/html; charset=utf-8"),
+                 "/siren-verify.js": ("siren-verify.js", "application/javascript"),
                  "/lwc.js": ("lightweight-charts.standalone.production.js", "application/javascript")}
         if path.path in files:
             fn, ct = files[path.path]
