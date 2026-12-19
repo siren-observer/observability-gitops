@@ -5491,7 +5491,7 @@ spec:
   - interval: 30s
     metricRelabelConfigs:
     - action: keep
-      regex: advanced_fabric_(measurement_state|observable|structural_evidence_coverage|tracking_ready)
+      regex: advanced_fabric_(measurement_state|observable|structural_evidence_coverage|tracking_ready|datapath_(up|observed_timestamp_seconds)|cilium_(drop_count_total|forward_count_total|endpoint_regenerations_total|errors_warnings_total|endpoint_state|controllers_failing)|hubble_(drop_total|flows_processed_total|lost_events_total))
       sourceLabels:
       - __name__
     port: metrics
