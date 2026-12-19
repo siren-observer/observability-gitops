@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Siren 值班分诊 · ops-lens</title>
+<style>
+:root{color-scheme:light dark;
+--color-fg:light-dark(#15171c,#e8e9ec);--color-fg-muted:light-dark(#5d6270,#9da2ad);--color-bg:light-dark(#f6f6f4,#121316);
+--color-panel:light-dark(#ffffff,#1b1d22);--color-border-line:light-dark(#e2e2de,#2c2f36);
+--color-ok:light-dark(#1f7a4a,#4cc38a);--color-warn:light-dark(#b45309,#f0a43a);--color-bad:light-dark(#c0262d,#ff6b6b);
+--font-anthropic-sans:system-ui,-apple-system,"PingFang SC","Noto Sans SC",sans-serif;--font-anthropic-serif:Georgia,"Songti SC","Noto Serif SC",serif;
+--cds-font-size-caption:13px;--cds-font-size-heading:19px;--cds-font-weight-medium:600;
+--cds-gap-sm:8px;--cds-gap-md:14px;--cds-gap-lg:22px;--cds-pad-lg:18px;--cds-radius:10px;
+--cds-chart-grid:light-dark(#ececea,#262930);--cds-chart-axis:light-dark(#c9c9c4,#3a3e47);--cds-chart-muted:light-dark(#c8ccd4,#3d4350);
+--cds-chart-status-critical:light-dark(#d1343b,#ff5c5c);--cds-chart-reference:light-dark(#7d8290,#8b909b);--cds-text-secondary:light-dark(#5d6270,#9da2ad);
+--cds-surface-popover:light-dark(#fff,#23262c);--cds-border:light-dark(#d9d9d4,#363a42);--cds-shadow-popover:0 6px 20px rgba(0,0,0,.18)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--color-bg);color:var(--color-fg);font:16px/1.55 var(--font-anthropic-sans);overflow-x:clip}
+#dash-root{max-width:1240px;margin:0 auto;padding:20px 16px 48px}
+.bar-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;font-size:13px;color:var(--color-fg-muted);margin-bottom:14px}
+.bar-top button{font:inherit;padding:8px 14px;min-height:40px;border-radius:8px;border:1px solid var(--color-border-line);background:var(--color-panel);color:var(--color-fg);cursor:pointer}
+.bar-top a{color:inherit}
+.dash-skeleton{color:transparent!important;background:var(--cds-chart-grid);border-radius:4px}
+@media(max-width:600px){.ob table{font-size:13px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js" integrity="sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i" crossorigin="anonymous"></script>
+<script>
+// Minimal stand-in for the dashboard runtime the page was written against:
+// named datasets come from api/get_panel, calcs and drawings rerun when data lands.
+window.dash = (() => {
+  const loaders = {}, calcs = {}, draws = {}, state = {};
+  const colors = ['#3b6fd8', '#d8573b', '#2f9e6e', '#9b59b6', '#c49a1c', '#1aa3b8', '#e0679a', '#6b7280'];
+  const get = id => state[id] || {status: 'loading', data: []};
+  const login = () => { location.href = 'login?next=' + encodeURIComponent(location.pathname); };
+  function settle() {
+    for (let pass = 0; pass < 6; pass++) for (const [id, c] of Object.entries(calcs)) {
+      const ins = c.inputs.map(get), st = ins.some(i => i.status === 'error') ? 'error' : ins.every(i => i.status === 'ok') ? 'ok' : 'loading';
+      if (st !== 'ok') { state[id] = {status: st, data: []}; continue; }
+      try { state[id] = {status: 'ok', data: c.fn(...ins.map(i => i.data))}; } catch (e) { console.error(id, e); state[id] = {status: 'error', data: [], message: String(e)}; }
+    }
+    for (const [name, fn] of Object.entries(draws)) document.querySelectorAll(`[data-draw="${name}"]`).forEach(el => { try { fn(el); } catch (e) { console.error(name, e); } });
+  }
+  async function load(id) {
+    try {
+      const r = await fetch('api/get_panel?id=' + encodeURIComponent(id), {credentials: 'same-origin'});
+      if (r.status === 401) return login();
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || r.status);
+      state[id] = {status: 'ok', data: await loaders[id].fn({answer: j})};
+    } catch (e) { state[id] = {status: 'error', data: [], message: String(e)}; }
+    settle();
+  }
+  async function refresh() {
+    const ids = Object.keys(loaders);
+    await Promise.all(ids.map(load));
+    const t = document.getElementById('refreshed');
+    if (t) t.textContent = new Date().toLocaleString();
+  }
+  let w = 0;
+  addEventListener('resize', () => { if (Math.abs(innerWidth - w) > 20) { w = innerWidth; settle(); } });
+  addEventListener('DOMContentLoaded', () => {
+    w = innerWidth; settle(); refresh(); setInterval(refresh, 5 * 60 * 1000);
+    const b = document.getElementById('refresh'); if (b) b.onclick = refresh;
+  });
+  return {colors, loader: (id, o) => loaders[id] = o, calc: (id, o) => calcs[id] = o, draw: (n, f) => draws[n] = f,
+          data: get, onData: () => {}, params: () => ({}), setParams() {}, refresh};
+})();
+</script>
+</head>
+<body>
+<div id="dash-root">
+<div class="bar-top"><span>ops-lens · Siren 值班分诊 · 实时数据，每 5 分钟刷新 · 上次刷新 <span id="refreshed">—</span></span><span><button id="refresh" type="button">现在刷新</button> <a href="./">ops-lens 图表</a> · <a href="logout">退出</a></span></div>
+<style>
+.ob{--gap:var(--cds-gap-lg);font-family:var(--font-anthropic-sans);color:var(--color-fg);max-width:1240px}
+.ob h1{font-family:var(--font-anthropic-serif);font-weight:400;font-size:clamp(28px,4vw,42px);line-height:1.08;margin:0 0 var(--cds-gap-sm)}
+.ob h2{font-size:var(--cds-font-size-heading);font-weight:var(--cds-font-weight-medium);margin:0 0 4px}
+.ob .lede{font-size:17px;max-width:70ch;margin:0 0 var(--gap);color:var(--color-fg)}
+.ob .muted,.ob .note{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+.ob .note{margin:4px 0 10px;max-width:72ch}
+.ob .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:var(--cds-gap-md);margin-bottom:var(--gap)}
+.ob .card{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-lg)}
+.ob .kpi .big{font-family:var(--font-anthropic-serif);font-size:38px;line-height:1.1;font-variant-numeric:tabular-nums}
+.ob .kpi .lab{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted)}
+.ob .bad{color:var(--color-bad)}.ob .warn{color:var(--color-warn)}.ob .ok{color:var(--color-ok)}
+.ob .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:var(--cds-gap-md);margin-bottom:var(--gap)}
+.ob section.card{margin-bottom:var(--gap)}
+.ob .chart{position:relative;min-height:220px;width:100%}
+.ob .chart.tall{min-height:240px}
+.ob .chart svg{display:block;width:100%;overflow:visible}
+.ob .chart text{fill:var(--cds-text-secondary);font-size:12px}
+.ob .tip{position:absolute;pointer-events:none;background:var(--cds-surface-popover);border:1px solid var(--cds-border);box-shadow:var(--cds-shadow-popover);border-radius:6px;padding:6px 8px;font-size:12px;white-space:nowrap;z-index:3;display:none}
+.ob .bars{display:grid;gap:6px}
+.ob .bar{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr) 4.5em;gap:8px;align-items:center;font-size:13px}
+.ob .bar .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ob .bar .tr{background:var(--cds-chart-grid);border-radius:3px;height:14px;overflow:hidden}
+.ob .bar .fl{height:100%;border-radius:3px}
+.ob .bar .vl{text-align:right;font-variant-numeric:tabular-nums}
+.ob .tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:9px;border:1px solid currentColor;margin-left:6px}
+.ob table{width:100%;border-collapse:collapse;font-size:13px}
+.ob th,.ob td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--color-border-line)}
+.ob td.n,.ob th.n{text-align:right;font-variant-numeric:tabular-nums}
+.ob .scroll{overflow-x:auto}
+.ob details{margin-top:var(--gap)}
+.ob ul.ins{margin:6px 0 0;padding-left:1.2em}
+.ob ul.ins li{margin:3px 0}
+.ob table.tri td{vertical-align:top}
+</style>
+
+<div class="ob">
+  <h1 id="title">Re8ch 集群：现在该叫谁、为什么</h1>
+  <p class="lede" id="lede">现在有 <b data-draw="s-down" data-source="kpi" data-field="targets_down" data-row="0" class="dash-skeleton">—</b> 个抓取目标掉线，<b data-draw="s-firing" data-source="kpi" data-field="firing" data-row="0" class="dash-skeleton">—</b> 条告警正在响；过去 24 小时容器重启了 <b data-draw="s-rst" data-source="kpi" data-field="restarts" data-row="0" class="dash-skeleton">—</b> 次。下面每个结论都先过一遍 siren_verify 的检验，标出证据等级，再按 Siren 的规则决定是叫人、开工单，还是把告警降级成看板。</p>
+
+  <div class="kpis">
+    <div class="card kpi" id="k-targets" data-embeddable><div class="lab">抓取目标掉线（此刻）</div><div class="big"><span data-draw="k-down" data-source="kpi" data-field="targets_down" data-row="0" class="dash-skeleton">—</span><span class="muted"> / </span><span class="muted" data-draw="k-tot" data-source="kpi" data-field="targets_total" data-row="0">—</span></div></div>
+    <div class="card kpi" id="k-alerts" data-embeddable><div class="lab">正在响的告警（其中 critical）</div><div class="big"><span data-draw="k-firing" data-source="kpi" data-field="firing" data-row="0" class="dash-skeleton">—</span><span class="muted"> · </span><span class="bad" data-draw="k-crit" data-source="kpi" data-field="critical" data-row="0">—</span></div></div>
+    <div class="card kpi" id="k-nodes" data-embeddable><div class="lab">7 天 Ready 不足 99% 的节点</div><div class="big"><span data-draw="k-flaky" data-source="kpi" data-field="flaky_nodes" data-row="0" class="dash-skeleton">—</span><span class="muted"> / </span><span class="muted" data-draw="k-nodes" data-source="kpi" data-field="nodes" data-row="0">—</span></div></div>
+    <div class="card kpi" id="k-restarts" data-embeddable><div class="lab">24 小时容器重启（循环中的 pod）</div><div class="big"><span data-draw="k-rst" data-source="kpi" data-field="restarts" data-row="0" class="dash-skeleton">—</span><span class="muted"> · </span><span class="warn" data-draw="k-loop" data-source="kpi" data-field="looping" data-row="0">—</span></div></div>
+  </div>
+
+
+  <section class="card" id="triage" data-embeddable>
+    <h2>值班分诊：<span data-draw="t-sum" data-source="triage">—</span></h2>
+    <p class="note">每一行是一个结论：叫谁（owner）、做什么、为什么，以及它的证据有多硬。"观测事实"是直接读到的计数或状态，不是推断；L0–L2 是 siren_verify 的证据等级。叫人的规则：平台命名空间（kube-system、observability-system、rook-ceph、cert-manager）里的容器每小时重启 3 次以上，或节点此刻 NotReady。其余开工单；常年亮着的告警建议降级为看板。</p>
+    <div class="scroll"><table class="tri" data-source="triage" data-row-key="id"><thead><tr><th data-field="action">处理</th><th data-field="owner">叫谁</th><th data-field="title">结论</th><th data-field="evidence">证据</th><th data-field="why">为什么</th></tr></thead><tbody data-draw="triage"></tbody></table></div>
+  </section>
+
+  <section class="card" id="change" data-embeddable>
+    <h2>负载跳变：哪些是真的，是谁干的</h2>
+    <p class="note">对每个命名空间 3 天的 CPU 找一个最可能的跳变点，用"去掉跳变后的残差做块自助"得到零分布（保留自相关），Gumbel 尾求 p，再对所有命名空间做 BH 校正得 q。还要求跳变持续到最近、前后两半各自复现，并且不能和同方向的 cAdvisor 在线目标数变化同时发生（目标少了 CPU 总和也会跟着掉，那是采集假象；这个集群的 cAdvisor 目标经常在 5 到 10 之间波动）。通过的跳变再拆到工作负载，看是谁贡献的。</p>
+    <div class="chart" data-draw="ns-lines" data-source="ns_cpu ns_change"></div>
+    <div class="scroll"><table data-source="ns_change" data-row-key="name"><thead><tr><th data-field="name">命名空间</th><th data-field="at">跳变时间</th><th class="n" data-field="before">之前（核）</th><th class="n" data-field="after">之后（核）</th><th class="n" data-field="q">q</th><th data-field="label">证据</th><th data-field="culprits">主要贡献者</th></tr></thead><tbody data-draw="ns-table"></tbody></table></div>
+  </section>
+
+  <section class="card" id="cpu" data-embeddable>
+    <h2>CPU 联动：哪些相关经得起检验</h2>
+    <p class="note">3 天、10 分钟粒度的节点 CPU，两两做 siren_verify 的 verify_batch：先差分、去掉日周期，±3 步滞后扫描取最强相关，用环移替代数据给出零分布（Gumbel 尾外推），BH 校正；然后截尾 1% 看是否靠尖峰撑着、前后两半各自复现、控制全集群第一主成分看是否只是共同驱动。格子颜色是证据等级，数字是相关系数；灰格没过 L1。页面不做条件 Granger 和干预检验，所以最高到 L2。</p>
+    <div class="grid2" style="margin:0">
+      <div class="chart" data-draw="cpu-lines" data-source="node_cpu"></div>
+      <div class="chart" data-draw="cpu-corr" data-source="cpu_verify"></div>
+    </div>
+    <ul class="ins" data-draw="cpu-ins" data-source="cpu_verify"></ul>
+  </section>
+  <section class="card" id="alerts" data-embeddable>
+    <h2>告警：一大半是"常亮灯"，不是信号</h2>
+    <p class="note">过去 7 天每小时有多少条实例在响。整行涂满的是一直亮着的告警，它们不再告诉值班的人任何新东西；一段一段亮的才是真正在变化的事。右边是这条告警亮着的时间占比。</p>
+    <div class="chart tall" data-draw="alert-strip" data-source="alert_history alert_chronic"></div>
+    <ul class="ins" data-draw="alert-ins" data-source="alert_chronic"></ul>
+  </section>
+
+  <div class="grid2">
+    <section class="card" id="nodes" data-embeddable>
+      <h2>节点：谁在反复掉线</h2>
+      <p class="note">7 天内每小时 Ready 的状态。红格是 NotReady。可用率越低、翻转次数越多，越像网络或宿主机问题而不是一次性故障。</p>
+      <div class="chart" data-draw="node-strip" data-source="node_ready node_avail"></div>
+    </section>
+    <section class="card" id="pressure" data-embeddable>
+      <h2>Siren 压力：谁最接近出事</h2>
+      <p class="note">ops-lens 把 12 个 node_exporter 信号合成一个 0–1 的压力分，越高越接近故障指纹。没有节点名的条目是集群外或没有打 node 标签的 exporter。</p>
+      <div class="bars" data-draw="pressure" data-source="pressure_named"></div>
+    </section>
+  </div>
+
+  <div class="grid2">
+    <section class="card" id="crash" data-embeddable>
+      <h2>崩溃循环：重启最多的容器</h2>
+      <p class="note">24 小时重启次数。每小时 3 次以上基本就是 CrashLoopBackOff 的节奏。</p>
+      <div class="bars" data-draw="restarts" data-source="restarts_top"></div>
+    </section>
+    <section class="card" id="targets" data-embeddable>
+      <h2>采集覆盖：哪些 job 有目标掉线</h2>
+      <p class="note">掉线的抓取目标意味着那一块完全看不见：上面所有结论都不包括它们。</p>
+      <div class="bars" data-draw="targets" data-source="target_health"></div>
+    </section>
+  </div>
+
+  <details>
+    <summary>这些数字和证据等级怎么来的</summary>
+    <p class="note">全部由 ops-lens 在集群内实时查询 VictoriaMetrics（vmselect 原始指标和 vmsingle analytics），页面只能按名字取 get_panel 里固定的 11 条只读查询，并且受你所在组织的数据范围限制。告警历史读的是 vmalert 写进 analytics 的 ALERTS 序列；容器重启来自 kube-state-metrics，pod 名在 exported_pod 标签里；节点名来自 node_cpu_seconds_total 上的 node 标签，没有这个标签的 exporter 只显示 IP。</p>
+    <p class="note">证据等级沿用 siren_verify（observability-gitops analysis/siren_verify）：L0 巧合候选，只有原始系数；L1 稳健关联，替代检验 + BH 校正后显著、差分后仍成立、不靠尖峰；L2 可复现关联，前后两半各自复现，且控制共模或采集元指标后不消失；L3 有方向的预测关系，需要条件 Granger 与拓扑一致；L4 干预验证，需要变更或注入后的响应。页面里的检验是这套 Python 库的 JavaScript 移植，替代次数较少（相关 99 次、变点 199 次），随机种子固定，所以同一份数据每次结果一样。和原库有一处不同：控制第一主成分后相关系数变号，也算作共模。</p>
+  </details>
+</div>
+
+<script src="siren-verify.js"></script>
+<script>
+{
+  const load = async ({answer}) => {
+    const a = typeof answer === 'string' ? JSON.parse(answer) : answer;
+    if (a && a.error) throw new Error(String(a.error.message || a.error));
+    const rows = [];
+    for (const s of (a && a.data) || []) {
+      const m = Object.assign({}, s.metric); delete m.__name__;
+      if (s.values) for (const p of s.values) rows.push(Object.assign({}, m, {t: +p[0], v: +p[1]}));
+      else if (s.value) rows.push(Object.assign({}, m, {v: +s.value[1]}));
+    }
+    return rows;
+  };
+  const d = 'Prometheus 结果拍平成行：每个标签一列，v 是数值，区间查询多一列 t（秒）。';
+  for (const id of ['targets','alerts_now','alert_history','node_ready','node_cpu','ns_cpu','workload_cpu','cadvisor_up','restarts_top','restarts_sum','pressure'])
+    dash.loader(id, {description: d, fn: load});
+
+  dash.calc('kpi', {inputs: ['targets','alerts_now','node_avail','restarts_sum'], title: '总览数字', description: '掉线目标、在响告警、不稳定节点、重启次数。',
+    fn: (targets, alerts, avail, rs) => {
+      const tot = targets.filter(r => r.k === 'total').reduce((s, r) => s + r.v, 0);
+      const up = targets.filter(r => r.k === 'up').reduce((s, r) => s + r.v, 0);
+      const g = k => (rs.find(r => r.k === k) || {v: 0}).v;
+      return [{targets_total: tot, targets_down: tot - up,
+        firing: alerts.reduce((s, r) => s + r.v, 0),
+        critical: alerts.filter(r => r.severity === 'critical').reduce((s, r) => s + r.v, 0),
+        nodes: avail.length, flaky_nodes: avail.filter(r => r.avail < 0.99).length,
+        restarts: Math.round(g('restarts')), looping: g('looping')}];
+    }});
+
+  dash.calc('target_health', {inputs: ['targets'], title: '各 job 掉线目标', description: '每个 job 的目标总数与掉线数。',
+    fn: (targets) => {
+      const m = {};
+      for (const r of targets) { (m[r.job] = m[r.job] || {job: r.job, total: 0, up: 0})[r.k] = r.v; }
+      return Object.values(m).map(r => Object.assign(r, {down: r.total - r.up})).filter(r => r.down > 0).sort((a, b) => b.down - a.down || a.job.localeCompare(b.job));
+    }});
+
+  dash.calc('node_avail', {inputs: ['node_ready'], title: '节点 7 天可用率', description: 'Ready=true 的小时占比，以及状态翻转次数。',
+    fn: (rows) => {
+      const m = {};
+      for (const r of rows) (m[r.node] = m[r.node] || []).push(r);
+      return Object.entries(m).map(([node, rs]) => {
+        rs.sort((a, b) => a.t - b.t);
+        let flips = 0; for (let i = 1; i < rs.length; i++) if ((rs[i].v >= 1) !== (rs[i - 1].v >= 1)) flips++;
+        return {node, avail: rs.filter(r => r.v >= 1).length / rs.length, flips};
+      }).sort((a, b) => a.avail - b.avail);
+    }});
+
+  dash.calc('alert_chronic', {inputs: ['alert_history'], title: '告警常亮程度', description: '每条告警在 7 天里亮着的小时占比、亮灭翻转次数与当前实例数。',
+    fn: (rows) => {
+      const ts = [...new Set(rows.map(r => r.t))].sort((a, b) => a - b);
+      const m = {};
+      for (const r of rows) (m[r.alertname] = m[r.alertname] || new Map()).set(r.t, r.v);
+      return Object.entries(m).map(([alertname, mp]) => {
+        let on = 0, flips = 0, prev = false;
+        ts.forEach((t, i) => { const x = (mp.get(t) || 0) > 0; if (x) on++; if (i && x !== prev) flips++; prev = x; });
+        const last = mp.get(ts[ts.length - 1]) || 0;
+        const share = ts.length ? on / ts.length : 0;
+        return {alertname, share, flips, now: last, kind: share >= 0.9 ? '常亮' : flips >= 12 ? '抖动' : '事件'};
+      }).sort((a, b) => b.share - a.share);
+    }});
+
+  dash.calc('pressure_named', {inputs: ['pressure', 'node_cpu'], title: '节点压力（带节点名）', description: '把压力分的 entity（exporter 地址）对上 node_cpu_seconds_total 的 node 标签。',
+    fn: (pressure, cpu) => {
+      const map = {}; for (const r of cpu) if (r.node) map[r.instance] = r.node;
+      return pressure.map(r => ({entity: r.entity, node: map[r.entity] || '', v: r.v})).sort((a, b) => b.v - a.v);
+    }});
+
+  dash.calc('cpu_verify', {inputs: ['node_cpu'], title: '节点 CPU 两两相关的证据等级', description: 'siren_verify verify_batch 的浏览器移植：差分、去日周期、±3 步滞后、环移替代 99 次 + Gumbel 尾、BH、截尾、半段复现、第一主成分共模对照。',
+    fn: (cpu) => {
+      const m = {}; for (const r of cpu) if (r.node) (m[r.node] = m[r.node] || new Map()).set(r.t, r.v);
+      const names = Object.keys(m).sort(); if (names.length < 2) return [];
+      const ts = [...m[names[0]].keys()].filter(t => names.every(n => m[n].has(t))).sort((a, b) => a - b);
+      if (ts.length < 60) return [];
+      const step = ts[1] - ts[0], period = Math.round(86400 / step);
+      return window.sirenVerify.verifyBatch(names.map(n => ts.map(t => m[n].get(t))), names, {maxLag: 3, period, B: 99, seed: 7});
+    }});
+
+  dash.calc('ns_change', {inputs: ['ns_cpu', 'workload_cpu', 'cadvisor_up'], title: '命名空间负载跳变检验', description: '每个平均超过 0.15 核的命名空间找最大均值跳变；块自助零分布 199 次 + Gumbel 尾，BH；持续、半段复现、与 cAdvisor 目标数变化不同时；再按工作负载拆分贡献。',
+    fn: (ns, wl, cad) => {
+      const ts = [...new Set(ns.map(r => r.t))].sort((a, b) => a - b); if (ts.length < 24) return [];
+      const m = {}; for (const r of ns) (m[r.namespace] = m[r.namespace] || new Map()).set(r.t, r.v);
+      const cm = new Map(cad.map(r => [r.t, r.v]));
+      const st = ts[1] - ts[0], avg = a => a.length ? a.reduce((p, q) => p + q, 0) / a.length : null;
+      const artifact = (t0, dir) => { const pre = avg(ts.filter(t => t < t0 && t >= t0 - 3 * st).map(t => cm.get(t)).filter(v => v != null)), post = avg(ts.filter(t => t >= t0 && t < t0 + 3 * st).map(t => cm.get(t)).filter(v => v != null)); return pre != null && post != null && Math.abs(post - pre) / Math.max(1, pre) >= 0.1 && Math.sign(post - pre) === dir; };
+      const series = Object.entries(m).map(([name, mp]) => ({name, t: ts, x: ts.map(t => mp.get(t) || 0)})).filter(s => s.x.reduce((a, b) => a + b, 0) / s.x.length >= 0.15).map(s => Object.assign(s, {artifact}));
+      const res = window.sirenVerify.changeBatch(series, {B: 199, seed: 11});
+      const w = {}; for (const r of wl) ((w[r.namespace] = w[r.namespace] || {})[r.workload] = w[r.namespace][r.workload] || new Map()).set(r.t, r.v);
+      return res.map(r => {
+        const parts = Object.entries(w[r.name] || {}).map(([k, mp]) => { const x = ts.map(t => mp.get(t) || 0), pre = x.filter((_, i) => ts[i] < r.at), post = x.filter((_, i) => ts[i] >= r.at); const d = post.reduce((a, b) => a + b, 0) / (post.length || 1) - pre.reduce((a, b) => a + b, 0) / (pre.length || 1); return [k, d]; })
+          .filter(([, d]) => Math.sign(d) === Math.sign(r.change) && Math.abs(d) >= 0.1 * Math.abs(r.change)).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3);
+        return {name: r.name, at: new Date(r.at * 1000).toISOString().slice(5, 16).replace('T', ' ') + ' UTC', t: r.at, before: r.before, after: r.after, change: r.change, p: r.p, q: r.q, level: r.level, label: r.label, blocked_by: r.blocked_by, blocked_reason: r.blocked_reason,
+          culprits: parts.map(([k, d]) => `${k} ${d > 0 ? '+' : ''}${d.toFixed(2)}`).join('，')};
+      }).sort((a, b) => b.level - a.level || a.q - b.q);
+    }});
+
+  dash.calc('triage', {inputs: ['restarts_top', 'node_ready', 'node_avail', 'alert_chronic', 'alerts_now', 'ns_change', 'cpu_verify', 'pressure_named'], title: 'Siren 分诊队列', description: '把各项结论按 owner、处理方式（叫人/工单/降级为看板）和证据等级排成一张表。',
+    fn: (rst, ready, avail, chronic, alerts, change, corr, press) => {
+      const PLATFORM = ['kube-system', 'observability-system', 'rook-ceph', 'cert-manager'], PER_HOUR = 3;
+      const own = {}; for (const a of alerts) if (a.owner && !own[a.alertname]) own[a.alertname] = a.owner;
+      const nodeOwner = own.SirenNodeReadyDegraded || '未登记 owner';
+      const out = [], add = r => out.push(Object.assign({id: 'f' + out.length}, r));
+      for (const r of rst) { const ph = r.v / 24; if (ph < 1) continue;
+        add({action: PLATFORM.includes(r.exported_namespace) && ph >= PER_HOUR ? '叫人' : '工单', owner: `${r.exported_namespace} 负责人（未登记）`, title: `${r.exported_pod} 在崩溃循环`, evidence: '观测事实', level: 9, why: `24 小时重启 ${Math.round(r.v)} 次，约每小时 ${ph.toFixed(1)} 次` }); }
+      const last = {}; for (const r of ready) if (!last[r.node] || r.t > last[r.node].t) last[r.node] = r;
+      for (const a of avail) { const now = last[a.node]; const down = now && now.v < 1;
+        if (down || a.avail < 0.9) add({action: down ? '叫人' : '工单', owner: nodeOwner, title: `节点 ${a.node} ${down ? '此刻 NotReady' : '反复掉线'}`, evidence: '观测事实', level: 9, why: `7 天 Ready ${(a.avail * 100).toFixed(0)}%，翻转 ${a.flips} 次${a.flips >= 10 ? '，更像网络或宿主机反复抖动' : ''}`}); }
+      for (const c of change) if (c.level >= 1) add({action: '工单', owner: `${c.name} 负责人（未登记）`, title: `${c.name} CPU 在 ${c.at} 跳变 ${c.change > 0 ? '+' : ''}${c.change.toFixed(2)} 核`, evidence: c.label, level: c.level, why: `q=${c.q < 0.001 ? '<0.001' : c.q}；主要来自 ${c.culprits || '未拆出'}；${c.blocked_reason || ''}`});
+      for (const p of press) if (p.v >= 0.6) add({action: '工单', owner: nodeOwner, title: `${p.node || p.entity} 压力 ${p.v.toFixed(2)}`, evidence: '模型分数', level: 8, why: 'ops-lens 压力分超过 0.6，接近已知故障指纹'});
+      for (const c of chronic) if (c.kind === '常亮') add({action: '降级为看板', owner: own[c.alertname] || '未登记 owner', title: `${c.alertname} 常年亮着`, evidence: '观测事实', level: 9, why: `7 天里 ${Math.round(c.share * 100)}% 的时间在响，当前 ${c.now} 条实例：修根因或改成看板指标`});
+      for (const c of corr) if (c.level >= 2) add({action: '看板', owner: '值班参考', title: `${c.a} 与 ${c.b} 的 CPU 一起动`, evidence: c.label, level: c.level, why: `r=${c.r}，q=${c.q < 0.001 ? '<0.001' : c.q}，前后半段 ${c.half1}/${c.half2}；一台出事时顺手看另一台`});
+      const rank = {'叫人': 0, '工单': 1, '降级为看板': 2, '看板': 3};
+      return out.sort((a, b) => rank[a.action] - rank[b.action] || b.level - a.level).map((r, i) => Object.assign(r, {id: 'f' + i}));
+    }});
+}
+</script>
+
+<script>
+{
+  const fmt = d3.format(',');
+  const ok = id => dash.data(id).status === 'ok';
+  const unskel = el => el.classList.remove('dash-skeleton');
+  const num = (name, f) => dash.draw(name, el => {
+    const k = dash.data('kpi');
+    if (k.status === 'loading' || !k.data || !k.data.length) { el.textContent = '—'; return; }
+    unskel(el); el.textContent = f(k.data[0]);
+  });
+  num('s-down', r => fmt(r.targets_down)); num('s-firing', r => fmt(r.firing)); num('s-rst', r => fmt(r.restarts));
+  num('k-down', r => fmt(r.targets_down)); num('k-tot', r => fmt(r.targets_total));
+  num('k-firing', r => fmt(r.firing)); num('k-crit', r => fmt(r.critical));
+  num('k-flaky', r => fmt(r.flaky_nodes)); num('k-nodes', r => fmt(r.nodes));
+  num('k-rst', r => fmt(r.restarts)); num('k-loop', r => fmt(r.looping));
+
+  const fail = (el, ids) => {
+    const st = ids.map(i => dash.data(i).status);
+    if (st.includes('error')) { el.replaceChildren(); const p = document.createElement('p'); p.className = 'note'; p.textContent = '这部分数据没有加载出来。'; el.append(p); return true; }
+    if (st.some(s => s !== 'ok')) { el.replaceChildren(); return true; }
+    return false;
+  };
+  const tipOf = el => { const t = document.createElement('div'); t.className = 'tip'; el.append(t); return t; };
+  const showTip = (el, tip, ev, lines) => {
+    tip.replaceChildren(...lines.map((s, i) => { const d = document.createElement('div'); d.textContent = s; if (i === 0) d.style.fontWeight = '600'; return d; }));
+    tip.style.display = 'block';
+    const b = el.getBoundingClientRect(); let x = ev.clientX - b.left + 12, y = ev.clientY - b.top + 12;
+    if (x + tip.offsetWidth > b.width) x = ev.clientX - b.left - tip.offsetWidth - 12;
+    tip.style.left = Math.max(0, x) + 'px'; tip.style.top = y + 'px';
+  };
+  const tfmt = d3.timeFormat('%m-%d %H:%M');
+
+  // generic heat strip: rows {name,t,v}, order names, color fn, right label fn
+  const strip = (el, rows, names, color, rlabel, tipf, title) => {
+    el.replaceChildren();
+    const W = el.clientWidth, lw = Math.min(190, W * 0.34), rw = 56, rh = 18;
+    const ts = [...new Set(rows.map(r => r.t))].sort((a, b) => a - b);
+    const H = names.length * rh + 22;
+    const svg = d3.select(el).append('svg').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', title);
+    const x = d3.scaleBand().domain(ts).range([lw, W - rw]).paddingInner(0.08);
+    const y = d3.scaleBand().domain(names).range([0, names.length * rh]).paddingInner(0.15);
+    const idx = new Map(rows.map(r => [r.name + '|' + r.t, r]));
+    const tip = tipOf(el);
+    svg.append('g').selectAll('text').data(names).join('text').attr('x', lw - 8).attr('y', d => y(d) + y.bandwidth() / 2 + 4).attr('text-anchor', 'end')
+      .text(d => d.length > 26 ? d.slice(0, 25) + '…' : d);
+    svg.append('g').selectAll('text').data(names).join('text').attr('x', W - rw + 6).attr('y', d => y(d) + y.bandwidth() / 2 + 4).text(rlabel);
+    const cells = [];
+    for (const n of names) for (const t of ts) cells.push({n, t, r: idx.get(n + '|' + t)});
+    svg.append('g').selectAll('rect').data(cells).join('rect').attr('x', d => x(d.t)).attr('y', d => y(d.n)).attr('width', Math.max(1, x.bandwidth())).attr('height', y.bandwidth())
+      .style('fill', d => color(d.r ? d.r.v : null)).attr('rx', 1);
+    const days = ts.filter(t => new Date(t * 1000).getHours() === 0);
+    svg.append('g').selectAll('text').data(days).join('text').attr('x', d => x(d)).attr('y', H - 4).text(d => d3.timeFormat('%m-%d')(new Date(d * 1000)));
+    svg.on('mousemove', ev => {
+      const [mx, my] = d3.pointer(ev);
+      const n = names.find(k => my >= y(k) && my < y(k) + y.step());
+      const t = ts.find(k => mx >= x(k) && mx < x(k) + x.step());
+      if (!n || t == null) { tip.style.display = 'none'; return; }
+      showTip(el, tip, ev, tipf(n, t, idx.get(n + '|' + t)));
+    }).on('mouseleave', () => tip.style.display = 'none');
+  };
+
+  dash.draw('alert-strip', el => {
+    if (fail(el, ['alert_history', 'alert_chronic'])) return;
+    const rows = dash.data('alert_history').data.map(r => ({name: r.alertname, t: r.t, v: r.v}));
+    const ch = dash.data('alert_chronic').data, by = new Map(ch.map(r => [r.alertname, r]));
+    const names = ch.map(r => r.alertname);
+    if (!names.length) { el.replaceChildren(); const p = document.createElement('p'); p.className = 'note'; p.textContent = '7 天内没有告警响过。'; el.append(p); return; }
+    const mx = d3.max(rows, r => r.v) || 1;
+    const c = d3.scaleSequentialLog([1, Math.max(2, mx)], d3.interpolateOrRd);
+    strip(el, rows, names, v => v ? c(Math.max(1, v)) : 'var(--cds-chart-grid)', n => Math.round(by.get(n).share * 100) + '%',
+      (n, t, r) => [n, tfmt(new Date(t * 1000)), (r ? r.v : 0) + ' 条实例在响', '7 天亮着 ' + Math.round(by.get(n).share * 100) + '% · ' + by.get(n).kind], '7 天告警热度条');
+  });
+
+  dash.draw('alert-ins', el => {
+    el.replaceChildren();
+    if (!ok('alert_chronic')) return;
+    const ch = dash.data('alert_chronic').data;
+    const li = s => { const l = document.createElement('li'); l.textContent = s; el.append(l); };
+    const on = ch.filter(r => r.kind === '常亮'), fl = ch.filter(r => r.kind === '抖动'), ev = ch.filter(r => r.kind === '事件');
+    if (ch.length) li(`${ch.length} 条告警规则 7 天内响过，其中 ${on.length} 条几乎从不熄灭（≥90% 的时间亮着）：${on.slice(0, 5).map(r => r.alertname).join('、')}${on.length > 5 ? ' 等' : ''}。它们要么修掉根因，要么改成看板指标，不该继续占用告警通道。`);
+    if (fl.length) li(`${fl.length} 条在反复亮灭（翻转 ≥12 次）：${fl.map(r => `${r.alertname}（${r.flips} 次）`).join('、')}。这类最适合加 for 时长或滞回阈值。`);
+    if (ev.length) li(`真正像"事件"的只有 ${ev.length} 条：${ev.slice(0, 6).map(r => r.alertname).join('、')}。`);
+  });
+
+  dash.draw('node-strip', el => {
+    if (fail(el, ['node_ready', 'node_avail'])) return;
+    const av = dash.data('node_avail').data, by = new Map(av.map(r => [r.node, r]));
+    const rows = dash.data('node_ready').data.map(r => ({name: r.node, t: r.t, v: r.v}));
+    strip(el, rows, av.map(r => r.node), v => v == null ? 'var(--cds-chart-grid)' : v >= 1 ? 'var(--cds-chart-muted)' : 'var(--cds-chart-status-critical)',
+      n => (by.get(n).avail * 100).toFixed(0) + '%',
+      (n, t, r) => [n, tfmt(new Date(t * 1000)), r ? (r.v >= 1 ? 'Ready' : 'NotReady') : '无数据', `7 天可用 ${(by.get(n).avail * 100).toFixed(1)}% · 翻转 ${by.get(n).flips} 次`], '节点 7 天 Ready 状态');
+  });
+
+  const bars = (el, items, max, color) => {
+    el.replaceChildren(...items.map(it => {
+      const row = document.createElement('div'); row.className = 'bar';
+      const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = it.label; nm.title = it.label;
+      if (it.sub) { const s = document.createElement('div'); s.className = 'muted'; s.textContent = it.sub; s.style.fontSize = '11px'; nm.append(s); }
+      const tr = document.createElement('div'); tr.className = 'tr';
+      const fl = document.createElement('div'); fl.className = 'fl'; fl.style.width = (100 * it.v / (max || 1)) + '%'; fl.style.background = color(it);
+      tr.append(fl);
+      const vl = document.createElement('div'); vl.className = 'vl'; vl.textContent = it.text;
+      for (const k in it.mark) vl.dataset[k] = it.mark[k];
+      row.append(nm, tr, vl); return row;
+    }));
+  };
+
+  dash.draw('pressure', el => {
+    if (fail(el, ['pressure_named'])) return;
+    const rs = dash.data('pressure_named').data;
+    bars(el, rs.map((r, i) => ({label: r.node || r.entity, sub: r.node ? r.entity : '', v: r.v, text: r.v.toFixed(2),
+      mark: {source: 'pressure_named', field: 'v', row: String(i)}})), 1,
+      it => it.v >= 0.6 ? 'var(--cds-chart-status-critical)' : it.v >= 0.3 ? 'var(--color-warn)' : dash.colors[0]);
+  });
+
+  dash.draw('restarts', el => {
+    if (fail(el, ['restarts_top'])) return;
+    const rs = dash.data('restarts_top').data.slice().sort((a, b) => b.v - a.v);
+    const mx = d3.max(rs, r => r.v);
+    bars(el, rs.map((r, i) => ({label: r.exported_pod || '?', sub: r.exported_namespace, v: r.v, text: fmt(Math.round(r.v)),
+      mark: {source: 'restarts_top', field: 'v', where: 'exported_pod=' + encodeURIComponent(r.exported_pod || '')}})), mx,
+      it => it.v >= 72 ? 'var(--cds-chart-status-critical)' : dash.colors[0]);
+  });
+
+  dash.draw('targets', el => {
+    if (fail(el, ['target_health'])) return;
+    const rs = dash.data('target_health').data;
+    if (!rs.length) { el.replaceChildren(); const p = document.createElement('p'); p.className = 'note'; p.textContent = '所有抓取目标都在线。'; el.append(p); return; }
+    bars(el, rs.map(r => ({label: r.job, sub: `${r.up} / ${r.total} 在线`, v: r.down, text: fmt(r.down),
+      mark: {source: 'target_health', field: 'down', where: 'job=' + encodeURIComponent(r.job)}})), d3.max(rs, r => r.total),
+      it => 'var(--cds-chart-status-critical)');
+  });
+
+  const lines = (el, rows, key, title, yfmt) => {
+    el.replaceChildren();
+    const W = el.clientWidth, H = 260, m = {t: 10, r: 110, b: 24, l: 40};
+    const g = d3.group(rows, r => r[key]);
+    const names = [...g.keys()].sort((a, b) => d3.mean(g.get(b), r => r.v) - d3.mean(g.get(a), r => r.v));
+    const x = d3.scaleTime().domain(d3.extent(rows, r => new Date(r.t * 1000))).range([m.l, W - m.r]);
+    const y = d3.scaleLinear().domain([0, d3.max(rows, r => r.v) || 1]).nice().range([H - m.b, m.t]);
+    const svg = d3.select(el).append('svg').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', title);
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(2, Math.floor(W / 110))).tickFormat(d3.timeFormat('%H:%M'))).call(a => a.select('.domain').style('stroke', 'var(--cds-chart-axis)'));
+    svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(yfmt)).call(a => a.select('.domain').remove()).call(a => a.selectAll('line').style('stroke', 'var(--cds-chart-grid)'));
+    const col = n => dash.colors[names.indexOf(n) % dash.colors.length];
+    const ln = d3.line().defined(r => r.v != null).x(r => x(new Date(r.t * 1000))).y(r => y(r.v));
+    const paths = svg.append('g').selectAll('path').data(names).join('path').attr('d', n => ln(g.get(n).slice().sort((a, b) => a.t - b.t)))
+      .style('fill', 'none').style('stroke', col).style('stroke-width', 1.6);
+    // end labels, nudged apart
+    const ends = names.map(n => { const a = g.get(n).slice().sort((p, q) => p.t - q.t); const l = a[a.length - 1]; return {n, y: y(l.v)}; }).sort((a, b) => a.y - b.y);
+    for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 13) ends[i].y = ends[i - 1].y + 13;
+    svg.append('g').selectAll('text').data(ends).join('text').attr('x', W - m.r + 6).attr('y', d => d.y + 4).text(d => d.n.length > 16 ? d.n.slice(0, 15) + '…' : d.n).style('fill', d => col(d.n));
+    const tip = tipOf(el);
+    svg.on('mousemove', ev => {
+      const [mx] = d3.pointer(ev); const t = x.invert(mx) / 1000;
+      const vals = names.map(n => { const a = g.get(n); let best = a[0]; for (const r of a) if (Math.abs(r.t - t) < Math.abs(best.t - t)) best = r; return [n, best]; });
+      showTip(el, tip, ev, [tfmt(new Date(vals[0][1].t * 1000)), ...vals.sort((a, b) => b[1].v - a[1].v).slice(0, 8).map(([n, r]) => `${n}: ${yfmt(r.v)}`)]);
+    }).on('mouseleave', () => tip.style.display = 'none');
+  };
+
+  dash.draw('cpu-lines', el => {
+    if (fail(el, ['node_cpu'])) return;
+    lines(el, dash.data('node_cpu').data.filter(r => r.node), 'node', '各节点 3 天 CPU 使用率', d3.format('.0%'));
+  });
+  dash.draw('ns-lines', el => {
+    if (fail(el, ['ns_cpu', 'ns_change'])) return;
+    const keep = new Set(dash.data('ns_change').data.slice(0, 6).map(r => r.name));
+    lines(el, dash.data('ns_cpu').data.filter(r => keep.has(r.namespace)), 'namespace', '跳变检验排名前 6 的命名空间 3 天 CPU 核数', d3.format('.1f'));
+    const svg = el.querySelector('svg'); if (!svg) return;
+    const W = el.clientWidth, x = d3.scaleTime().domain(d3.extent(dash.data('ns_cpu').data.filter(r => keep.has(r.namespace)), r => new Date(r.t * 1000))).range([40, W - 110]);
+    const ok1 = dash.data('ns_change').data.filter(r => r.level >= 1);
+    d3.select(svg).append('g').selectAll('line').data(ok1).join('line').attr('x1', r => x(new Date(r.t * 1000))).attr('x2', r => x(new Date(r.t * 1000))).attr('y1', 10).attr('y2', 236)
+      .style('stroke', 'var(--cds-chart-reference)').style('stroke-dasharray', '4 3');
+    d3.select(svg).append('g').selectAll('text').data(ok1).join('text').attr('x', r => x(new Date(r.t * 1000)) + 4).attr('y', (r, i) => 22 + i * 14).text(r => `${r.name} 跳变（${r.label.slice(0, 2)}）`);
+  });
+
+  const LV = ['var(--cds-chart-grid)', 'color-mix(in srgb, var(--color-warn) 55%, transparent)', 'var(--color-warn)', 'var(--color-bad)', 'var(--color-bad)'];
+  dash.draw('cpu-corr', el => {
+    if (fail(el, ['cpu_verify'])) return;
+    el.replaceChildren();
+    const rs = dash.data('cpu_verify').data; if (!rs.length) { const p = document.createElement('p'); p.className = 'note'; p.textContent = '可对齐的节点不足，没法做检验。'; el.append(p); return; }
+    const ns = [...new Set(rs.flatMap(r => [r.a, r.b]))].sort(), cell = new Map();
+    for (const r of rs) { cell.set(r.a + '|' + r.b, r); cell.set(r.b + '|' + r.a, r); }
+    const W = el.clientWidth, lw = 90, top = 70, s = Math.max(26, Math.min(60, (W - lw) / Math.max(1, ns.length))), H = top + s * ns.length + 4;
+    const svg = d3.select(el).append('svg').attr('height', H).attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', '节点 CPU 相关的证据等级矩阵');
+    const cells = []; ns.forEach((a, i) => ns.forEach((b, j) => cells.push({a, b, i, j, r: cell.get(a + '|' + b)})));
+    svg.append('g').selectAll('rect').data(cells).join('rect').attr('x', d => lw + d.j * s).attr('y', d => top + d.i * s).attr('width', s - 2).attr('height', s - 2).attr('rx', 2)
+      .style('fill', d => d.i === d.j ? 'none' : LV[d.r ? d.r.level : 0]).style('stroke', d => d.i === d.j ? 'var(--cds-chart-grid)' : 'none');
+    svg.append('g').selectAll('text').data(cells.filter(d => d.r)).join('text').attr('x', d => lw + d.j * s + s / 2 - 1).attr('y', d => top + d.i * s + s / 2 + 3).attr('text-anchor', 'middle')
+      .text(d => d.r.r.toFixed(2)).style('font-size', s < 36 ? '10px' : '12px').style('fill', 'var(--color-fg)');
+    svg.append('g').selectAll('text').data(ns).join('text').attr('x', lw - 6).attr('y', (n, i) => top + i * s + s / 2 + 3).attr('text-anchor', 'end').text(n => n);
+    svg.append('g').selectAll('text').data(ns).join('text').attr('transform', (n, i) => `translate(${lw + i * s + s / 2},${top - 6}) rotate(-40)`).text(n => n);
+    const tip = tipOf(el);
+    svg.on('mousemove', ev => {
+      const [mx, my] = d3.pointer(ev), j = Math.floor((mx - lw) / s), i = Math.floor((my - top) / s);
+      const r = i >= 0 && j >= 0 && i < ns.length && j < ns.length && i !== j ? cell.get(ns[i] + '|' + ns[j]) : null;
+      if (!r) { tip.style.display = 'none'; return; }
+      showTip(el, tip, ev, [`${r.a} × ${r.b}`, `${r.label}`, `r=${r.r}（滞后 ${r.lag} 步），q=${r.q < 0.001 ? '<0.001' : r.q}`, `有效样本 ${r.n_eff} / ${r.n}`, `前后半段 r：${r.half1} / ${r.half2}`, r.r_controlled == null ? '' : `控制共模后 r=${r.r_controlled}`, `卡在：${r.blocked_reason || '—'}`].filter(Boolean));
+    }).on('mouseleave', () => tip.style.display = 'none');
+  });
+
+  dash.draw('cpu-ins', el => {
+    el.replaceChildren();
+    if (!ok('cpu_verify')) return;
+    const rs = dash.data('cpu_verify').data, li = s => { const l = document.createElement('li'); l.textContent = s; el.append(l); };
+    const by = {}; for (const r of rs) (by[r.blocked_by && r.level < 2 ? r.blocked_by : 'L' + r.level] = by[r.blocked_by && r.level < 2 ? r.blocked_by : 'L' + r.level] || []).push(r);
+    const l2 = rs.filter(r => r.level >= 2), raw = rs.filter(r => Math.abs(r.r) >= 0.3);
+    li(`${rs.length} 对节点里，原始相关 |r|≥0.3 的有 ${raw.length} 对；过了替代检验和 BH 的有 ${rs.filter(r => r.level >= 1).length} 对；能复现、也不是共同驱动的（L2）有 ${l2.length} 对${l2.length ? '：' + l2.map(r => `${r.a}–${r.b}`).join('、') : ''}。`);
+    for (const k of Object.keys(by).filter(k => !k.startsWith('L'))) li(`${by[k].length} 对卡在"${window.sirenVerify.BLOCK[k]}"。`);
+  });
+
+  dash.draw('ns-table', el => {
+    el.replaceChildren();
+    if (!ok('ns_change')) return;
+    for (const r of dash.data('ns_change').data.slice(0, 10)) {
+      const tr = document.createElement('tr');
+      [r.name, r.at, r.before.toFixed(2), r.after.toFixed(2), r.q < 0.001 ? '<0.001' : String(r.q), r.label, r.culprits || '—'].forEach((t, i) => {
+        const td = document.createElement('td'); if (i >= 2 && i <= 4) td.className = 'n'; td.textContent = t;
+        if (i === 5) { td.style.color = r.level >= 1 ? 'var(--color-fg)' : 'var(--color-fg-muted)'; if (r.blocked_reason && r.level < 1) td.title = r.blocked_reason; }
+        tr.append(td);
+      });
+      el.append(tr);
+    }
+  });
+
+  dash.draw('t-sum', el => {
+    if (!ok('triage')) { el.textContent = '—'; return; }
+    const rs = dash.data('triage').data, n = a => rs.filter(r => r.action === a).length;
+    el.textContent = `叫人 ${n('叫人')} 件，工单 ${n('工单')} 件，建议降级的告警 ${n('降级为看板')} 条`;
+  });
+
+  dash.draw('triage', el => {
+    el.replaceChildren();
+    if (!ok('triage')) return;
+    for (const r of dash.data('triage').data) {
+      const tr = document.createElement('tr'); tr.dataset.key = r.id;
+      [r.action, r.owner, r.title, r.evidence, r.why].forEach((t, i) => {
+        const td = document.createElement('td'); td.textContent = t;
+        if (i === 0) { td.style.fontWeight = '600'; td.style.whiteSpace = 'nowrap'; td.className = r.action === '叫人' ? 'bad' : r.action === '工单' ? 'warn' : 'muted'; }
+        if (i === 3) td.style.whiteSpace = 'nowrap';
+        tr.append(td);
+      });
+      el.append(tr);
+    }
+  });
+}
+</script>
+
+</div>
+</body>
+</html>
