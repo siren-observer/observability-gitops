@@ -44,7 +44,7 @@ spec:
         - name: OPS_LENS_PUBLIC_URL
           value: https://ops-lens.tools.re8ch.com
         - name: OPS_LENS_OAUTH_CLIENT_ID
-          value: ''
+          value: 886eec85-8970-4e59-8650-b31ba9b8dbce
         # Visibility is owned by the operating organization (re8ch): "*" sees
         # everything, a list adds VictoriaMetrics extra_filters[]; others see nothing.
         - name: OPS_LENS_ORG_SCOPES
