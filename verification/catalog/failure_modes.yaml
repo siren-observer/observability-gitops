@@ -138,11 +138,9 @@ modes:
     title: 节点 NotReady 时磁盘同时写满（磁盘满常是 NotReady 的原因）
     layer: workload-infra
     signals: [node_filesystem_avail_bytes, kube_node_status_condition]
-    expect_alert: Re8chReadyNodeFilesystemCritical
-    proposed_alert: SirenNodeFilesystemCriticalAnyState
+    expect_alert: SirenNotReadyNodeFilesystemCritical
     deadline: 20m
-    status: known_gap
-    why: '磁盘规则用 "and Ready==1" 抑制 NotReady 节点，正好把"磁盘满导致 NotReady"的根因告警压掉；只剩症状告警'
+    status: covered
     test:
       onset: 5m
       series:
@@ -332,10 +330,9 @@ modes:
     layer: workload-infra
     real_incident: '2026-12-10 约 1.3 万 pod，KSM 响应超过 64MB'
     signals: [kube_pod_status_phase]
-    expect_alert: null
-    proposed_alert: SirenTerminatedPodsAccumulating
+    expect_alert: SirenTerminatedPodsAccumulating
     deadline: 30m
-    status: known_gap
+    status: covered
     test:
       onset: 5m
       series_generated:
