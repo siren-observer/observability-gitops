@@ -6264,6 +6264,32 @@ spec:
         severity: warning
         signal_domain: workload-infra
         tier: high
+    - alert: SirenErrorBudgetBurnFast
+      annotations:
+        description: Both long and short windows indicate rapid consumption of a 99.9%
+          availability budget.
+        summary: '{{ $labels.namespace }}/{{ $labels.service }} has sustained HTTP
+          5xx errors'
+      expr: "(\n  (\n    sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total{status_class=\"\
+        5xx\"}[1h]))\n      / sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total[1h]))\
+        \ > 14.4 * 0.001\n    and\n    sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total{status_class=\"\
+        5xx\"}[5m]))\n      / sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total[5m]))\
+        \ > 14.4 * 0.001\n  )\n  or\n  (\n    sum by (cluster, namespace, service)\
+        \ (rate(re8ch_http_server_requests_total{status_class=\"5xx\"}[6h]))\n   \
+        \   / sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total[6h]))\
+        \ > 6 * 0.001\n    and\n    sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total{status_class=\"\
+        5xx\"}[30m]))\n      / sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total[30m]))\
+        \ > 6 * 0.001\n  )\n)\nand on (cluster, namespace, service)\n(sum by (cluster,\
+        \ namespace, service) (increase(re8ch_http_server_requests_total{status_class=\"\
+        5xx\"}[5m])) >= 3)\n"
+      for: 3m
+      labels:
+        alert_layer: prometheus
+        owner: platform-products
+        policy_id: platform-default
+        severity: warning
+        signal_domain: slo
+        tier: high
     - alert: SirenSensingStalled
       annotations:
         description: ops-lens has not completed a Siren sensing pass for over 15 minutes,

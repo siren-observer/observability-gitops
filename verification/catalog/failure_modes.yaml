@@ -248,12 +248,10 @@ modes:
     title: 应用 2% 请求持续 5xx（SLO 99.9% 时是 20 倍燃烧）
     layer: application
     signals: [re8ch_http_server_requests_total]
-    expect_alert: null
-    proposed_alert: SirenErrorBudgetBurnFast
+    expect_alert: SirenErrorBudgetBurnFast
     deadline: 60m
     analytic_latency: 43.2m  # W*b*eps/e = 60m*14.4*0.001/0.02
-    status: known_gap
-    why: '固定 5% 阈值看不到 2%；按 99.9% SLO，这个速率 36 小时就把 30 天预算烧光'
+    status: covered
     test:
       # 6h of history before onset so every burn window is full (steady state).
       onset: 370m
@@ -268,11 +266,9 @@ modes:
     title: 低流量服务（0.05 rps）全部失败
     layer: application
     signals: [re8ch_http_server_requests_total]
-    expect_alert: null
-    proposed_alert: SirenErrorBudgetBurnFast
+    expect_alert: SirenErrorBudgetBurnFast
     deadline: 60m
-    status: known_gap
-    why: '"总流量 > 0.1 rps" 的保护条件把低流量服务整个排除；这是有意的权衡（压噪声），但代价是低流量服务 100% 失败也不告警'
+    status: covered
     test:
       onset: 70m
       horizon: 180m
