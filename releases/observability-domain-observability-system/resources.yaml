@@ -39,7 +39,7 @@ spec:
         - name: OPS_LENS_PUBLIC_URL
           value: https://ops-lens.tools.re8ch.com
         - name: OPS_LENS_OAUTH_CLIENT_ID
-          value: ''
+          value: 886eec85-8970-4e59-8650-b31ba9b8dbce
         - name: OPS_LENS_ORG_SCOPES
           value: '{"admin": "*", "re8ch": "*"}'
         image: python:3.13-alpine@sha256:9ba6d8cbebf0fb6546ae71f2a1c14f6ffd2fdab83af7fa5669734ef30ad48844
