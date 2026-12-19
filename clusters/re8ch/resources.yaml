@@ -5364,6 +5364,39 @@ spec:
         severity: warning
         signal_domain: workload-infra
         tier: high
+    - alert: SirenErrorBudgetBurnFast
+      annotations:
+        summary: '{{ $labels.namespace }}/{{ $labels.service }} has sustained HTTP 5xx errors'
+        description: Both long and short windows indicate rapid consumption of a 99.9% availability budget.
+      # 30-day objective: 2% of budget in 1h or 5% in 6h. Filter isolated failures.
+      expr: |
+        (
+          (
+            sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total{status_class="5xx"}[1h]))
+              / sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total[1h])) > 14.4 * 0.001
+            and
+            sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total{status_class="5xx"}[5m]))
+              / sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total[5m])) > 14.4 * 0.001
+          )
+          or
+          (
+            sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total{status_class="5xx"}[6h]))
+              / sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total[6h])) > 6 * 0.001
+            and
+            sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total{status_class="5xx"}[30m]))
+              / sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total[30m])) > 6 * 0.001
+          )
+        )
+        and on (cluster, namespace, service)
+        (sum by (cluster, namespace, service) (increase(re8ch_http_server_requests_total{status_class="5xx"}[5m])) >= 3)
+      for: 3m
+      labels:
+        alert_layer: prometheus
+        owner: platform-products
+        policy_id: platform-default
+        severity: warning
+        signal_domain: slo
+        tier: high
     - alert: SirenSensingStalled
       annotations:
         description: 'ops-lens has not completed a Siren sensing pass for over 15 minutes, or it sees no nodes; Siren anomaly alerts are silent.'
