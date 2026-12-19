@@ -1,0 +1,22 @@
+name: Siren evidence
+on:
+  pull_request:
+    paths:
+      - analysis/siren_verify/siren_verify/**
+      - analysis/siren_verify/tests/**
+      - analysis/siren_verify/requirements.txt
+      - clusters/re8ch/ops-lens/siren-verify.js
+      - .github/workflows/siren-evidence.yml
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python -m pip install 'numpy>=2.0' 'scipy>=1.13' 'pytest>=8.3'
+      - name: Compare browser and Python decisions and verify analysis invariants
+        run: python -m pytest -q analysis/siren_verify/tests
