@@ -149,7 +149,8 @@ def verify_pair(x, y, max_lag=6, period=None, controls=None, events=None, alpha=
         c = _deseason(np.diff(np.asarray(c, float)), period)
         rc, _, pc = _scan(dx, dy, max_lag, rng, B, controls=[c])
         ck[f"controlled_{name}"] = {"effect": round(rc, 4), "p": pc}
-        if sig and (pc >= alpha or abs(rc) < 0.5 * abs(r)):
+        # 控制后变号也算被解释掉：原相关的方向来自共同因素，剩下的是另一种关系
+        if sig and (pc >= alpha or abs(rc) < 0.5 * abs(r) or np.sign(rc) != np.sign(r)):
             kind = "collection_artifact" if name.lower().startswith(("coverage", "scrape", "up", "series_count")) else "common_mode"
             if kind not in blocked:
                 blocked.append(kind)

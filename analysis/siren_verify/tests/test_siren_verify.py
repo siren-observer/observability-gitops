@@ -87,3 +87,17 @@ def test_grade_ladder():
     assert g["level"] == 1 and "共模" in g["blocked_by"]
     assert grade(q=0.01, diff_ok=True, replicated=True, survives_common_mode=True,
                  conditional_directional=True, intervention_confirmed=True)["level"] == 4
+
+
+def test_common_mode_catches_sign_flip():
+    """共同驱动让 x、y 正相关，但两者之间还有一条负的直接耦合：控制驱动后相关变号，必须判 common_mode。"""
+    from siren_verify.api import verify_pair
+    rng = np.random.default_rng(3)
+    n = 1500
+    d = np.cumsum(rng.normal(size=n))
+    e = rng.normal(size=n)
+    x = d + np.cumsum(e)
+    y = d - 0.6 * np.cumsum(e) + np.cumsum(0.3 * rng.normal(size=n))
+    res = verify_pair(x, y, max_lag=2, controls={"driver": d}, B=199)
+    assert res["checks"]["controlled_driver"]["effect"] < 0 < res["effect"]
+    assert "common_mode" in res["blocked_by_all"]
