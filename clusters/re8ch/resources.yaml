@@ -5333,6 +5333,37 @@ spec:
         severity: critical
         signal_domain: platform
         tier: high
+    - alert: SirenNotReadyNodeFilesystemCritical
+      annotations:
+        summary: 'Filesystem {{ $labels.mountpoint }} on {{ $labels.node }} is below 5% while the node is not Ready'
+        description: Check disk pressure during node recovery. Do not automatically delete persistent data.
+      expr: |
+        (node_filesystem_avail_bytes{job="re8ch-node-storage-exporter"} / node_filesystem_size_bytes{job="re8ch-node-storage-exporter"} < 0.05)
+        and on (node, device, mountpoint, fstype) (node_filesystem_readonly{job="re8ch-node-storage-exporter"} == 0)
+        and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 0)
+      for: 10m
+      labels:
+        alert_layer: prometheus
+        owner: platform-storage
+        policy_id: platform-default
+        service: node-filesystem
+        severity: critical
+        signal_domain: storage
+        tier: critical
+    - alert: SirenTerminatedPodsAccumulating
+      annotations:
+        summary: '{{ $value }} terminated pods remain in the cluster'
+        description: Check job retention, eviction events and pod garbage collection before cleanup.
+      expr: sum(max by (namespace, pod) (kube_pod_status_phase{phase=~"Failed|Succeeded"})) > 500
+      for: 15m
+      labels:
+        alert_layer: prometheus
+        owner: platform-infra
+        policy_id: platform-default
+        service: kube-state-metrics
+        severity: warning
+        signal_domain: workload-infra
+        tier: high
     - alert: SirenSensingStalled
       annotations:
         description: 'ops-lens has not completed a Siren sensing pass for over 15 minutes, or it sees no nodes; Siren anomaly alerts are silent.'

@@ -6,22 +6,6 @@ groups:
   - name: siren.verification.proposed
     interval: 1m
     rules:
-      - alert: SirenNodeFilesystemCriticalAnyState
-        expr: |
-          (node_filesystem_avail_bytes{job="re8ch-node-storage-exporter"} / node_filesystem_size_bytes{job="re8ch-node-storage-exporter"} < 0.05)
-          and on (node, device, mountpoint, fstype) (node_filesystem_readonly{job="re8ch-node-storage-exporter"} == 0)
-        for: 10m
-        labels: {severity: critical, owner: platform-storage, signal_domain: storage}
-        annotations:
-          summary: 'Filesystem {{ $labels.mountpoint }} on {{ $labels.node }} below 5% regardless of node Ready state (disk-full is a common cause of NotReady)'
-
-      - alert: SirenTerminatedPodsAccumulating
-        expr: sum(kube_pod_status_phase{phase=~"Failed|Succeeded"}) > 500
-        for: 15m
-        labels: {severity: warning, owner: platform-infra, signal_domain: workload-infra}
-        annotations:
-          summary: '{{ $value }} terminated pods are not being garbage collected'
-
       # Multi-window multi-burn-rate (Google SRE workbook ch.5), SLO 99.9% / 30d.
       # 14.4x over 1h&5m spends 2% of budget before paging; 6x over 6h&30m 5%.
       - alert: SirenErrorBudgetBurnFast
