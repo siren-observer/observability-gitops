@@ -4524,7 +4524,8 @@ data:
     \  matcherType: label\n      matcherRegex: operationId\n      url: https://re8ch-studio.sentry.io/issues/?project=4509349088985088&query=operation_id%3A%22$${__value.raw}%22&start=$${__from:date:iso}&end=$${__to:date:iso}\n\
     \      urlDisplayLabel: Find Sentry operation\n    - name: Sentry error event\n\
     \      matcherType: label\n      matcherRegex: sentryEventId\n      url: https://re8ch-studio.sentry.io/issues/?project=4509349088985088&query=$${__value.raw}&start=$${__from:date:iso}&end=$${__to:date:iso}\n\
-    \      urlDisplayLabel: Find Sentry event\n"
+    \      urlDisplayLabel: Find Sentry event\n- name: Pigsty Static\n  uid: ds-static\n\
+    \  type: marcusolsson-static-datasource\n  access: proxy\n  editable: false\n"
 kind: ConfigMap
 metadata:
   labels:
@@ -6860,12 +6861,60 @@ metadata:
 spec:
   endpoints:
   - interval: 60s
+    metricRelabelConfigs:
+    - regex: 10\.(181\.22|250\.0)\.128:[0-9]+
+      replacement: pg-re8ch
+      sourceLabels:
+      - instance
+      targetLabel: cls
+    - regex: 10\.(181\.22|250\.0)\.128:[0-9]+
+      replacement: pg-re8ch-1
+      sourceLabels:
+      - instance
+      targetLabel: ins
+    - regex: 10\.(181\.22|250\.0)\.128:[0-9]+
+      replacement: 10.181.22.128
+      sourceLabels:
+      - instance
+      targetLabel: ip
     port: metrics-pg
     scrapeTimeout: 20s
   - interval: 60s
+    metricRelabelConfigs:
+    - regex: 10\.(181\.22|250\.0)\.128:[0-9]+
+      replacement: pg-re8ch
+      sourceLabels:
+      - instance
+      targetLabel: cls
+    - regex: 10\.(181\.22|250\.0)\.128:[0-9]+
+      replacement: pg-re8ch-1
+      sourceLabels:
+      - instance
+      targetLabel: ins
+    - regex: 10\.(181\.22|250\.0)\.128:[0-9]+
+      replacement: 10.181.22.128
+      sourceLabels:
+      - instance
+      targetLabel: ip
     port: pgbouncer
     scrapeTimeout: 20s
   - interval: 60s
+    metricRelabelConfigs:
+    - regex: 10\.(181\.22|250\.0)\.128:[0-9]+
+      replacement: pg-re8ch
+      sourceLabels:
+      - instance
+      targetLabel: cls
+    - regex: 10\.(181\.22|250\.0)\.128:[0-9]+
+      replacement: pg-re8ch-1
+      sourceLabels:
+      - instance
+      targetLabel: ins
+    - regex: 10\.(181\.22|250\.0)\.128:[0-9]+
+      replacement: 10.181.22.128
+      sourceLabels:
+      - instance
+      targetLabel: ip
     port: metrics-patroni
     relabelConfigs:
     - regex: 10\.181\.22\.128:8008
@@ -6875,9 +6924,41 @@ spec:
       targetLabel: __address__
     scrapeTimeout: 20s
   - interval: 60s
+    metricRelabelConfigs:
+    - regex: 10\.(181\.22|250\.0)\.128:[0-9]+
+      replacement: pg-re8ch
+      sourceLabels:
+      - instance
+      targetLabel: cls
+    - regex: 10\.(181\.22|250\.0)\.128:[0-9]+
+      replacement: pg-re8ch-1
+      sourceLabels:
+      - instance
+      targetLabel: ins
+    - regex: 10\.(181\.22|250\.0)\.128:[0-9]+
+      replacement: 10.181.22.128
+      sourceLabels:
+      - instance
+      targetLabel: ip
     port: metrics-haproxy
     scrapeTimeout: 20s
   - interval: 60s
+    metricRelabelConfigs:
+    - regex: 10\.(181\.22|250\.0)\.128:[0-9]+
+      replacement: pg-re8ch
+      sourceLabels:
+      - instance
+      targetLabel: cls
+    - regex: 10\.(181\.22|250\.0)\.128:[0-9]+
+      replacement: pg-re8ch-1
+      sourceLabels:
+      - instance
+      targetLabel: ins
+    - regex: 10\.(181\.22|250\.0)\.128:[0-9]+
+      replacement: 10.181.22.128
+      sourceLabels:
+      - instance
+      targetLabel: ip
     port: pgbackrest
     scrapeTimeout: 20s
   namespaceSelector:

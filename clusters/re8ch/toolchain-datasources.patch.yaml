@@ -72,3 +72,8 @@ data:
           matcherRegex: sentryEventId
           url: https://re8ch-studio.sentry.io/issues/?project=4509349088985088&query=$${__value.raw}&start=$${__from:date:iso}&end=$${__to:date:iso}
           urlDisplayLabel: Find Sentry event
+    - name: Pigsty Static
+      uid: ds-static
+      type: marcusolsson-static-datasource
+      access: proxy
+      editable: false
