@@ -192,7 +192,7 @@ spec:
           \ /input/dashboards.yaml 2>/dev/null | sha256sum)\n  [ \"${actual%% *}\"\
           \ = \"$expected\" ] && break\n  sleep 2\ndone\ncp /input/dashboards.yaml\
           \ /providers/dashboards.yaml\nif [ \"${actual%% *}\" != \"$expected\" ];\
-          \ then\n  echo 'Siren provider projection is stale'\n  exit 0\nfi\nlibraryDigest=b1cf698c1fe67cdaa206a0d9cbc46668609c867bb086968771bbddc381248517\n\
+          \ then\n  echo 'Siren provider projection is stale'\n  exit 0\nfi\nlibraryDigest=8fd3be7bd276b87d5797f95dc4fe549c6fc2e6ee5fd3546fdc00d9ec228f8bad\n\
           for attempt in $(seq 1 60); do\n  projection=$(readlink -f /input/..data)\n\
           \  actual=$(cat \"$projection/library.b64\" \"$projection/siren-discovery.html\"\
           \ 2>/dev/null | sha256sum)\n  [ \"${actual%% *}\" = \"$libraryDigest\" ]\
@@ -556,17 +556,70 @@ data:
     \ !== 'image/png') throw Error('Render failed');\n  const image = await response.blob();\n\
     \  const after = await read('user');\n  if (before.id !== after.id || after.orgId\
     \ !== org || !image.size || image.size > 20000000) throw Error('Invalid result');\n\
-    \  return {type:'siren.png.v1',uid,org,title:dashboard.title,image};\n}\nif (window.top\
-    \ === window.self && window.opener) {\n  let busy = false;\n  window.addEventListener('message',\
+    \  return {type:'siren.png.v1',uid,org,title:dashboard.title,image};\n}\nlet binding;\n\
+    async function live(req) {\n  const user = await read('user');\n  // This check\
+    \ rejects mismatched profiles. Grafana independently authorizes\n  // every request\
+    \ using its own current session, never a claimed subject.\n  if (!user.email ||\
+    \ user.email.toLowerCase() !== req.email?.toLowerCase() ||\n      !user.id ||\
+    \ !user.orgId || (binding && (binding.id!==user.id || binding.orgId!==user.orgId)))\n\
+    \    throw Error('profile');\n  binding = user;\n  const result = {type:'siren.live.v1',org:user.orgId,request:req.request};\n\
+    \  if (!req.uid) {\n    Object.assign(result,{boards:(await discover()).boards});\n\
+    \  } else {\n    if (!/^[-_a-zA-Z0-9]{1,80}$/.test(req.uid) || req.org !== user.orgId\
+    \ ||\n        ![1,6,12,24].includes(req.hours)) throw Error('request');\n    const\
+    \ {dashboard} = await read('dashboards/uid/'+req.uid);\n    const panels = [];\n\
+    \    function visit(items) {\n      for (const p of items||[]) {\n        if (p.targets?.length\
+    \ && Number.isSafeInteger(p.id)) panels.push(p);\n        if (p.panels) visit(p.panels);\n\
+    \      }\n    }\n    visit(dashboard.panels);\n    result.uid = dashboard.uid;\n\
+    \    result.panels = panels.map(p=>({id:p.id,title:p.title,type:p.type}));\n \
+    \   const queries = [], sources = {};\n    const step = req.hours<=6?60:req.hours*10;\n\
+    \    const end = Math.floor(Date.now()/(step*1000))*step*1000;\n    for (const\
+    \ p of panels) {\n      if (req.panels?.length && !req.panels.includes(p.id))\
+    \ continue;\n      for (const target of p.targets) {\n        const ds = target.datasource\
+    \ || p.datasource;\n        if (queries.length>=12 || target.hide || ds?.type!=='prometheus'\
+    \ ||\n            !/^[-_a-zA-Z0-9]+$/.test(ds.uid) || typeof target.expr!=='string')\
+    \ continue;\n        const expr = target.expr.replaceAll('$__rate_interval',Math.max(step*4,300)+'s')\n\
+    \          .replaceAll('$__interval_ms',String(step*1000)).replaceAll('$__interval',step+'s')\n\
+    \          .replaceAll('$__range',req.hours+'h');\n        if (/\\$[a-zA-Z_{]/.test(expr))\
+    \ continue;\n        const refId='Q'+queries.length;\n        queries.push({refId,datasource:{type:'prometheus',uid:ds.uid},expr,range:true,instant:false,\n\
+    \          format:'time_series',intervalMs:step*1000,maxDataPoints:360});\n  \
+    \      sources[refId]={id:p.id,title:p.title,unit:p.fieldConfig?.defaults?.unit||''};\n\
+    \      }\n    }\n    result.series=[];\n    result.failed=[];\n    if (queries.length)\
+    \ {\n      const response=await fetch('/grafana/api/ds/query',{method:'POST',redirect:'error',cache:'no-store',\n\
+    \        headers:{'Content-Type':'application/json','X-Grafana-Org-Id':String(user.orgId)},\n\
+    \        body:JSON.stringify({from:String(end-req.hours*3600000),to:String(end),queries}),\n\
+    \        signal:AbortSignal.timeout(25000)});\n      const {results}=await response.json();\n\
+    \      if (!results) throw Error('query');\n      for (const {refId} of queries)\
+    \ {\n        const row=results[refId], source=sources[refId];\n        if (!row\
+    \ || row.error) {result.failed.push(source.id);continue;}\n        for (const\
+    \ f of (row.frames||[]).slice(0,24)) {\n          const fields=f.schema?.fields||[],\
+    \ columns=f.data?.values||[];\n          const time=columns[fields.findIndex(x=>x.type==='time')];\n\
+    \          const i=fields.findIndex(x=>x.type==='number');\n          if (!time\
+    \ || !columns[i]) continue;\n          const labels=fields[i].labels||{};\n  \
+    \        const key=Object.keys(labels).sort().map(k=>k+'='+labels[k]).join(',\
+    \ ');\n          const values=time.map((t,n)=>[t/1000,columns[i][n]]).filter(([t,v])=>Number.isFinite(t)&&Number.isFinite(v)).slice(-361);\n\
+    \          if (values.length) result.series.push({...source,refId,labels:key,values});\n\
+    \        }\n      }\n    }\n    try {\n      const groups=await read('alertmanager/grafana/api/v2/alerts?active=true');\n\
+    \      result.alerts=groups.slice(0,100).map(a=>({name:a.labels?.alertname,state:a.status?.state,since:a.startsAt}));\n\
+    \    } catch {result.alerts=null;}\n  }\n  const after=await read('user');\n \
+    \ if (after.id!==user.id || after.orgId!==user.orgId || after.email!==user.email)\
+    \ throw Error('profile');\n  return result;\n}\nif (window.top === window.self\
+    \ && window.opener) {\n  let busy = false;\n  window.addEventListener('message',\
     \ async event => {\n    if (busy || event.source !== window.opener || !origins.includes(event.origin)\
     \ ||\n        (event.data !== 'siren.list.v1' && !(event.origin === origins[0]\
-    \ && event.data?.type === 'siren.render.v1'))) return;\n    busy = true;\n   \
-    \ try {\n      const listing = event.data === 'siren.list.v1';\n      if (!listing)\
+    \ && ['siren.render.v1','siren.live.v1'].includes(event.data?.type)))) return;\n\
+    \    if (event.data?.type === 'siren.live.v1') {\n      busy = true;\n      try\
+    \ {\n        const data = await live(event.data);\n        event.source.postMessage(data,event.origin);\n\
+    \        message.textContent = 'Connected to Siren. Keep this window open for\
+    \ live updates. You can minimize it.';\n      } catch (err) {\n        event.source.postMessage({type:'siren.live.error',reason:err.message==='profile'?'profile':'access'},event.origin);\n\
+    \        message.textContent = 'Check that both sessions use the same RE8CH account\
+    \ and active organization.';\n        document.getElementById('login').hidden=false;\n\
+    \      } finally {busy=false;}\n      return;\n    }\n    busy = true;\n    try\
+    \ {\n      const listing = event.data === 'siren.list.v1';\n      if (!listing)\
     \ message.textContent = 'Rendering your dashboard in Grafana\u2026';\n      const\
     \ result = listing ? await discover() : await renderBoard(event.data);\n     \
     \ event.source.postMessage(result, event.origin);\n      message.textContent =\
     \ 'Dashboards sent to Siren.';\n      window.close();\n    } catch {\n      if\
-    \ (event.data?.type === 'siren.render.v1') event.source.postMessage({type:'siren.error.v1'},\
+    \ (['siren.render.v1','siren.live.v1'].includes(event.data?.type)) event.source.postMessage({type:'siren.error.v1'},\
     \ event.origin);\n      message.textContent = 'Sign in or check your Grafana access,\
     \ then try again.';\n      document.getElementById('login').hidden = false;\n\
     \    }\n  });\n  for (const origin of origins) window.opener.postMessage('siren.ready.v1',\

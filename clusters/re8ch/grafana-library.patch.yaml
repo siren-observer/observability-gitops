@@ -68,11 +68,102 @@ data:
       if (before.id !== after.id || after.orgId !== org || !image.size || image.size > 20000000) throw Error('Invalid result');
       return {type:'siren.png.v1',uid,org,title:dashboard.title,image};
     }
+    let binding;
+    async function live(req) {
+      const user = await read('user');
+      // This check rejects mismatched profiles. Grafana independently authorizes
+      // every request using its own current session, never a claimed subject.
+      if (!user.email || user.email.toLowerCase() !== req.email?.toLowerCase() ||
+          !user.id || !user.orgId || (binding && (binding.id!==user.id || binding.orgId!==user.orgId)))
+        throw Error('profile');
+      binding = user;
+      const result = {type:'siren.live.v1',org:user.orgId,request:req.request};
+      if (!req.uid) {
+        Object.assign(result,{boards:(await discover()).boards});
+      } else {
+        if (!/^[-_a-zA-Z0-9]{1,80}$/.test(req.uid) || req.org !== user.orgId ||
+            ![1,6,12,24].includes(req.hours)) throw Error('request');
+        const {dashboard} = await read('dashboards/uid/'+req.uid);
+        const panels = [];
+        function visit(items) {
+          for (const p of items||[]) {
+            if (p.targets?.length && Number.isSafeInteger(p.id)) panels.push(p);
+            if (p.panels) visit(p.panels);
+          }
+        }
+        visit(dashboard.panels);
+        result.uid = dashboard.uid;
+        result.panels = panels.map(p=>({id:p.id,title:p.title,type:p.type}));
+        const queries = [], sources = {};
+        const step = req.hours<=6?60:req.hours*10;
+        const end = Math.floor(Date.now()/(step*1000))*step*1000;
+        for (const p of panels) {
+          if (req.panels?.length && !req.panels.includes(p.id)) continue;
+          for (const target of p.targets) {
+            const ds = target.datasource || p.datasource;
+            if (queries.length>=12 || target.hide || ds?.type!=='prometheus' ||
+                !/^[-_a-zA-Z0-9]+$/.test(ds.uid) || typeof target.expr!=='string') continue;
+            const expr = target.expr.replaceAll('$__rate_interval',Math.max(step*4,300)+'s')
+              .replaceAll('$__interval_ms',String(step*1000)).replaceAll('$__interval',step+'s')
+              .replaceAll('$__range',req.hours+'h');
+            if (/\$[a-zA-Z_{]/.test(expr)) continue;
+            const refId='Q'+queries.length;
+            queries.push({refId,datasource:{type:'prometheus',uid:ds.uid},expr,range:true,instant:false,
+              format:'time_series',intervalMs:step*1000,maxDataPoints:360});
+            sources[refId]={id:p.id,title:p.title,unit:p.fieldConfig?.defaults?.unit||''};
+          }
+        }
+        result.series=[];
+        result.failed=[];
+        if (queries.length) {
+          const response=await fetch('/grafana/api/ds/query',{method:'POST',redirect:'error',cache:'no-store',
+            headers:{'Content-Type':'application/json','X-Grafana-Org-Id':String(user.orgId)},
+            body:JSON.stringify({from:String(end-req.hours*3600000),to:String(end),queries}),
+            signal:AbortSignal.timeout(25000)});
+          const {results}=await response.json();
+          if (!results) throw Error('query');
+          for (const {refId} of queries) {
+            const row=results[refId], source=sources[refId];
+            if (!row || row.error) {result.failed.push(source.id);continue;}
+            for (const f of (row.frames||[]).slice(0,24)) {
+              const fields=f.schema?.fields||[], columns=f.data?.values||[];
+              const time=columns[fields.findIndex(x=>x.type==='time')];
+              const i=fields.findIndex(x=>x.type==='number');
+              if (!time || !columns[i]) continue;
+              const labels=fields[i].labels||{};
+              const key=Object.keys(labels).sort().map(k=>k+'='+labels[k]).join(', ');
+              const values=time.map((t,n)=>[t/1000,columns[i][n]]).filter(([t,v])=>Number.isFinite(t)&&Number.isFinite(v)).slice(-361);
+              if (values.length) result.series.push({...source,refId,labels:key,values});
+            }
+          }
+        }
+        try {
+          const groups=await read('alertmanager/grafana/api/v2/alerts?active=true');
+          result.alerts=groups.slice(0,100).map(a=>({name:a.labels?.alertname,state:a.status?.state,since:a.startsAt}));
+        } catch {result.alerts=null;}
+      }
+      const after=await read('user');
+      if (after.id!==user.id || after.orgId!==user.orgId || after.email!==user.email) throw Error('profile');
+      return result;
+    }
     if (window.top === window.self && window.opener) {
       let busy = false;
       window.addEventListener('message', async event => {
         if (busy || event.source !== window.opener || !origins.includes(event.origin) ||
-            (event.data !== 'siren.list.v1' && !(event.origin === origins[0] && event.data?.type === 'siren.render.v1'))) return;
+            (event.data !== 'siren.list.v1' && !(event.origin === origins[0] && ['siren.render.v1','siren.live.v1'].includes(event.data?.type)))) return;
+        if (event.data?.type === 'siren.live.v1') {
+          busy = true;
+          try {
+            const data = await live(event.data);
+            event.source.postMessage(data,event.origin);
+            message.textContent = 'Connected to Siren. Keep this window open for live updates. You can minimize it.';
+          } catch (err) {
+            event.source.postMessage({type:'siren.live.error',reason:err.message==='profile'?'profile':'access'},event.origin);
+            message.textContent = 'Check that both sessions use the same RE8CH account and active organization.';
+            document.getElementById('login').hidden=false;
+          } finally {busy=false;}
+          return;
+        }
         busy = true;
         try {
           const listing = event.data === 'siren.list.v1';
@@ -82,7 +173,7 @@ data:
           message.textContent = 'Dashboards sent to Siren.';
           window.close();
         } catch {
-          if (event.data?.type === 'siren.render.v1') event.source.postMessage({type:'siren.error.v1'}, event.origin);
+          if (['siren.render.v1','siren.live.v1'].includes(event.data?.type)) event.source.postMessage({type:'siren.error.v1'}, event.origin);
           message.textContent = 'Sign in or check your Grafana access, then try again.';
           document.getElementById('login').hidden = false;
         }
