@@ -192,7 +192,7 @@ spec:
           \ /input/dashboards.yaml 2>/dev/null | sha256sum)\n  [ \"${actual%% *}\"\
           \ = \"$expected\" ] && break\n  sleep 2\ndone\ncp /input/dashboards.yaml\
           \ /providers/dashboards.yaml\nif [ \"${actual%% *}\" != \"$expected\" ];\
-          \ then\n  echo 'Siren provider projection is stale'\n  exit 0\nfi\nlibraryDigest=d9ddf46867a86d9f544fde7a64d2b820b8c963b125a0fab9ff093714a3a522fd\n\
+          \ then\n  echo 'Siren provider projection is stale'\n  exit 0\nfi\nlibraryDigest=b1cf698c1fe67cdaa206a0d9cbc46668609c867bb086968771bbddc381248517\n\
           for attempt in $(seq 1 60); do\n  projection=$(readlink -f /input/..data)\n\
           \  actual=$(cat \"$projection/library.b64\" \"$projection/siren-discovery.html\"\
           \ 2>/dev/null | sha256sum)\n  [ \"${actual%% *}\" = \"$libraryDigest\" ]\
@@ -532,15 +532,37 @@ data:
     \ === before) throw Error('Pagination stalled');\n  }\n  const after = await read('user');\n\
     \  if (account.id !== after.id || account.orgId !== after.orgId || !Number.isSafeInteger(after.orgId))\
     \ {\n    throw Error('Session changed');\n  }\n  return {type:'siren.boards.v1',\
-    \ org:after.orgId, boards:[...boards.values()]};\n}\nif (window.top === window.self\
-    \ && window.opener) {\n  let busy = false;\n  window.addEventListener('message',\
+    \ org:after.orgId, boards:[...boards.values()]};\n}\nasync function renderBoard(request)\
+    \ {\n  const {uid,org,range,variables} = request;\n  if (typeof uid !== 'string'\
+    \ || !/^[-_a-zA-Z0-9]{1,80}$/.test(uid) ||\n      !Number.isSafeInteger(org) ||\
+    \ org < 1 || !['1h','6h','12h','24h','7d'].includes(range) ||\n      !Array.isArray(variables)\
+    \ || variables.length > 32) throw Error('Invalid view');\n  const before = await\
+    \ read('user');\n  if (before.orgId !== org) throw Error('Switch organization');\n\
+    \  const {dashboard} = await read('dashboards/uid/'+uid);\n  if (dashboard.uid\
+    \ !== uid) throw Error('Invalid dashboard');\n  const params = new URLSearchParams({orgId:org,from:'now-'+range,to:'now',width:1600,height:1800,theme:'dark',kiosk:'1'});\n\
+    \  for (const [key,value] of variables) {\n    if (!/^var-[\\w-]+$/.test(key)\
+    \ || typeof value !== 'string' || value.length > 160 ||\n        !dashboard.templating?.list?.some(v=>'var-'+v.name\
+    \ === key)) throw Error('Invalid variable');\n    params.append(key,value);\n\
+    \  }\n  const response = await fetch('/grafana/render/d/'+uid+'/_?'+params, {\n\
+    \    credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(90000)\n\
+    \  });\n  if (!response.ok || response.headers.get('Content-Type')?.split(';')[0]\
+    \ !== 'image/png') throw Error('Render failed');\n  const image = await response.blob();\n\
+    \  const after = await read('user');\n  if (before.id !== after.id || after.orgId\
+    \ !== org || !image.size || image.size > 20000000) throw Error('Invalid result');\n\
+    \  return {type:'siren.png.v1',uid,org,title:dashboard.title,image};\n}\nif (window.top\
+    \ === window.self && window.opener) {\n  let busy = false;\n  window.addEventListener('message',\
     \ async event => {\n    if (busy || event.source !== window.opener || !origins.includes(event.origin)\
-    \ ||\n        event.data !== 'siren.list.v1') return;\n    busy = true;\n    try\
-    \ {\n      const result = await discover();\n      event.source.postMessage(result,\
-    \ event.origin);\n      message.textContent = 'Dashboards sent to Siren.';\n \
-    \     window.close();\n    } catch {\n      message.textContent = 'Sign in or\
-    \ check your Grafana access, then try again.';\n      document.getElementById('login').hidden\
-    \ = false;\n    }\n  });\n  for (const origin of origins) window.opener.postMessage('siren.ready.v1',\
+    \ ||\n        (event.data !== 'siren.list.v1' && !(event.origin === origins[0]\
+    \ && event.data?.type === 'siren.render.v1'))) return;\n    busy = true;\n   \
+    \ try {\n      const listing = event.data === 'siren.list.v1';\n      if (!listing)\
+    \ message.textContent = 'Rendering your dashboard in Grafana\u2026';\n      const\
+    \ result = listing ? await discover() : await renderBoard(event.data);\n     \
+    \ event.source.postMessage(result, event.origin);\n      message.textContent =\
+    \ 'Dashboards sent to Siren.';\n      window.close();\n    } catch {\n      if\
+    \ (event.data?.type === 'siren.render.v1') event.source.postMessage({type:'siren.error.v1'},\
+    \ event.origin);\n      message.textContent = 'Sign in or check your Grafana access,\
+    \ then try again.';\n      document.getElementById('login').hidden = false;\n\
+    \    }\n  });\n  for (const origin of origins) window.opener.postMessage('siren.ready.v1',\
     \ origin);\n} else {\n  message.textContent = 'Open the dashboard directory in\
     \ Grafana.';\n}\n</script></html>\n"
   siren.json: "{\n  \"title\": \"Siren \xB7 Re8ch workload health\",\n  \"uid\": \"\
