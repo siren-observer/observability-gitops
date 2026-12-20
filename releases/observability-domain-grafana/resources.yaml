@@ -181,13 +181,19 @@ spec:
       - command:
         - sh
         - -ec
-        - "cp /input/dashboards.yaml /providers/dashboards.yaml\norg=$(psql -XAtq\
-          \ -v ON_ERROR_STOP=1 -f /input/siren.sql) || exit 0\ncase \"$org\" in ''|*[!0-9]*)\
-          \ echo 'Siren tenant evidence unavailable'; exit 0;; esac\ncp /input/siren.json\
-          \ /siren/health.json\ncat > /providers/siren.yaml <<EOF\napiVersion: 1\n\
-          providers:\n  - name: siren-re8ch\n    orgId: $org\n    folder: Siren\n\
-          \    type: file\n    disableDeletion: true\n    options: {path: /etc/siren}\n\
-          EOF\necho 'Siren tenant OAuth membership and scoped sources observed'\n"
+        - "expected=7892aefdaa04dc8542ab4d8db9a7bc5ef0bc64fa4a04bfd5abe4e0c65b749b14\n\
+          for attempt in $(seq 1 45); do\n  actual=$(cat /input/siren.sql /input/siren.json\
+          \ /input/dashboards.yaml 2>/dev/null | sha256sum)\n  [ \"${actual%% *}\"\
+          \ = \"$expected\" ] && break\n  sleep 2\ndone\ncp /input/dashboards.yaml\
+          \ /providers/dashboards.yaml\nif [ \"${actual%% *}\" != \"$expected\" ];\
+          \ then\n  echo 'Siren provider projection is stale'\n  exit 0\nfi\norg=$(psql\
+          \ -XAtq -v ON_ERROR_STOP=1 -f /input/siren.sql) || exit 0\ncase \"$org\"\
+          \ in ''|*[!0-9]*) echo 'Siren tenant evidence unavailable'; exit 0;; esac\n\
+          cp /input/siren.json /siren/health.json\ncat > /providers/siren.yaml <<EOF\n\
+          apiVersion: 1\nproviders:\n  - name: siren-re8ch\n    orgId: $org\n    folder:\
+          \ Siren\n    type: file\n    disableDeletion: true\n    options: {path:\
+          \ /etc/siren}\nEOF\necho 'Siren tenant OAuth membership and scoped sources\
+          \ observed'\n"
         env:
         - name: PGHOST
           value: re8ch-grafana-postgresql
