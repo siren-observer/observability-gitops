@@ -443,6 +443,7 @@ rules:
   - httproutes
   resourceNames:
   - ops-lens-public
+  - siren-public
   verbs:
   - get
   - patch
