@@ -1,0 +1,11 @@
+# Native dashboard sources
+
+The exact source revisions are recorded in each upstream directory.
+
+- [Pigsty](https://github.com/pgsty/pigsty/tree/8164558ee863b87f77807469ea6eeafb20f2a6a5/files/grafana/pgsql) PostgreSQL suite, Apache 2.0. Keep the upstream license and original JSON.
+- Re8ch service-backend, clusters/re8ch/components/qianwen-ops/grafana-dashboards/qianwen. The Kubernetes board contains the Harbor row.
+
+Run `python grafana/library.py` then `python operations/releases/compile_domain.py`.
+The adapter rewrites job names, recovery metrics, datasource identifiers and Nuclio log syntax. SQL panels require a separately authorized PostgreSQL monitoring datasource. Installing files never grants a role or copies database credentials.
+
+The first-party popup reads the current session's organization and paginated dashboard search. Only approved Siren origins can request titles and identifiers. No catalog or session is persisted by the site.

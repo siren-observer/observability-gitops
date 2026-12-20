@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Siren · Grafana</title>
+<style>body{font:16px/1.6 system-ui;background:#111217;color:#e1e3ea;padding:2rem}a{color:#80baff;margin-right:1rem}</style>
+<h2>Siren · Grafana</h2>
+<p id="status">Reading dashboards for your current Grafana organization…</p>
+<a href="/grafana/dashboards">Grafana dashboards</a>
+<a href="/grafana/login?redirectTo=%2Fgrafana%2Fpublic%2Fsiren%2Findex.html" hidden id="login">Sign in with BiziOps</a>
+<script>
+const origins = ['https://srn.observer', 'https://cn.observable.re8ch.com'];
+const message = document.getElementById('status');
+async function read(path) {
+  const response = await fetch('/grafana/api/' + path, {credentials:'same-origin', cache:'no-store', redirect:'error'});
+  if (!response.ok) throw Error('Grafana unavailable');
+  return response.json();
+}
+async function discover() {
+  const account = await read('user');
+  const boards = new Map();
+  for (let page = 1; ; page++) {
+    const rows = await read('search?type=dash-db&limit=200&page=' + page);
+    const before = boards.size;
+    for (const row of rows) {
+      if (row.type === 'dash-db' && /^[-_a-zA-Z0-9]+$/.test(row.uid)) {
+        boards.set(row.uid, {uid:row.uid, title:row.title, folder:row.folderTitle || ''});
+      }
+    }
+    if (rows.length < 200) break;
+    if (boards.size === before) throw Error('Pagination stalled');
+  }
+  const after = await read('user');
+  if (account.id !== after.id || account.orgId !== after.orgId || !Number.isSafeInteger(after.orgId)) {
+    throw Error('Session changed');
+  }
+  return {type:'siren.boards.v1', org:after.orgId, boards:[...boards.values()]};
+}
+if (window.top === window.self && window.opener) {
+  let busy = false;
+  window.addEventListener('message', async event => {
+    if (busy || event.source !== window.opener || !origins.includes(event.origin) ||
+        event.data !== 'siren.list.v1') return;
+    busy = true;
+    try {
+      const result = await discover();
+      event.source.postMessage(result, event.origin);
+      message.textContent = 'Dashboards sent to Siren.';
+      window.close();
+    } catch {
+      message.textContent = 'Sign in or check your Grafana access, then try again.';
+      document.getElementById('login').hidden = false;
+    }
+  });
+  for (const origin of origins) window.opener.postMessage('siren.ready.v1', origin);
+} else {
+  message.textContent = 'Open the dashboard directory in Grafana.';
+}
+</script></html>

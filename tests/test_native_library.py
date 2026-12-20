@@ -1,0 +1,24 @@
+import base64
+import hashlib
+import io
+import json
+import tarfile
+import yaml
+from grafana.library import ROOT, SOURCES, dashboards
+
+
+def test_chart_inventory():
+    objects = list(yaml.safe_load_all((ROOT/'releases/observability-domain-grafana/resources.yaml').read_text()))
+    data = next(o['data'] for o in objects if o['metadata']['name']=='re8ch-grafana-dashboard-providers')
+    spec = next(o['spec']['template']['spec'] for o in objects if o['kind']=='Deployment' and o['metadata']['name']=='re8ch-grafana')
+    script = spec['initContainers'][0]['command'][-1]
+    assert hashlib.sha256((data['library.b64']+data['siren-discovery.html']).encode()).hexdigest() in script
+    assert 'orgId: 1' in script and '/etc/siren-library' in script
+    with tarfile.open(fileobj=io.BytesIO(base64.b64decode(data['library.b64']))) as archive:
+        boards = list(dashboards())
+        assert len(boards) == len(archive.getnames()) == len({b['uid'] for _,b in boards}) == 36
+        for folder, board in boards:
+            uid = board['uid']
+            assert json.load(archive.extractfile(f'{folder}/{uid}.json')) == board
+            original = json.loads((SOURCES[folder]/(uid+'.json')).read_text())
+            assert [p['id'] for p in board['panels']] == [p['id'] for p in original['panels']]
