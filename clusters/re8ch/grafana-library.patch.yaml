@@ -44,18 +44,45 @@ data:
       }
       return {type:'siren.boards.v1', org:after.orgId, boards:[...boards.values()]};
     }
+    async function renderBoard(request) {
+      const {uid,org,range,variables} = request;
+      if (typeof uid !== 'string' || !/^[-_a-zA-Z0-9]{1,80}$/.test(uid) ||
+          !Number.isSafeInteger(org) || org < 1 || !['1h','6h','12h','24h','7d'].includes(range) ||
+          !Array.isArray(variables) || variables.length > 32) throw Error('Invalid view');
+      const before = await read('user');
+      if (before.orgId !== org) throw Error('Switch organization');
+      const {dashboard} = await read('dashboards/uid/'+uid);
+      if (dashboard.uid !== uid) throw Error('Invalid dashboard');
+      const params = new URLSearchParams({orgId:org,from:'now-'+range,to:'now',width:1600,height:1800,theme:'dark',kiosk:'1'});
+      for (const [key,value] of variables) {
+        if (!/^var-[\w-]+$/.test(key) || typeof value !== 'string' || value.length > 160 ||
+            !dashboard.templating?.list?.some(v=>'var-'+v.name === key)) throw Error('Invalid variable');
+        params.append(key,value);
+      }
+      const response = await fetch('/grafana/render/d/'+uid+'/_?'+params, {
+        credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(90000)
+      });
+      if (!response.ok || response.headers.get('Content-Type')?.split(';')[0] !== 'image/png') throw Error('Render failed');
+      const image = await response.blob();
+      const after = await read('user');
+      if (before.id !== after.id || after.orgId !== org || !image.size || image.size > 20000000) throw Error('Invalid result');
+      return {type:'siren.png.v1',uid,org,title:dashboard.title,image};
+    }
     if (window.top === window.self && window.opener) {
       let busy = false;
       window.addEventListener('message', async event => {
         if (busy || event.source !== window.opener || !origins.includes(event.origin) ||
-            event.data !== 'siren.list.v1') return;
+            (event.data !== 'siren.list.v1' && !(event.origin === origins[0] && event.data?.type === 'siren.render.v1'))) return;
         busy = true;
         try {
-          const result = await discover();
+          const listing = event.data === 'siren.list.v1';
+          if (!listing) message.textContent = 'Rendering your dashboard in Grafana…';
+          const result = listing ? await discover() : await renderBoard(event.data);
           event.source.postMessage(result, event.origin);
           message.textContent = 'Dashboards sent to Siren.';
           window.close();
         } catch {
+          if (event.data?.type === 'siren.render.v1') event.source.postMessage({type:'siren.error.v1'}, event.origin);
           message.textContent = 'Sign in or check your Grafana access, then try again.';
           document.getElementById('login').hidden = false;
         }

@@ -14,3 +14,5 @@ Pigsty recording formulas come from files/victoria/rules/pgsql.yml in the same
 pinned revision. Compile reachable expressions as MetricsQL WITH templates
 on the raw VM store. Do not install the upstream alert groups or assume raw
 queries can read chained recording results stored only in Analytics.
+
+Only https://srn.observer may request a PNG through the opener. The bridge checks the current organization, reads the dashboard as the signed-in user, validates variables against that dashboard and rechecks the account before returning the image. Do not return credentials or proxy arbitrary URLs.
