@@ -37,9 +37,9 @@ spec:
         - name: OPS_LENS_AUTH
           value: required
         - name: OPS_LENS_PUBLIC_URL
-          value: https://ops-lens.tools.re8ch.com
+          value: https://siren.service.re8ch.com
         - name: OPS_LENS_OAUTH_CLIENT_ID
-          value: 886eec85-8970-4e59-8650-b31ba9b8dbce
+          value: 2d69e7d4-4f85-4d1a-ba91-a1113d5092d4
         - name: OPS_LENS_ORG_SCOPES
           value: '{"admin": "*", "re8ch": "*"}'
         image: python:3.13-alpine@sha256:9ba6d8cbebf0fb6546ae71f2a1c14f6ffd2fdab83af7fa5669734ef30ad48844
@@ -2061,7 +2061,7 @@ data:
     \ json\nimport math\nimport os\nimport random\nimport secrets\nimport statistics\
     \ as st\nimport sys\nimport threading\nimport time\nimport urllib.parse\nimport\
     \ urllib.request\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\
-    \nVERSION = \"0.4.0\"\nDATASOURCES = {\n    \"raw\": os.environ.get(\"OPS_LENS_RAW_URL\"\
+    \nVERSION = \"0.5.0\"\nDATASOURCES = {\n    \"raw\": os.environ.get(\"OPS_LENS_RAW_URL\"\
     ,\n                          \"http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus\"\
     ),\n    \"analytics\": os.environ.get(\"OPS_LENS_ANALYTICS_URL\",\n          \
     \                      \"http://vmsingle-re8ch-analytics.observability-system.svc:8429\"\
@@ -2787,18 +2787,52 @@ data:
     \ [\"id\"])),\n    \"get_sensing\": (tool_get_sensing, \"Siren sensing: current\
     \ calibrated pressure, fingerprint (most deviant signals) and per-signal deviation\
     \ for every node. Pressure > 1 pages as warning, > 2 as critical.\",\n       \
-    \             schema({}, [])),\n}\n\n\ndef call_tool(name, args):\n    if name\
-    \ not in TOOLS:\n        raise ToolError(\"unknown tool %r\" % name)\n    _STATS[\"\
-    calls\"][name] = _STATS[\"calls\"].get(name, 0) + 1\n    allowed = TOOLS[name][2][\"\
-    properties\"]\n    unknown = sorted(set(args or {}) - set(allowed))\n    if unknown:\n\
-    \        _STATS[\"errors\"][name] = _STATS[\"errors\"].get(name, 0) + 1\n    \
-    \    raise ToolError(\"unknown argument(s) %s; allowed: %s\" % (\", \".join(unknown),\
-    \ \", \".join(sorted(allowed))))\n    try:\n        return TOOLS[name][0](args\
-    \ or {})\n    except ToolError:\n        _STATS[\"errors\"][name] = _STATS[\"\
-    errors\"].get(name, 0) + 1\n        raise\n    except Exception as e:  # noqa:\
-    \ BLE001 - report, never crash the server\n        _STATS[\"errors\"][name] =\
-    \ _STATS[\"errors\"].get(name, 0) + 1\n        raise ToolError(\"%s: %s\" % (type(e).__name__,\
-    \ e))\n\n\n# ===================================================================\
+    \             schema({}, [])),\n}\n\n\n# Catalog only accepts fixed paths with\
+    \ inline JSON inputs. Keep query text server-side.\nSIGNALS = {\n    \"cpu\":\
+    \ '1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))',\n    \"memory\"\
+    : '1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes)',\n\
+    \    \"ready_nodes\": 'sum(kube_node_status_condition{condition=\"Ready\",status=\"\
+    true\"})',\n    \"scrape_success\": 'avg(up)',\n}\nSIREN_API = {\n    \"/v1/panel\"\
+    : (\"siren_panel\", \"Read a named Siren chart\", {\"id\": sorted(PANELS)}),\n\
+    \    \"/v1/correlation\": (\"siren_correlation\", \"Compare two signals and their\
+    \ changes\",\n                        {\"left\": sorted(SIGNALS), \"right\": sorted(SIGNALS),\
+    \ \"range\": [\"6h\", \"24h\", \"7d\"]}),\n}\n\n\ndef openapi_document():\n  \
+    \  paths = {}\n    for path, (name, summary, fields) in SIREN_API.items():\n \
+    \       body = {\"type\": \"object\", \"additionalProperties\": False, \"required\"\
+    : list(fields),\n                \"properties\": {k: {\"type\": \"string\", \"\
+    enum\": v} for k, v in fields.items()}}\n        paths[path] = {\"post\": {\n\
+    \            \"operationId\": name, \"summary\": summary, \"x-re8ch-scopes\":\
+    \ [\"siren.read\"],\n            \"requestBody\": {\"required\": True, \"content\"\
+    : {\"application/json\": {\"schema\": body}}},\n            \"responses\": {\"\
+    200\": {\"description\": summary, \"content\": {\n                \"application/json\"\
+    : {\"schema\": {\"type\": \"object\"}}}},\n                \"400\": {\"description\"\
+    : \"Invalid selection\"}, \"401\": {\"description\": \"Sign in\"},\n         \
+    \       \"403\": {\"description\": \"Access denied\"}, \"503\": {\"description\"\
+    : \"Data unavailable\"}},\n        }}\n    return {\"openapi\": \"3.1.0\", \"\
+    info\": {\"title\": \"Siren Observer\", \"version\": VERSION},\n            \"\
+    servers\": [{\"url\": PUBLIC_URL}], \"paths\": paths, \"security\": [{\"bearerAuth\"\
+    : []}],\n            \"components\": {\"securitySchemes\": {\"bearerAuth\": {\"\
+    type\": \"http\", \"scheme\": \"bearer\"}}}}\n\n\ndef siren_read(path, args):\n\
+    \    fields = SIREN_API[path][2]\n    if not isinstance(args, dict) or args.keys()\
+    \ != fields.keys() or any(\n            args[k] not in allowed for k, allowed\
+    \ in fields.items()):\n        raise ValueError(\"invalid selection\")\n    if\
+    \ path == \"/v1/panel\":\n        result = call_tool(\"get_panel\", args)\n  \
+    \      result.pop(\"query\", None)\n        return result\n    if args[\"left\"\
+    ] == args[\"right\"]:\n        raise ValueError(\"select two different signals\"\
+    )\n    result = call_tool(\"get_correlations\", {\n        \"exprs\": {args[k]:\
+    \ SIGNALS[args[k]] for k in (\"left\", \"right\")}, \"range\": args[\"range\"\
+    ]})\n    result.pop(\"exprs\", None)\n    return result\n\n\ndef call_tool(name,\
+    \ args):\n    if name not in TOOLS:\n        raise ToolError(\"unknown tool %r\"\
+    \ % name)\n    _STATS[\"calls\"][name] = _STATS[\"calls\"].get(name, 0) + 1\n\
+    \    allowed = TOOLS[name][2][\"properties\"]\n    unknown = sorted(set(args or\
+    \ {}) - set(allowed))\n    if unknown:\n        _STATS[\"errors\"][name] = _STATS[\"\
+    errors\"].get(name, 0) + 1\n        raise ToolError(\"unknown argument(s) %s;\
+    \ allowed: %s\" % (\", \".join(unknown), \", \".join(sorted(allowed))))\n    try:\n\
+    \        return TOOLS[name][0](args or {})\n    except ToolError:\n        _STATS[\"\
+    errors\"][name] = _STATS[\"errors\"].get(name, 0) + 1\n        raise\n    except\
+    \ Exception as e:  # noqa: BLE001 - report, never crash the server\n        _STATS[\"\
+    errors\"][name] = _STATS[\"errors\"].get(name, 0) + 1\n        raise ToolError(\"\
+    %s: %s\" % (type(e).__name__, e))\n\n\n# ===================================================================\
     \ MCP\ndef mcp_handle(msg):\n    mid = msg.get(\"id\")\n    method = msg.get(\"\
     method\")\n    if method == \"initialize\":\n        return {\"jsonrpc\": \"2.0\"\
     , \"id\": mid, \"result\": {\n            \"protocolVersion\": (msg.get(\"params\"\
@@ -2887,13 +2921,14 @@ data:
     //\") else \"/\", [\n            \"ol_at=%s; Path=/; Max-Age=%d; HttpOnly; Secure;\
     \ SameSite=Lax\" % (at, ttl),\n            \"ol_pkce=; Path=/callback; Max-Age=0;\
     \ HttpOnly; Secure; SameSite=Lax\"])\n\n    def do_GET(self):\n        path =\
-    \ urllib.parse.urlparse(self.path)\n        if path.path == \"/healthz\":\n  \
-    \          return self._send(200, {\"ok\": True, \"version\": VERSION})\n    \
-    \    if path.path == \"/metrics\" and self.headers.get(\"X-Forwarded-For\"):\n\
-    \            return self._send(404, {\"error\": \"not found\"})\n        if path.path\
-    \ == \"/metrics\":\n            lines = [\"# TYPE ops_lens_tool_calls_total counter\"\
-    ]\n            lines += ['ops_lens_tool_calls_total{tool=\"%s\"} %d' % kv for\
-    \ kv in _STATS[\"calls\"].items()]\n            lines += [\"# TYPE ops_lens_tool_errors_total\
+    \ urllib.parse.urlparse(self.path)\n        if path.path == \"/openapi.json\"\
+    :\n            return self._send(200, openapi_document())\n        if path.path\
+    \ == \"/healthz\":\n            return self._send(200, {\"ok\": True, \"version\"\
+    : VERSION})\n        if path.path == \"/metrics\" and self.headers.get(\"X-Forwarded-For\"\
+    ):\n            return self._send(404, {\"error\": \"not found\"})\n        if\
+    \ path.path == \"/metrics\":\n            lines = [\"# TYPE ops_lens_tool_calls_total\
+    \ counter\"]\n            lines += ['ops_lens_tool_calls_total{tool=\"%s\"} %d'\
+    \ % kv for kv in _STATS[\"calls\"].items()]\n            lines += [\"# TYPE ops_lens_tool_errors_total\
     \ counter\"]\n            lines += ['ops_lens_tool_errors_total{tool=\"%s\"} %d'\
     \ % kv for kv in _STATS[\"errors\"].items()]\n            lines += [\"ops_lens_start_time_seconds\
     \ %d\" % _STATS[\"started\"]]\n            lines += sensing_metrics()\n      \
@@ -2927,30 +2962,42 @@ data:
     \ fn), \"rb\") as f:\n                    return self._send(200, f.read(), ct)\n\
     \            except OSError:\n                return self._send(404, {\"error\"\
     : \"missing static file\"})\n        return self._send(404, {\"error\": \"not\
-    \ found\"})\n\n    def do_POST(self):\n        if urllib.parse.urlparse(self.path).path\
-    \ != \"/mcp\":\n            return self._send(404, {\"error\": \"not found\"})\n\
-    \        if self._authorize() is False:\n            return\n        n = int(self.headers.get(\"\
-    Content-Length\") or 0)\n        if n > 1 << 20:\n            return self._send(413,\
-    \ {\"error\": \"request too large\"})\n        try:\n            msg = json.loads(self.rfile.read(n)\
-    \ or b\"{}\")\n        except ValueError:\n            return self._send(400,\
-    \ {\"jsonrpc\": \"2.0\", \"id\": None, \"error\": {\"code\": -32700, \"message\"\
-    : \"parse error\"}})\n        if isinstance(msg, list):\n            out = [r\
-    \ for r in (mcp_handle(m) for m in msg) if r is not None]\n            return\
-    \ self._send(200, out) if out else self._send(202, b\"\")\n        r = mcp_handle(msg)\n\
-    \        return self._send(202, b\"\") if r is None else self._send(200, r)\n\n\
-    \    def do_DELETE(self):\n        return self._send(405, {\"error\": \"sessions\
-    \ are not used\"})\n\n\ndef main(argv):\n    if len(argv) >= 2 and argv[1] ==\
-    \ \"call\":\n        args = json.loads(argv[3]) if len(argv) > 3 else {}\n   \
-    \     try:\n            print(json.dumps(call_tool(argv[2], args), ensure_ascii=False,\
-    \ indent=1))\n        except ToolError as e:\n            print(json.dumps({\"\
-    error\": str(e)}))\n            return 1\n        return 0\n    if len(argv) >=\
-    \ 2 and argv[1] == \"list\":\n        print(\"\\n\".join(TOOLS))\n        return\
-    \ 0\n    port = int(os.environ.get(\"OPS_LENS_PORT\", \"8080\"))\n    srv = ThreadingHTTPServer((\"\
-    0.0.0.0\", port), Handler)\n    srv.daemon_threads = True\n    if SENSING_ENABLED:\n\
-    \        threading.Thread(target=_sensing_loop, name=\"siren-sensing\", daemon=True).start()\n\
-    \    print(\"ops-lens %s listening on :%d\" % (VERSION, port), flush=True)\n \
-    \   srv.serve_forever()\n    return 0\n\n\nif __name__ == \"__main__\":\n    random.seed(0)\n\
-    \    sys.exit(main(sys.argv))\n"
+    \ found\"})\n\n    def do_POST(self):\n        path = urllib.parse.urlparse(self.path).path\n\
+    \        if path in SIREN_API:\n            if AUTH_MODE == \"off\":\n       \
+    \         return self._send(503, {\"error\": \"identity not configured\"})\n \
+    \           if self._authorize() is False:\n                return\n         \
+    \   if self.headers.get_content_type() != \"application/json\":\n            \
+    \    return self._send(415, {\"error\": \"JSON required\"})\n            try:\n\
+    \                size = int(self.headers.get(\"Content-Length\", \"0\"))\n   \
+    \             if not 0 < size <= 4096:\n                    return self._send(413,\
+    \ {\"error\": \"invalid body size\"})\n                result = siren_read(path,\
+    \ json.loads(self.rfile.read(size)))\n            except ValueError:\n       \
+    \         return self._send(400, {\"error\": \"invalid selection\"})\n       \
+    \     except ToolError:\n                return self._send(503, {\"error\": \"\
+    signal data unavailable\"})\n            return self._send(200, result)\n    \
+    \    if path != \"/mcp\":\n            return self._send(404, {\"error\": \"not\
+    \ found\"})\n        if self._authorize() is False:\n            return\n    \
+    \    n = int(self.headers.get(\"Content-Length\") or 0)\n        if n > 1 << 20:\n\
+    \            return self._send(413, {\"error\": \"request too large\"})\n    \
+    \    try:\n            msg = json.loads(self.rfile.read(n) or b\"{}\")\n     \
+    \   except ValueError:\n            return self._send(400, {\"jsonrpc\": \"2.0\"\
+    , \"id\": None, \"error\": {\"code\": -32700, \"message\": \"parse error\"}})\n\
+    \        if isinstance(msg, list):\n            out = [r for r in (mcp_handle(m)\
+    \ for m in msg) if r is not None]\n            return self._send(200, out) if\
+    \ out else self._send(202, b\"\")\n        r = mcp_handle(msg)\n        return\
+    \ self._send(202, b\"\") if r is None else self._send(200, r)\n\n    def do_DELETE(self):\n\
+    \        return self._send(405, {\"error\": \"sessions are not used\"})\n\n\n\
+    def main(argv):\n    if len(argv) >= 2 and argv[1] == \"call\":\n        args\
+    \ = json.loads(argv[3]) if len(argv) > 3 else {}\n        try:\n            print(json.dumps(call_tool(argv[2],\
+    \ args), ensure_ascii=False, indent=1))\n        except ToolError as e:\n    \
+    \        print(json.dumps({\"error\": str(e)}))\n            return 1\n      \
+    \  return 0\n    if len(argv) >= 2 and argv[1] == \"list\":\n        print(\"\\\
+    n\".join(TOOLS))\n        return 0\n    port = int(os.environ.get(\"OPS_LENS_PORT\"\
+    , \"8080\"))\n    srv = ThreadingHTTPServer((\"0.0.0.0\", port), Handler)\n  \
+    \  srv.daemon_threads = True\n    if SENSING_ENABLED:\n        threading.Thread(target=_sensing_loop,\
+    \ name=\"siren-sensing\", daemon=True).start()\n    print(\"ops-lens %s listening\
+    \ on :%d\" % (VERSION, port), flush=True)\n    srv.serve_forever()\n    return\
+    \ 0\n\n\nif __name__ == \"__main__\":\n    random.seed(0)\n    sys.exit(main(sys.argv))\n"
   siren-verify.js: "{\n  // siren_verify\uFF08observability-gitops analysis/siren_verify\uFF09\
     \u5728\u6D4F\u89C8\u5668\u91CC\u7684\u79FB\u690D\uFF1A\u53EA\u505A\u5230 L2\uFF0C\
     \u65B9\u5411\u548C\u5E72\u9884\u4E0D\u5728\u9875\u9762\u91CC\u505A\u3002\n  const\
@@ -4611,10 +4658,14 @@ metadata:
 spec:
   hostnames:
   - ops-lens.tools.re8ch.com
+  - siren.service.re8ch.com
   parentRefs:
   - name: re8ch-gateway-canary
     namespace: kube-system
     sectionName: tools-wildcard-https
+  - name: re8ch-gateway-canary
+    namespace: kube-system
+    sectionName: service-wildcard-https
   rules:
   - backendRefs:
     - name: ops-lens
