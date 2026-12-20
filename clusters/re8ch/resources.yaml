@@ -1733,6 +1733,8 @@ spec:
           readOnly: true
           subPath: composite-alerts.yaml
         - {name: siren-health, mountPath: /etc/siren, readOnly: true}
+        - {name: grafana-library, mountPath: /etc/siren-library, readOnly: true}
+        - {name: discovery, mountPath: /usr/share/grafana/public/siren, readOnly: true}
       initContainers:
       - name: siren-federation
         image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
@@ -1750,6 +1752,34 @@ spec:
           if [ "${actual%% *}" != "$expected" ]; then
             echo 'Siren provider projection is stale'
             exit 0
+          fi
+          libraryDigest=0bfb1a6a421fcb013645b057a365f9cf89d9f0bf91eb9b7069928b33454562da
+          for attempt in $(seq 1 60); do
+            projection=$(readlink -f /input/..data)
+            actual=$(cat "$projection/library.b64" "$projection/siren-discovery.html" 2>/dev/null | sha256sum)
+            [ "${actual%% *}" = "$libraryDigest" ] && break
+            sleep 2
+          done
+          if [ "${actual%% *}" = "$libraryDigest" ]; then
+            cp "$projection/siren-discovery.html" /discovery/index.html
+            if base64 -d "$projection/library.b64" | tar -xzf - -C /library; then
+              cat > /providers/library.yaml <<EOF
+          apiVersion: 1
+          providers:
+            - name: siren-platform-library
+              orgId: 1
+              type: file
+              disableDeletion: true
+              options:
+                path: /etc/siren-library
+                foldersFromFilesStructure: true
+          EOF
+              echo "Siren native dashboard files extracted: $(find /library -name '*.json' | wc -l)"
+            else
+              echo 'Siren dashboard extraction failed' >&2
+            fi
+          else
+            echo 'Siren dashboard library projection is stale' >&2
           fi
           org=$(psql -XAtq -v ON_ERROR_STOP=1 -f /input/siren.sql) || exit 0
           case "$org" in ''|*[!0-9]*) echo 'Siren tenant evidence unavailable'; exit 0;; esac
@@ -1788,6 +1818,8 @@ spec:
         - {name: dashboards, mountPath: /input, readOnly: true}
         - {name: generated-providers, mountPath: /providers}
         - {name: siren-health, mountPath: /siren}
+        - {name: grafana-library, mountPath: /library}
+        - {name: discovery, mountPath: /discovery}
       nodeSelector:
         kubernetes.io/hostname: r640
       securityContext:
@@ -1804,6 +1836,8 @@ spec:
           name: re8ch-grafana-dashboard-providers
         name: dashboards
       - {name: generated-providers, emptyDir: {sizeLimit: 1Mi}}
+      - {name: grafana-library, emptyDir: {sizeLimit: 16Mi}}
+      - {name: discovery, emptyDir: {sizeLimit: 1Mi}}
       - {name: siren-health, emptyDir: {sizeLimit: 1Mi}}
       - configMap:
           name: re8ch-observability-dashboards
