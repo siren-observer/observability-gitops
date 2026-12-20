@@ -4658,11 +4658,31 @@ metadata:
 spec:
   hostnames:
   - ops-lens.tools.re8ch.com
-  - siren.service.re8ch.com
   parentRefs:
   - name: re8ch-gateway-canary
     namespace: kube-system
     sectionName: tools-wildcard-https
+  rules:
+  - backendRefs:
+    - name: ops-lens
+      port: 8080
+    matches:
+    - path:
+        type: PathPrefix
+        value: /
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  labels:
+    app.kubernetes.io/name: ops-lens
+    app.kubernetes.io/part-of: re8ch-observability
+  name: siren-public
+  namespace: observability-system
+spec:
+  hostnames:
+  - siren.service.re8ch.com
+  parentRefs:
   - name: re8ch-gateway-canary
     namespace: kube-system
     sectionName: service-wildcard-https
