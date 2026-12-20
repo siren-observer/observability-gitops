@@ -1740,7 +1740,17 @@ spec:
         - sh
         - -ec
         - |
+          expected=7892aefdaa04dc8542ab4d8db9a7bc5ef0bc64fa4a04bfd5abe4e0c65b749b14
+          for attempt in $(seq 1 45); do
+            actual=$(cat /input/siren.sql /input/siren.json /input/dashboards.yaml 2>/dev/null | sha256sum)
+            [ "${actual%% *}" = "$expected" ] && break
+            sleep 2
+          done
           cp /input/dashboards.yaml /providers/dashboards.yaml
+          if [ "${actual%% *}" != "$expected" ]; then
+            echo 'Siren provider projection is stale'
+            exit 0
+          fi
           org=$(psql -XAtq -v ON_ERROR_STOP=1 -f /input/siren.sql) || exit 0
           case "$org" in ''|*[!0-9]*) echo 'Siren tenant evidence unavailable'; exit 0;; esac
           cp /input/siren.json /siren/health.json

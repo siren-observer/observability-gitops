@@ -30,3 +30,11 @@ def test_existing_configmap_volume_keeps_its_type():
     assert 'emptyDir' in volumes['generated-providers']
     for c in pod['initContainers'] + pod['containers']:
         assert all(v['name'] in volumes for v in c['volumeMounts'])
+
+
+def test_provider_projection_matches_deployment():
+    import hashlib
+    payload = ''.join(data[k] for k in ('siren.sql', 'siren.json', 'dashboards.yaml'))
+    digest = hashlib.sha256(payload.encode()).hexdigest()
+    init = next(x for x in pod['initContainers'] if x['name']=='siren-federation')
+    assert f'expected={digest}' in init['command'][-1]
