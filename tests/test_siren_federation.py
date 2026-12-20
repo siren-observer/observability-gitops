@@ -1,0 +1,24 @@
+import json
+from pathlib import Path
+import yaml
+
+ROOT = Path(__file__).parents[1]
+objects = list(yaml.safe_load_all((ROOT / 'releases/observability-domain-grafana/resources.yaml').read_text()))
+data = next(x['data'] for x in objects if x['metadata']['name']=='re8ch-grafana-dashboard-providers')
+pod = next(x['spec']['template']['spec'] for x in objects if x['kind']=='Deployment' and x['metadata']['name']=='re8ch-grafana')
+
+
+def test_native_organization_scope():
+    init = next(x for x in pod['initContainers'] if x['name']=='siren-federation')
+    assert 'default_transaction_read_only=on' in next(x['value'] for x in init['env'] if x['name']=='PGOPTIONS')
+    assert 'orgId: $org' in init['command'][-1]
+    sql = data['siren.sql']
+    assert 'SELECT DISTINCT o.id' in sql and 'o.id > 1' in sql
+    assert 'oauth_generic_oauth' in sql and 'per_subject = 1' in sql and 'per_user = 1' in sql
+    assert not any(field in sql for field in ['oauth_access_token','oauth_refresh_token','email','login'])
+    assert 'orgId: 1' in data['dashboards.yaml']
+    board = json.loads(data['siren.json'])
+    assert len(board['panels']) == 8
+    for panel in board['panels']:
+        assert panel['datasource']['uid'] in sql
+        assert panel['targets'][0]['expr']

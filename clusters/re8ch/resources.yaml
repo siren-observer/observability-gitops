@@ -386,6 +386,264 @@ metadata:
 ---
 apiVersion: v1
 data:
+  siren.sql: |-
+    -- Grafana persists Generic OAuth sub in user_auth. No tokens or user identifiers leave Postgres.
+    WITH links AS (
+      SELECT user_id, auth_id,
+             count(*) OVER (PARTITION BY user_id) AS per_user,
+             count(*) OVER (PARTITION BY auth_id) AS per_subject
+      FROM user_auth WHERE auth_module = 'oauth_generic_oauth'
+    )
+    SELECT DISTINCT o.id
+    FROM org o JOIN org_user m ON m.org_id = o.id
+    JOIN "user" u ON u.id = m.user_id
+    JOIN links l ON l.user_id = u.id
+    WHERE o.name = 'Tenant re8ch re8ch-default' AND o.id > 1
+      AND m.role = 'Viewer' AND NOT u.is_disabled AND NOT u.is_service_account
+      AND l.per_user = 1 AND l.per_subject = 1
+      AND l.auth_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+      AND 2 = (SELECT count(DISTINCT uid) FROM data_source d
+               WHERE d.org_id = o.id AND d.type = 'prometheus' AND d.access = 'proxy'
+                 AND d.uid IN ('tenant-9ac0fed90d66881470f7-kube','tenant-9ac0fed90d66881470f7-app')
+                 AND d.basic_auth AND d.basic_auth_user = d.uid
+                 AND d.url = 'http://vmauth-tenant-metrics.observability-system.svc.cluster.local:8427');
+  siren.json: |-
+    {
+      "title": "Siren · Re8ch workload health",
+      "uid": "siren-re8ch-health",
+      "schemaVersion": 39,
+      "refresh": "1m",
+      "time": {
+        "from": "now-6h",
+        "to": "now"
+      },
+      "panels": [
+        {
+          "id": 1,
+          "type": "timeseries",
+          "title": "Ready pods",
+          "gridPos": {
+            "x": 0,
+            "y": 0,
+            "w": 12,
+            "h": 9
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tenant-9ac0fed90d66881470f7-kube"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(kube_pod_status_ready{condition=\"true\"})",
+              "range": true
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "type": "timeseries",
+          "title": "Container restarts · 1h",
+          "gridPos": {
+            "x": 12,
+            "y": 0,
+            "w": 12,
+            "h": 9
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tenant-9ac0fed90d66881470f7-kube"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum(increase(kube_pod_container_status_restarts_total[1h]))",
+              "range": true
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "type": "timeseries",
+          "title": "Pod phase",
+          "gridPos": {
+            "x": 0,
+            "y": 9,
+            "w": 12,
+            "h": 9
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tenant-9ac0fed90d66881470f7-kube"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (phase) (kube_pod_status_phase)",
+              "range": true
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "type": "timeseries",
+          "title": "Deployment replicas",
+          "gridPos": {
+            "x": 12,
+            "y": 9,
+            "w": 12,
+            "h": 9
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tenant-9ac0fed90d66881470f7-kube"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (deployment) (kube_deployment_status_replicas_available)",
+              "range": true
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "type": "timeseries",
+          "title": "CPU requests · cores",
+          "gridPos": {
+            "x": 0,
+            "y": 18,
+            "w": 12,
+            "h": 9
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tenant-9ac0fed90d66881470f7-kube"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (pod) (kube_pod_container_resource_requests{resource=\"cpu\"})",
+              "range": true
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "type": "timeseries",
+          "title": "Memory requests",
+          "gridPos": {
+            "x": 12,
+            "y": 18,
+            "w": 12,
+            "h": 9
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tenant-9ac0fed90d66881470f7-kube"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (pod) (kube_pod_container_resource_requests{resource=\"memory\"})",
+              "range": true
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "type": "timeseries",
+          "title": "Unavailable replicas",
+          "gridPos": {
+            "x": 0,
+            "y": 27,
+            "w": 12,
+            "h": 9
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tenant-9ac0fed90d66881470f7-kube"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (deployment) (kube_deployment_status_replicas_unavailable)",
+              "range": true
+            }
+          ]
+        },
+        {
+          "id": 8,
+          "type": "timeseries",
+          "title": "Scrape targets",
+          "gridPos": {
+            "x": 12,
+            "y": 27,
+            "w": 12,
+            "h": 9
+          },
+          "datasource": {
+            "type": "prometheus",
+            "uid": "tenant-9ac0fed90d66881470f7-app"
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "expr": "sum by (job) (up)",
+              "range": true
+            }
+          ]
+        }
+      ]
+    }
   dashboards.yaml: "apiVersion: 1\nproviders:\n  - name: re8ch\n    orgId: 1\n   \
     \ folder: RE8CH\n    type: file\n    disableDeletion: true\n    updateIntervalSeconds:\
     \ 30\n    options: {path: /var/lib/grafana/dashboards}\n"
@@ -1474,6 +1732,52 @@ spec:
           name: alerts
           readOnly: true
           subPath: composite-alerts.yaml
+        - {name: siren-health, mountPath: /etc/siren, readOnly: true}
+      initContainers:
+      - name: siren-federation
+        image: docker.io/library/postgres@sha256:7c688148e5e156d0e86df7ba8ae5a05a2386aaec1e2ad8e6d11bdf10504b1fb7
+        command:
+        - sh
+        - -ec
+        - |
+          cp /input/dashboards.yaml /providers/dashboards.yaml
+          org=$(psql -XAtq -v ON_ERROR_STOP=1 -f /input/siren.sql) || exit 0
+          case "$org" in ''|*[!0-9]*) echo 'Siren tenant evidence unavailable'; exit 0;; esac
+          cp /input/siren.json /siren/health.json
+          cat > /providers/siren.yaml <<EOF
+          apiVersion: 1
+          providers:
+            - name: siren-re8ch
+              orgId: $org
+              folder: Siren
+              type: file
+              disableDeletion: true
+              options: {path: /etc/siren}
+          EOF
+          echo 'Siren tenant OAuth membership and scoped sources observed'
+        env:
+        - {name: PGHOST, value: re8ch-grafana-postgresql}
+        - {name: PGCONNECT_TIMEOUT, value: '5'}
+        - {name: PGOPTIONS, value: '-c default_transaction_read_only=on -c statement_timeout=5000'}
+        - name: PGUSER
+          valueFrom: {secretKeyRef: {name: re8ch-grafana-database, key: user}}
+        - name: PGDATABASE
+          valueFrom: {secretKeyRef: {name: re8ch-grafana-database, key: name}}
+        - name: PGPASSWORD
+          valueFrom: {secretKeyRef: {name: re8ch-grafana-database, key: password}}
+        securityContext:
+          runAsUser: 472
+          runAsNonRoot: true
+          readOnlyRootFilesystem: true
+          allowPrivilegeEscalation: false
+          capabilities: {drop: [ALL]}
+        resources:
+          requests: {cpu: 10m, memory: 16Mi}
+          limits: {cpu: 100m, memory: 64Mi}
+        volumeMounts:
+        - {name: dashboard-input, mountPath: /input, readOnly: true}
+        - {name: dashboards, mountPath: /providers}
+        - {name: siren-health, mountPath: /siren}
       nodeSelector:
         kubernetes.io/hostname: r640
       securityContext:
@@ -1488,7 +1792,9 @@ spec:
         name: datasources
       - configMap:
           name: re8ch-grafana-dashboard-providers
-        name: dashboards
+        name: dashboard-input
+      - {name: dashboards, emptyDir: {sizeLimit: 1Mi}}
+      - {name: siren-health, emptyDir: {sizeLimit: 1Mi}}
       - configMap:
           name: re8ch-observability-dashboards
         name: dashboard-files
