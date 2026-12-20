@@ -1943,6 +1943,13 @@ spec:
         app.kubernetes.io/name: re8ch-grafana-renderer
         app.kubernetes.io/part-of: re8ch-observability
     spec:
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchLabels:
+                app.kubernetes.io/name: re8ch-grafana
+            topologyKey: kubernetes.io/hostname
       containers:
       - env:
         - name: AUTH_TOKEN
