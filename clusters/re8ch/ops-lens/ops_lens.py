@@ -31,7 +31,7 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 DATASOURCES = {
     "raw": os.environ.get("OPS_LENS_RAW_URL",
                           "http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus"),
@@ -1263,6 +1263,55 @@ TOOLS = {
 }
 
 
+# Catalog only accepts fixed paths with inline JSON inputs. Keep query text server-side.
+SIGNALS = {
+    "cpu": '1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m]))',
+    "memory": '1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes)',
+    "ready_nodes": 'sum(kube_node_status_condition{condition="Ready",status="true"})',
+    "scrape_success": 'avg(up)',
+}
+SIREN_API = {
+    "/v1/panel": ("siren_panel", "Read a named Siren chart", {"id": sorted(PANELS)}),
+    "/v1/correlation": ("siren_correlation", "Compare two signals and their changes",
+                        {"left": sorted(SIGNALS), "right": sorted(SIGNALS), "range": ["6h", "24h", "7d"]}),
+}
+
+
+def openapi_document():
+    paths = {}
+    for path, (name, summary, fields) in SIREN_API.items():
+        body = {"type": "object", "additionalProperties": False, "required": list(fields),
+                "properties": {k: {"type": "string", "enum": v} for k, v in fields.items()}}
+        paths[path] = {"post": {
+            "operationId": name, "summary": summary, "x-re8ch-scopes": ["siren.read"],
+            "requestBody": {"required": True, "content": {"application/json": {"schema": body}}},
+            "responses": {"200": {"description": summary, "content": {
+                "application/json": {"schema": {"type": "object"}}}},
+                "400": {"description": "Invalid selection"}, "401": {"description": "Sign in"},
+                "403": {"description": "Access denied"}, "503": {"description": "Data unavailable"}},
+        }}
+    return {"openapi": "3.1.0", "info": {"title": "Siren Observer", "version": VERSION},
+            "servers": [{"url": PUBLIC_URL}], "paths": paths, "security": [{"bearerAuth": []}],
+            "components": {"securitySchemes": {"bearerAuth": {"type": "http", "scheme": "bearer"}}}}
+
+
+def siren_read(path, args):
+    fields = SIREN_API[path][2]
+    if not isinstance(args, dict) or args.keys() != fields.keys() or any(
+            args[k] not in allowed for k, allowed in fields.items()):
+        raise ValueError("invalid selection")
+    if path == "/v1/panel":
+        result = call_tool("get_panel", args)
+        result.pop("query", None)
+        return result
+    if args["left"] == args["right"]:
+        raise ValueError("select two different signals")
+    result = call_tool("get_correlations", {
+        "exprs": {args[k]: SIGNALS[args[k]] for k in ("left", "right")}, "range": args["range"]})
+    result.pop("exprs", None)
+    return result
+
+
 def call_tool(name, args):
     if name not in TOOLS:
         raise ToolError("unknown tool %r" % name)
@@ -1419,6 +1468,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urllib.parse.urlparse(self.path)
+        if path.path == "/openapi.json":
+            return self._send(200, openapi_document())
         if path.path == "/healthz":
             return self._send(200, {"ok": True, "version": VERSION})
         if path.path == "/metrics" and self.headers.get("X-Forwarded-For"):
@@ -1474,7 +1525,25 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(404, {"error": "not found"})
 
     def do_POST(self):
-        if urllib.parse.urlparse(self.path).path != "/mcp":
+        path = urllib.parse.urlparse(self.path).path
+        if path in SIREN_API:
+            if AUTH_MODE == "off":
+                return self._send(503, {"error": "identity not configured"})
+            if self._authorize() is False:
+                return
+            if self.headers.get_content_type() != "application/json":
+                return self._send(415, {"error": "JSON required"})
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 4096:
+                    return self._send(413, {"error": "invalid body size"})
+                result = siren_read(path, json.loads(self.rfile.read(size)))
+            except ValueError:
+                return self._send(400, {"error": "invalid selection"})
+            except ToolError:
+                return self._send(503, {"error": "signal data unavailable"})
+            return self._send(200, result)
+        if path != "/mcp":
             return self._send(404, {"error": "not found"})
         if self._authorize() is False:
             return

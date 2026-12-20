@@ -42,9 +42,9 @@ spec:
         - name: OPS_LENS_AUTH
           value: required
         - name: OPS_LENS_PUBLIC_URL
-          value: https://ops-lens.tools.re8ch.com
+          value: https://siren.service.re8ch.com
         - name: OPS_LENS_OAUTH_CLIENT_ID
-          value: 886eec85-8970-4e59-8650-b31ba9b8dbce
+          value: 2d69e7d4-4f85-4d1a-ba91-a1113d5092d4
         # Visibility is owned by the operating organization (re8ch): "*" sees
         # everything, a list adds VictoriaMetrics extra_filters[]; others see nothing.
         - name: OPS_LENS_ORG_SCOPES
@@ -144,10 +144,14 @@ metadata:
 spec:
   hostnames:
   - ops-lens.tools.re8ch.com
+  - siren.service.re8ch.com
   parentRefs:
   - name: re8ch-gateway-canary
     namespace: kube-system
     sectionName: tools-wildcard-https
+  - name: re8ch-gateway-canary
+    namespace: kube-system
+    sectionName: service-wildcard-https
   rules:
   - backendRefs:
     - name: ops-lens
