@@ -9,3 +9,8 @@ Run `python grafana/library.py` then `python operations/releases/compile_domain.
 The adapter rewrites job names, recovery metrics, datasource identifiers and Nuclio log syntax. SQL panels require a separately authorized PostgreSQL monitoring datasource. Installing files never grants a role or copies database credentials.
 
 The first-party popup reads the current session's organization and paginated dashboard search. Only approved Siren origins can request titles and identifiers. No catalog or session is persisted by the site.
+
+Pigsty recording formulas come from files/victoria/rules/pgsql.yml in the same
+pinned revision. Compile reachable expressions as MetricsQL WITH templates
+on the raw VM store. Do not install the upstream alert groups or assume raw
+queries can read chained recording results stored only in Analytics.

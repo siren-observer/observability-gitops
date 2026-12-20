@@ -44,7 +44,7 @@ def test_native_datasource_links_use_sentry_fields_not_unsupported_exemplars():
     patch = yaml.safe_load((ROOT / 'clusters/re8ch/toolchain-datasources.patch.yaml').read_text())
     text = patch['data']['datasources.yaml']
     sources = yaml.safe_load(text)['datasources']
-    assert {item['uid'] for item in sources} == {'ds-prometheus', 're8ch-analytics', 're8ch-costs', 're8ch-traces', 're8ch-vlogs'}
+    assert {item['uid'] for item in sources} == {'ds-prometheus', 're8ch-analytics', 're8ch-costs', 're8ch-traces', 're8ch-vlogs', 'ds-static'}
     assert all('exemplarTraceIdDestinations' not in item.get('jsonData', {}) for item in sources)
     assert all('secureJsonData' not in item for item in sources)
     logs = next(item for item in sources if item['uid'] == 're8ch-vlogs')

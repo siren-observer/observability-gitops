@@ -1688,7 +1688,7 @@ spec:
               key: token
               name: re8ch-grafana-renderer-auth
         - name: GF_PLUGINS_PREINSTALL
-          value: victoriametrics-metrics-datasource@0.18.0,victoriametrics-logs-datasource@0.17.0,yesoreyeram-infinity-datasource@3.8.0,marcusolsson-static-datasource@1.6.0
+          value: victoriametrics-metrics-datasource@0.18.0,victoriametrics-logs-datasource@0.17.0,yesoreyeram-infinity-datasource@3.8.0,marcusolsson-static-datasource@1.6.0,marcusolsson-treemap-panel@2.1.1,marcusolsson-dynamictext-panel@6.3.1
         - name: GF_PLUGINS_PREINSTALL_AUTO_UPDATE
           value: 'false'
         image: docker.io/grafana/grafana@sha256:0f86bada30d65ef9d0183b90c1e2682ac92d53d95da8bed322b984ea78a4a73a
@@ -1753,7 +1753,7 @@ spec:
             echo 'Siren provider projection is stale'
             exit 0
           fi
-          libraryDigest=0bfb1a6a421fcb013645b057a365f9cf89d9f0bf91eb9b7069928b33454562da
+          libraryDigest=d9ddf46867a86d9f544fde7a64d2b820b8c963b125a0fab9ff093714a3a522fd
           for attempt in $(seq 1 60); do
             projection=$(readlink -f /input/..data)
             actual=$(cat "$projection/library.b64" "$projection/siren-discovery.html" 2>/dev/null | sha256sum)
@@ -6214,9 +6214,17 @@ spec:
   - interval: 60s
     port: metrics-pg
     scrapeTimeout: 20s
+    metricRelabelConfigs:
+    - {sourceLabels: [instance], regex: '10\.(181\.22|250\.0)\.128:[0-9]+', targetLabel: cls, replacement: pg-re8ch}
+    - {sourceLabels: [instance], regex: '10\.(181\.22|250\.0)\.128:[0-9]+', targetLabel: ins, replacement: pg-re8ch-1}
+    - {sourceLabels: [instance], regex: '10\.(181\.22|250\.0)\.128:[0-9]+', targetLabel: ip, replacement: 10.181.22.128}
   - interval: 60s
     port: pgbouncer
     scrapeTimeout: 20s
+    metricRelabelConfigs:
+    - {sourceLabels: [instance], regex: '10\.(181\.22|250\.0)\.128:[0-9]+', targetLabel: cls, replacement: pg-re8ch}
+    - {sourceLabels: [instance], regex: '10\.(181\.22|250\.0)\.128:[0-9]+', targetLabel: ins, replacement: pg-re8ch-1}
+    - {sourceLabels: [instance], regex: '10\.(181\.22|250\.0)\.128:[0-9]+', targetLabel: ip, replacement: 10.181.22.128}
   - interval: 60s
     port: metrics-patroni
     # Only Patroni moved its REST listener to Advanced Fabric.
@@ -6227,12 +6235,24 @@ spec:
       targetLabel: __address__
       replacement: 10.250.0.128:8008
     scrapeTimeout: 20s
+    metricRelabelConfigs:
+    - {sourceLabels: [instance], regex: '10\.(181\.22|250\.0)\.128:[0-9]+', targetLabel: cls, replacement: pg-re8ch}
+    - {sourceLabels: [instance], regex: '10\.(181\.22|250\.0)\.128:[0-9]+', targetLabel: ins, replacement: pg-re8ch-1}
+    - {sourceLabels: [instance], regex: '10\.(181\.22|250\.0)\.128:[0-9]+', targetLabel: ip, replacement: 10.181.22.128}
   - interval: 60s
     port: metrics-haproxy
     scrapeTimeout: 20s
+    metricRelabelConfigs:
+    - {sourceLabels: [instance], regex: '10\.(181\.22|250\.0)\.128:[0-9]+', targetLabel: cls, replacement: pg-re8ch}
+    - {sourceLabels: [instance], regex: '10\.(181\.22|250\.0)\.128:[0-9]+', targetLabel: ins, replacement: pg-re8ch-1}
+    - {sourceLabels: [instance], regex: '10\.(181\.22|250\.0)\.128:[0-9]+', targetLabel: ip, replacement: 10.181.22.128}
   - interval: 60s
     port: pgbackrest
     scrapeTimeout: 20s
+    metricRelabelConfigs:
+    - {sourceLabels: [instance], regex: '10\.(181\.22|250\.0)\.128:[0-9]+', targetLabel: cls, replacement: pg-re8ch}
+    - {sourceLabels: [instance], regex: '10\.(181\.22|250\.0)\.128:[0-9]+', targetLabel: ins, replacement: pg-re8ch-1}
+    - {sourceLabels: [instance], regex: '10\.(181\.22|250\.0)\.128:[0-9]+', targetLabel: ip, replacement: 10.181.22.128}
   namespaceSelector:
     matchNames:
     - qianwen-ops

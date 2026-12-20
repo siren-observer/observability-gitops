@@ -22,3 +22,21 @@ def test_chart_inventory():
             assert json.load(archive.extractfile(f'{folder}/{uid}.json')) == board
             original = json.loads((SOURCES[folder]/(uid+'.json')).read_text())
             assert [p['id'] for p in board['panels']] == [p['id'] for p in original['panels']]
+
+
+def test_pigsty_rules_run_against_same_vm_store():
+    from grafana.library import metricsql
+    raw = 'sum(pg_up)'
+    assert metricsql(raw) == raw
+    query = metricsql('sum(pg:ins:xact_commit_rate5m{job="pigsty-pg-re8ch-exporters"})')
+    assert query.startswith('WITH (pg:db:xact_commit_rate5m = rate(pg_db_xact_commit[5m]),')
+    assert 'pg:ins:xact_commit_rate5m = sum without(datname)' in query
+    assert 'label_match(pg:ins:xact_commit_rate5m, "job"' in query
+    assert 'label_mismatch(' in metricsql('pg:ins:xact_commit_rate5m{ins!="$primary"}')
+
+
+def test_exported_namespaces_are_limited_to_kube_state_metrics():
+    board = next(b for _, b in dashboards() if b['uid'] == 're8ch-kubernetes')
+    expressions = [t['expr'] for panel in board['panels'] for t in panel.get('targets', [])]
+    assert all('exported_namespace' in e for e in expressions if 'kube_' in e)
+    assert all('exported_namespace' not in e for e in expressions if 'container_' in e)

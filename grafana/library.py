@@ -7,9 +7,48 @@ import json
 from pathlib import Path
 import re
 import tarfile
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCES = {'Pigsty': ROOT/'upstream/pigsty/files/grafana/pgsql', 'Re8ch': ROOT/'upstream/re8ch'}
+
+
+# Re8ch records to Analytics but the raw exporter is on VMSelect. Resolve the
+# upstream rule graph in the same VM request rather than chaining two stores.
+RULES = {r['record']: r['expr'] for group in yaml.safe_load(
+    (ROOT/'upstream/pigsty/pgsql.yml').read_text())['groups']
+    for r in group['rules'] if 'record' in r}
+REFERENCE = re.compile(r'(?<![\w:])([a-zA-Z_][\w]*(?::[\w]+)+)(?:\{([^{}]*)\})?')
+MATCHER = re.compile(r"""(\w+)\s*(=~|!~|!=|=)\s*(["'])(.*?)\3""")
+
+
+def metricsql(expr):
+    definitions = {}
+
+    def expand(match):
+        name, selectors = match.groups()
+        if name not in RULES:
+            return match[0]
+        if name not in definitions:
+            definitions[name] = REFERENCE.sub(expand, RULES[name])
+        result = name
+        if selectors:
+            for term in selectors.split(','):
+                part = MATCHER.fullmatch(term.strip())
+                if not part:
+                    raise ValueError(term)
+                label, op, quote, pattern = part.groups()
+                if op in ('=', '!='):
+                    pattern = r'\\Q' + pattern + r'\\E'
+                func = 'label_mismatch' if op.startswith('!') else 'label_match'
+                result = f'{func}({result}, "{label}", {quote}{pattern}{quote})'
+        return result
+
+    body = REFERENCE.sub(expand, expr)
+    if not definitions:
+        return expr
+    bindings = ', '.join(f'{key} = {value}' for key, value in definitions.items())
+    return f'WITH ({bindings}) {body}'
 
 
 def adapt(value):
@@ -17,6 +56,8 @@ def adapt(value):
         return [adapt(x) for x in value]
     if isinstance(value, dict):
         obj = {k: adapt(v) for k, v in value.items()}
+        if obj.get('datasource', {}) and isinstance(obj['datasource'], dict) and obj['datasource'].get('type') == 'prometheus' and obj.get('expr'):
+            obj['expr'] = metricsql(obj['expr'])
         if obj.get('uid') in ('$dsn', '${dsn}') and obj.get('type') == 'prometheus':
             obj.update(type='postgres', uid='${dsn}')
         if obj.get('uid') in ('ds-vlogs', 're8ch-loki'):
@@ -39,7 +80,7 @@ def nuclio_logs(board):
     for panel in board['panels']:
         for target in panel['targets']:
             selector, filters = target['expr'].split('}', 1)
-            expr = 'k8s.namespace.name:~"nuclio|^nuclio-.*"'
+            expr = 'k8s.namespace.name:~"^(nuclio|nuclio-.*|qwen)$" k8s.pod.name:~".*nuclio.*"'
             fields = {'namespace':'k8s.namespace.name','function':'k8s.pod.name',
                       'layer':'layer','pod':'k8s.pod.name','node':'k8s.node.name'}
             for field, val in re.findall(r'(\w+)=~"([^"]+)"', selector):
@@ -57,6 +98,11 @@ def dashboards():
             if board['uid'] == 're8ch-nuclio-logs':
                 nuclio_logs(board)
             if board['uid'] == 're8ch-kubernetes':
+                for panel in board['panels']:
+                    for target in panel.get('targets', []):
+                        if 'kube_' in target.get('expr',''):
+                            target['expr'] = re.sub(r'\bnamespace\b','exported_namespace',target['expr'])
+                            target['legendFormat'] = target.get('legendFormat','').replace('{{namespace}}','{{exported_namespace}}')
                 board['tags'] = sorted(set(board.get('tags', [])) | {'Kubernetes', 'Harbor', 'Nuclio'})
             yield folder, board
 
