@@ -2005,7 +2005,7 @@ spec:
             name: tenant-registry-supply-chain
         - secretRef:
             name: harbor-supply-chain-provider
-        image: registry.re8ch.com/image/re8ch-harbor-supply-chain@sha256:aefad6d801d6d936c80746c5ee469145d42c518fca777a68ae965da50971cf61
+        image: registry.re8ch.com/image/re8ch-harbor-supply-chain@sha256:7e6326ec4608aa0a0b7325d68aafe46c25b5b0f5c6eb8ea8a8bee4efdd9dd414
         livenessProbe:
           httpGet:
             path: /livez
