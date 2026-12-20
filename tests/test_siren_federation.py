@@ -22,3 +22,11 @@ def test_native_organization_scope():
     for panel in board['panels']:
         assert panel['datasource']['uid'] in sql
         assert panel['targets'][0]['expr']
+
+
+def test_existing_configmap_volume_keeps_its_type():
+    volumes = {v['name']: v for v in pod['volumes']}
+    assert volumes['dashboards']['configMap']['name'] == 're8ch-grafana-dashboard-providers'
+    assert 'emptyDir' in volumes['generated-providers']
+    for c in pod['initContainers'] + pod['containers']:
+        assert all(v['name'] in volumes for v in c['volumeMounts'])

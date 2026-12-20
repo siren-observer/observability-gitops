@@ -1723,7 +1723,7 @@ spec:
           name: datasources
           readOnly: true
         - mountPath: /etc/grafana/provisioning/dashboards
-          name: dashboards
+          name: generated-providers
           readOnly: true
         - mountPath: /var/lib/grafana/dashboards
           name: dashboard-files
@@ -1775,8 +1775,8 @@ spec:
           requests: {cpu: 10m, memory: 16Mi}
           limits: {cpu: 100m, memory: 64Mi}
         volumeMounts:
-        - {name: dashboard-input, mountPath: /input, readOnly: true}
-        - {name: dashboards, mountPath: /providers}
+        - {name: dashboards, mountPath: /input, readOnly: true}
+        - {name: generated-providers, mountPath: /providers}
         - {name: siren-health, mountPath: /siren}
       nodeSelector:
         kubernetes.io/hostname: r640
@@ -1792,8 +1792,8 @@ spec:
         name: datasources
       - configMap:
           name: re8ch-grafana-dashboard-providers
-        name: dashboard-input
-      - {name: dashboards, emptyDir: {sizeLimit: 1Mi}}
+        name: dashboards
+      - {name: generated-providers, emptyDir: {sizeLimit: 1Mi}}
       - {name: siren-health, emptyDir: {sizeLimit: 1Mi}}
       - configMap:
           name: re8ch-observability-dashboards
