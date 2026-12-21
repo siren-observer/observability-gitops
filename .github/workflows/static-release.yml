@@ -28,6 +28,10 @@ on:
         description: Execute through the bounded SSA executor
         type: boolean
         default: false
+      recording_only:
+        description: Publish only the signed re8ch-observability VMRule without accepting the full bundle
+        type: boolean
+        default: false
       force_takeover:
         description: Force only the reviewed Helm ownership conflicts during one-time takeover
         type: boolean
@@ -320,6 +324,13 @@ jobs:
             )
           fi
           python operations/releases/operation_materialize.py "${request_args[@]}"
+          if [[ '${{ inputs.recording_only }}' == true ]]; then
+            [[ "$RELEASE_ID" == observability-domain-observability-system && '${{ inputs.mode }}' == publish && '${{ inputs.force_takeover }}' == false ]]
+            python operations/releases/ssa_executor.py --stage custom-resources --partial --contract "$CONTRACT" --operation "$RUNNER_TEMP/operation.json" \
+              --bundle "$RUNNER_TEMP/pulled/release.bundle" --state-dir "$root" > "$RUNNER_TEMP/result.json"
+            cp "$RUNNER_TEMP/result.json" static-release-result.json
+            exit 0
+          fi
           executor_status=0
           python operations/releases/ssa_executor.py --apply-only --contract "$CONTRACT" --operation "$RUNNER_TEMP/operation.json" \
             --bundle "$RUNNER_TEMP/pulled/release.bundle" --state-dir "$root" > "$RUNNER_TEMP/result.json" || executor_status=$?
@@ -334,8 +345,15 @@ jobs:
           exit "$executor_status"
           RE8CH_WRITER_BODY
           python operations/releases/shared_writer.py --contract "$CONTRACT" "$RUNNER_TEMP/shared-writer-body.sh" --result "$RUNNER_TEMP/result.json"
+      - name: Verify the live recording expression
+        if: success() && inputs.recording_only
+        run: |
+          set -euo pipefail
+          kubectl get vmrule re8ch-observability -n observability-system -o json | jq -e '
+            [.spec.groups[].rules[] | select(.record == "instance:node_cpu:ratio") | .expr] as $cpu |
+            ($cpu | length == 1) and ($cpu[0] | contains("container_cpu_usage_seconds_total"))'
       - name: Observe runtime health (read-only)
-        if: always()
+        if: always() && !inputs.recording_only
         run: python operations/releases/observe_runtime.py
       - name: Preserve independent observation
         if: always()

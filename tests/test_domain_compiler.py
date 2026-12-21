@@ -81,3 +81,10 @@ def test_telemetry_takeover_excludes_all_unrelated_objects():
         'operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-exporter',
         'operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-kube-state-metrics',
     ]
+
+
+def test_recording_stage_excludes_other_resources():
+    path = ROOT / 'contracts/observability-domain-observability-system.yaml'
+    stages = compiler.yaml.safe_load(compiler.compile_outputs()[path])['spec']['lifecycle']['stages']
+    assert stages[0] == {'name': 'custom-resources', 'kinds': ['VMRule']}
+    assert 'VMRule' not in stages[1]['kinds']
