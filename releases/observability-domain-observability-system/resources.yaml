@@ -5667,7 +5667,9 @@ spec:
         / clamp_min(sum by (node) (kube_node_status_allocatable{resource="cpu",unit="core"}),
         0.001), "instance", "$1", "node", "(.*)")
       record: instance:node_cpu_utilisation:rate:sum
-    - expr: instance:node_cpu_utilisation:rate:sum
+    - expr: label_replace(sum by (node) (rate(container_cpu_usage_seconds_total{container!="",image!=""}[5m]))
+        / clamp_min(sum by (node) (kube_node_status_allocatable{resource="cpu",unit="core"}),
+        0.001), "instance", "$1", "node", "(.*)")
       record: instance:node_cpu:ratio
     - expr: label_replace(sum by (node) (container_memory_working_set_bytes{container!="",image!=""})
         / clamp_min(sum by (node) (kube_node_status_allocatable{resource="memory",unit="byte"}),

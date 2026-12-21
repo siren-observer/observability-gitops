@@ -13,7 +13,7 @@ run the same way so the fix is verified, not just proposed.
 Blind spot, by construction: these tests evaluate rules against a single
 in-memory store, so they cannot see topology faults (recordings written to
 one store and read from another).  Those are covered by ``lint`` and
-``live``; the ``chained-record`` scenario below exists to show that gap.
+``live``.
 """
 from __future__ import annotations
 
@@ -122,7 +122,7 @@ def scenarios() -> list[Scenario]:
                            "value": 0.5}]},
         ),
         Scenario(
-            "chained-record (unit-test blind spot)",
+            "trimaran-cpu-ratio",
             "instance:node_cpu:ratio equals instance:node_cpu_utilisation:rate:sum.",
             [{"series": 'container_cpu_usage_seconds_total{node="n1",container="c",image="i",pod="p"}',
               "values": "0+60x40"},
@@ -130,8 +130,6 @@ def scenarios() -> list[Scenario]:
             "15m",
             expr={"expr": "instance:node_cpu:ratio",
                   "exp": [{"labels": '{__name__="instance:node_cpu:ratio",node="n1",instance="n1"}', "value": 0.5}]},
-            note="Passes here because the test harness reads and writes one store. In production vmalert "
-                 "reads raw metrics but writes recordings elsewhere, and the live check shows the series absent.",
         ),
     ]
 

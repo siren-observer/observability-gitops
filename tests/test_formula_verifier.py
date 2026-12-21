@@ -175,3 +175,14 @@ def test_vm_model_conforms_to_victoriametrics():
     rep = C.run(os.environ["SIREN_VERIFY_VM_URL"], None, n_per_class=3)
     for cls, row in rep["classes"].items():
         assert row["vm_model_vs_engine"]["max_abs"] < 1e-6, cls
+
+
+def test_trimaran_ratio_uses_the_same_raw_inputs_as_penrose():
+    rules = {rule["record"]: rule["expr"]
+             for doc in yaml.safe_load_all((CLUSTER / "resources.yaml").read_text())
+             if doc and doc["kind"] == "VMRule"
+             for group in doc["spec"]["groups"] for rule in group["rules"] if "record" in rule}
+    ratio = rules["instance:node_cpu:ratio"]
+    assert ratio == rules["instance:node_cpu_utilisation:rate:sum"]
+    assert "container_cpu_usage_seconds_total" in ratio
+    assert "kube_node_status_allocatable" in ratio
