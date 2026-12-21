@@ -139,3 +139,14 @@ def test_domain_outage_is_bounded_by_four_exact_reads(tmp_path):
     matrix=[{'release-id':f'demo-{i}','namespace':'demo','contract':'unused'} for i in range(8)]
     selected,skipped,invalid=selector.select(matrix,tmp_path,runner,sleeper=lambda _:None)
     assert maximum==4 and not selected and not invalid and len(skipped)==8
+
+
+def test_inventory_drift_excludes_replay_without_invalidating_other_customers(tmp_path):
+    entry, cm, state = fixture(tmp_path)
+    state['inventoryDigest'] = 'sha256:' + '1' * 64
+    cm['data']['accepted-state.json'] = json.dumps(state)
+    def runner(argv, **kwargs):
+        return subprocess.CompletedProcess(argv, 0, json.dumps(cm), '')
+    selected, skipped, invalid = selector.select([entry], tmp_path, runner)
+    assert not selected and not invalid
+    assert skipped == [('demo', 'degraded: inventory changed, reviewed publication required')]

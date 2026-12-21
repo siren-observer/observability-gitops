@@ -14,7 +14,7 @@ import jsonschema
 from unified_bundle import validate_schema
 
 from kube_transport import transient_failure
-from operation_materialize import accepted_bundle, state_configmap_name
+from operation_materialize import InventoryDrift, accepted_bundle, state_configmap_name
 from profile import ROOT, replay_matrix
 
 
@@ -76,6 +76,8 @@ def select(matrix, root=ROOT, runner=subprocess.run, sleeper=time.sleep):
                 path.write_text(json.dumps(cm))
                 accepted_bundle(path,root/entry['contract'])
                 return 'selected',release,'',entry
+            except InventoryDrift:
+                return 'skipped',release,'degraded: inventory changed, reviewed publication required',entry
             except subprocess.TimeoutExpired:
                 return 'invalid',release,'state-read-timeout',entry
             except (ValueError,KeyError,TypeError,jsonschema.ValidationError):
@@ -101,8 +103,13 @@ def main():
         output.write(f'invalid={len(invalid)}\n')
     with args.summary.open('a') as summary:
         summary.write(f'Accepted observability-metering selection: {len(selected)} eligible, {len(skipped)} skipped, {len(invalid)} invalid.\n\n')
+        summary.write('| Re8ch release | Replay eligibility |\n| --- | --- |\n')
+        for entry in selected:
+            summary.write(f"| `{entry['release-id']}` | eligible |\n")
         for release,reason in skipped+invalid:
-            summary.write(f'- `{release}`: {reason}\n')
+            summary.write(f'| `{release}` | {reason} |\n')
+            if reason.startswith('degraded:'):
+                print(f'::warning title=Re8ch inventory drift::{release} {reason}')
     for release,reason in invalid:
         print(f'::warning title=Observability metering acceptance selection::{release}: {reason}')
 

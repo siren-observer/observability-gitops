@@ -6,10 +6,9 @@
 [![Siren release](https://github.com/siren-observer/observability-gitops/actions/workflows/static-release.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/static-release.yml?query=branch%3Amain)
 [![Customer observation](https://github.com/siren-observer/observability-gitops/actions/workflows/siren-customer-observe.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/siren-customer-observe.yml?query=branch%3Amain)
 [![Contract validation](https://github.com/siren-observer/observability-gitops/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/validate.yml?query=branch%3Amain)
-[![Legacy reconcile](https://github.com/siren-observer/observability-gitops/actions/workflows/observability-metering-reconcile.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/observability-metering-reconcile.yml?query=branch%3Amain)
 
-发布徽章仅覆盖该次运行选定的资源。客户观测徽章表示采集流程是否成功，具体结果见下方客户表。旧流程单独检查已验收制品能否重放。
-
+工作流徽章显示程序执行结果，客户资源状态见下表。
+[Re8ch 重放报告](https://github.com/siren-observer/observability-gitops/actions/workflows/observability-metering-reconcile.yml?query=branch%3Amain) 列明可重放和已排除的发布单元。资源清单漂移时，受影响的单元需经审核重新发布后才能重放。
 [Penrose 调度发布](https://github.com/siren-observer/penrose/actions/workflows/scheduling.yml?query=branch%3Amain) 需要私有仓库访问权限。
 <!-- gitops-status:end -->
 
