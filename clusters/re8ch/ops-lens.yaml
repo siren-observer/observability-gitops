@@ -47,6 +47,15 @@ spec:
           value: 2d69e7d4-4f85-4d1a-ba91-a1113d5092d4
         # Visibility is owned by the operating organization (re8ch): "*" sees
         # everything, a list adds VictoriaMetrics extra_filters[]; others see nothing.
+        # Anonymous Siren views replace entity names with HMAC handles keyed by
+        # this Secret (re8ch/service-backend public-evidence-privacy,
+        # liveAnonymized). Without it the anonymous views fail closed.
+        - name: OPS_LENS_HANDLE_KEY
+          valueFrom:
+            secretKeyRef:
+              name: ops-lens-handle-key
+              key: key
+              optional: true
         - name: OPS_LENS_ORG_SCOPES
           value: '{"admin": "*", "re8ch": "*"}'
         image: python:3.13-alpine@sha256:9ba6d8cbebf0fb6546ae71f2a1c14f6ffd2fdab83af7fa5669734ef30ad48844

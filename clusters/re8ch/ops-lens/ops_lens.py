@@ -6,6 +6,8 @@ Serves three surfaces from one process, standard library only:
   * GET  /api/...  the same tools as JSON for the browser page
   * GET  /         a chart page (Lightweight Charts by TradingView)
   * GET  /siren    the Siren triage page, built on the fixed get_panel queries
+  * GET  /v1/views/<view>?range=  every Siren view, live; anonymous callers get
+                   HMAC handles instead of entity names
 and a CLI:  python3 ops_lens.py call <tool> '<json arguments>'
 
 When OPS_LENS_OAUTH_CLIENT_ID is set, /mcp and /api require a Re8ch OAuth
@@ -31,7 +33,7 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 DATASOURCES = {
     "raw": os.environ.get("OPS_LENS_RAW_URL",
                           "http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus"),
@@ -1234,6 +1236,180 @@ def tool_get_panel(args):
     return {"panel": pid, "datasource": ds, "query": expr, "data": data}
 
 
+# ---------------------------------------------------------- Siren live views
+# Every Siren page reads GET /v1/views/<view>. Queries stay server-side. A
+# signed-in caller gets real names; an anonymous caller gets the same live data
+# with entity names replaced by rotating HMAC handles (re8ch/service-backend
+# contracts/public-evidence-privacy, spec.liveAnonymized).
+_C = 'container!=""'
+VIEW_SIGNALS = {
+    # Cluster-wide aggregates. Counted at container level: the unfiltered
+    # cAdvisor sum also counts every pod and system cgroup (about 6x on CPU).
+    "api_rps": 'sum(rate(apiserver_request_total[20m]))',
+    "api_p99": 'histogram_quantile(0.99, sum by (le) (rate(apiserver_request_duration_seconds_bucket{verb!="WATCH"}[20m]))) * 1000',
+    "cpu": 'sum(rate(container_cpu_usage_seconds_total{%s}[20m]))' % _C,
+    "disk_w": 'sum(rate(container_fs_writes_bytes_total{%s}[20m])) / 1e6' % _C,
+    "logs": 'sum(rate(vl_rows_ingested_total[20m]))',
+    "restarts": 'sum(increase(%s[20m]))' % _RST,
+    "mem": 'sum(container_memory_working_set_bytes{%s}) / 2^30' % _C,
+    "net_rx": 'sum(rate(container_network_receive_bytes_total{interface="eth0"}[20m])) / 1e6',
+    "net_tx": 'sum(rate(container_network_transmit_bytes_total{interface="eth0"}[20m])) / 1e6',
+    "netpol": 'sum(rate(cilium_k8s_workqueue_adds_total[20m]))',
+}
+# view -> list of (metric id, datasource, expr, "range"|"instant")
+VIEWS = {
+    "signals": [(k, "raw", e, "range") for k, e in VIEW_SIGNALS.items()],
+    "triage": [
+        ("targets_total", "raw", 'count by (job) (up)', "instant"),
+        ("targets_up", "raw", 'sum by (job) (up)', "instant"),
+        ("alerts_firing", "analytics", 'count by (alertname, severity) (ALERTS{alertstate="firing"})', "instant"),
+        ("restarts_24h", "raw", 'topk(12, sum by (exported_namespace, exported_pod) (increase(%s[24h])))' % _RST, "instant"),
+        ("restarts_total_24h", "raw", 'sum(increase(%s[24h]))' % _RST, "instant"),
+        ("looping_workloads", "raw", 'count(sum by (exported_namespace, exported_pod) (increase(%s[24h])) > 20)' % _RST, "instant"),
+        ("node_ready", "raw", 'max by (node) (kube_node_status_condition{condition="Ready",status="true"})', "instant"),
+        ("node_ready_7d", "raw", 'avg by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[7d]))', "instant"),
+        ("pressure", "raw", 'max by (entity) (siren_entity_pressure)', "instant"),
+    ],
+    "nodes": [
+        ("node_cpu", "raw", '1 - avg by (node) (rate(node_cpu_seconds_total{mode="idle",node!=""}[5m]))', "range"),
+        ("node_ready", "raw", 'max by (node) (kube_node_status_condition{condition="Ready",status="true"})', "range"),
+        ("pressure", "raw", 'max by (entity) (siren_entity_pressure)', "range"),
+    ],
+    "workloads": [
+        ("namespace_cpu", "raw", 'sum by (namespace) (rate(container_cpu_usage_seconds_total{%s}[10m]))' % _C, "range"),
+        ("workload_cpu", "raw", 'topk(30, sum by (namespace, workload) (%s))' % _WL, "range"),
+        ("restarts", "raw", 'topk(30, sum by (exported_namespace, exported_pod) (increase(%s[1h])) > 0)' % _RST, "range"),
+    ],
+    "alerts": [
+        ("alerts_firing", "analytics", 'count by (alertname, severity) (ALERTS{alertstate="firing"})', "range"),
+    ],
+}
+VIEW_RANGES = {"1h": (3600, 60), "6h": (6 * 3600, 300), "24h": (86400, 1200), "7d": (7 * 86400, 3600)}
+HANDLE_KEY = os.environ.get("OPS_LENS_HANDLE_KEY", "")
+LIVE_ORIGIN = os.environ.get("OPS_LENS_LIVE_ORIGIN", "https://srn.observer")
+# Anonymous views carry only the provider's own cluster: a series labelled with
+# any other tenant is dropped before shaping.
+PROVIDER_TENANT = os.environ.get("OPS_LENS_PROVIDER_TENANT", "re8ch")
+HANDLE_HEX = 16                      # 64 bits, the contract minimum
+_ALLOWED_LABELS = {"kind", "subject", "alertname", "severity", "state"}
+_LEAK = (
+    __import__("re").compile(r"(?<![0-9])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?![0-9])"),
+    __import__("re").compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b"),
+    __import__("re").compile(r"(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b"),
+)
+_VIEW_CACHE = {}
+_VIEW_TTL = 30
+
+
+def handle_epoch(now=None):
+    return time.strftime("%Y-%m", time.gmtime(now or time.time()))
+
+
+def subject_handle(kind, real, epoch):
+    """h:<hex> = HMAC-SHA256(HMAC(key, epoch), kind || 0x00 || real), truncated to 64 bits."""
+    import hmac
+    epoch_key = hmac.new(HANDLE_KEY.encode(), epoch.encode(), hashlib.sha256).digest()
+    mac = hmac.new(epoch_key, kind.encode() + b"\x00" + real.encode(), hashlib.sha256).hexdigest()
+    return "h:" + mac[:HANDLE_HEX]
+
+
+def entity_of(labels):
+    """Map a raw label set to (kind, real name, kept labels)."""
+    kept = {k: labels[k] for k in ("alertname", "severity", "state") if labels.get(k)}
+    if labels.get("exported_pod"):
+        return "pod", "%s/%s" % (labels.get("exported_namespace", ""), labels["exported_pod"]), kept
+    if labels.get("workload"):
+        return "workload", "%s/%s" % (labels.get("namespace", ""), labels["workload"]), kept
+    if labels.get("node"):
+        return "node", labels["node"], kept
+    if labels.get("entity"):
+        return "exporter", labels["entity"], kept
+    if labels.get("namespace"):
+        return "namespace", labels["namespace"], kept
+    if labels.get("job"):
+        return "job", labels["job"], kept
+    if kept.get("alertname"):
+        return "alert", None, kept
+    return "cluster", None, kept
+
+
+def shape_labels(labels, public, epoch):
+    kind, real, kept = entity_of(labels)
+    out = {"kind": kind, **kept}
+    if real is not None:
+        out["subject"] = subject_handle(kind, real, epoch) if public else real
+    return out
+
+
+def assert_public_safe(doc):
+    """Fail closed before an anonymous payload leaves the process."""
+    for s in doc["series"]:
+        if set(s["labels"]) - _ALLOWED_LABELS:
+            raise ToolError("label not allowed in public view")
+        subj = s["labels"].get("subject")
+        if subj is not None and not (subj.startswith("h:") and len(subj) == HANDLE_HEX + 2):
+            raise ToolError("public subject is not a handle")
+    text = json.dumps(doc)
+    if any(p.search(text) for p in _LEAK):
+        raise ToolError("public view would carry an address or identifier")
+
+
+def build_view(view, rng, public, now=None):
+    if view not in VIEWS:
+        raise ValueError("unknown view")
+    if rng not in VIEW_RANGES:
+        raise ValueError("unknown range")
+    if public and not HANDLE_KEY:
+        raise ToolError("anonymous views are disabled: no handle key")
+    now = now or time.time()
+    span, step = VIEW_RANGES[rng]
+    end = now - now % step
+    start = end - span
+    epoch = handle_epoch(now)
+    series, failed = [], []
+    for metric, ds, expr, mode in VIEWS[view]:
+        try:
+            def own(labels):
+                return not public or labels.get("tenant") in (None, PROVIDER_TENANT)
+            if mode == "instant":
+                for r in prom_instant(expr, ds):
+                    if not own(r.get("metric", {})):
+                        continue
+                    v = float(r["value"][1])
+                    series.append({"metric": metric, "labels": shape_labels(r.get("metric", {}), public, epoch),
+                                   "value": v if math.isfinite(v) else None})
+            else:
+                for r in prom_range(expr, start, end, step, ds):
+                    if not own(r["labels"]):
+                        continue
+                    series.append({"metric": metric, "labels": shape_labels(r["labels"], public, epoch),
+                                   "values": [[t, v] for t, v in r["points"] if math.isfinite(v)]})
+        except ToolError:
+            failed.append(metric)
+    doc = {"version": 1, "view": view, "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now)),
+           "window": {"start": start, "end": end, "stepSeconds": step}, "series": series}
+    if public:
+        doc = {"version": 1, "evidenceClass": "live-anonymized", "origin": LIVE_ORIGIN,
+               "scope": "provider-cluster", "handleEpoch": epoch, **doc}
+        assert_public_safe(doc)
+    else:
+        doc["evidenceClass"] = "authenticated"
+    doc["failed"] = failed          # metric ids only, never query text
+    return doc
+
+
+def cached_view(view, rng, public):
+    key = (view, rng, public, None if public else json.dumps(getattr(_REQ, "filters", None)))
+    hit = _VIEW_CACHE.get(key)
+    if hit and hit[0] > time.time():
+        return hit[1]
+    doc = build_view(view, rng, public)
+    if len(_VIEW_CACHE) > 200:
+        _VIEW_CACHE.clear()
+    _VIEW_CACHE[key] = (time.time() + _VIEW_TTL, doc)
+    return doc
+
+
 TOOLS = {
     "get_series_summary": (tool_get_series_summary, "Describe one metric series: distribution stats, trend (Theil-Sen, Mann-Kendall), level shifts, robust anomalies, gaps and daily autocorrelation.",
                            schema({"expr": EXPR}, ["expr"])),
@@ -1466,6 +1642,25 @@ class Handler(BaseHTTPRequestHandler):
             "ol_at=%s; Path=/; Max-Age=%d; HttpOnly; Secure; SameSite=Lax" % (at, ttl),
             "ol_pkce=; Path=/callback; Max-Age=0; HttpOnly; Secure; SameSite=Lax"])
 
+    def _view(self, path):
+        view = path.path[len("/v1/views/"):]
+        rng = (urllib.parse.parse_qs(path.query).get("range") or ["6h"])[0]
+        _REQ.filters, _REQ.ident = None, None
+        public = True
+        if self._token() and AUTH_MODE != "off":
+            try:
+                ident = resolve_identity(self._token())
+                _REQ.filters, _REQ.ident, public = ident["filters"], ident, False
+            except AuthError:
+                public = True          # an expired session falls back to the anonymous view
+        try:
+            doc = cached_view(view, rng, public)
+        except ValueError as e:
+            return self._send(400, {"error": str(e)})
+        except ToolError:
+            return self._send(503, {"error": "view unavailable"})
+        return self._send(200, doc, headers=[("X-Siren-Mode", "public" if public else "private")])
+
     def do_GET(self):
         path = urllib.parse.urlparse(self.path)
         if path.path == "/openapi.json":
@@ -1491,6 +1686,8 @@ class Handler(BaseHTTPRequestHandler):
         if path.path == "/.well-known/oauth-protected-resource":
             return self._send(200, {"resource": self._base_url() + "/mcp", "authorization_servers": [ISSUER],
                                     "bearer_methods_supported": ["header"], "scopes_supported": ["openid", "email"]})
+        if path.path.startswith("/v1/views/"):
+            return self._view(path)
         if path.path == "/api/whoami":
             if self._authorize() is False:
                 return
