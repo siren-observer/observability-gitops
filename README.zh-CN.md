@@ -3,10 +3,14 @@
 [English](README.md) · **简体中文**
 
 <!-- gitops-status:start -->
-[![Legacy customer delivery](https://github.com/siren-observer/observability-gitops/actions/workflows/observability-metering-reconcile.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/observability-metering-reconcile.yml?query=branch%3Amain)
+[![Siren release](https://github.com/siren-observer/observability-gitops/actions/workflows/static-release.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/static-release.yml?query=branch%3Amain)
+[![Customer observation](https://github.com/siren-observer/observability-gitops/actions/workflows/siren-customer-observe.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/siren-customer-observe.yml?query=branch%3Amain)
 [![Contract validation](https://github.com/siren-observer/observability-gitops/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/validate.yml?query=branch%3Amain)
+[![Legacy reconcile](https://github.com/siren-observer/observability-gitops/actions/workflows/observability-metering-reconcile.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/observability-metering-reconcile.yml?query=branch%3Amain)
 
-徽章只反映其对应 workflow 的最近一次运行，不代表整个域的健康状况。请查看该次运行声明的范围、被接受的 digest、SSA 结果，以及独立的运行时观测。
+发布徽章仅覆盖该次运行选定的资源。客户观测徽章表示采集流程是否成功，具体结果见下方客户表。旧流程单独检查已验收制品能否重放。
+
+[Penrose 调度发布](https://github.com/siren-observer/penrose/actions/workflows/scheduling.yml?query=branch%3Amain) 需要私有仓库访问权限。
 <!-- gitops-status:end -->
 
 Siren 是一个独立的可观测产品：基于原生 Grafana、遥测、IncidentRelay 和 Secretary 组件构建关联与通知证据。Re8ch 和 Atlantic 是客户。产品契约与发布保持与客户无关；本仓库存放经过评审的集成与交付声明，组件实现仍归各自产品所有。
