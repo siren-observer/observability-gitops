@@ -4,7 +4,7 @@ import io
 import json
 import tarfile
 import yaml
-from grafana.library import ROOT, SOURCES, dashboards
+from grafana.library import ROOT, dashboard_paths, dashboards
 
 
 def test_chart_inventory():
@@ -16,11 +16,11 @@ def test_chart_inventory():
     assert 'orgId: 1' in script and '/etc/siren-library' in script
     with tarfile.open(fileobj=io.BytesIO(base64.b64decode(data['library.b64']))) as archive:
         boards = list(dashboards())
-        assert len(boards) == len(archive.getnames()) == len({b['uid'] for _,b in boards}) == 36
+        assert len(boards) == len(archive.getnames()) == len({b['uid'] for _,b in boards}) == 37
         for folder, board in boards:
             uid = board['uid']
             assert json.load(archive.extractfile(f'{folder}/{uid}.json')) == board
-            original = json.loads((SOURCES[folder]/(uid+'.json')).read_text())
+            original = json.loads(next(path for path in dashboard_paths(folder) if path.stem == uid).read_text())
             assert [p['id'] for p in board['panels']] == [p['id'] for p in original['panels']]
 
 

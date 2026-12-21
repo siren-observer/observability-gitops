@@ -90,9 +90,15 @@ def nuclio_logs(board):
             target.update(expr=expr, queryType='instant')
 
 
+def dashboard_paths(folder):
+    yield from sorted(SOURCES[folder].glob('*.json'))
+    if folder == 'Re8ch':
+        yield from sorted((ROOT/'grafana/re8ch').glob('*.json'))
+
+
 def dashboards():
-    for folder, root in SOURCES.items():
-        for path in sorted(root.glob('*.json')):
+    for folder in SOURCES:
+        for path in dashboard_paths(folder):
             board = adapt(json.loads(path.read_text()))
             board['id'] = None
             if board['uid'] == 're8ch-nuclio-logs':

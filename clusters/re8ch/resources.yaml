@@ -1753,7 +1753,7 @@ spec:
             echo 'Siren provider projection is stale'
             exit 0
           fi
-          libraryDigest=8fd3be7bd276b87d5797f95dc4fe549c6fc2e6ee5fd3546fdc00d9ec228f8bad
+          libraryDigest=7ee770bcc23057d49e670a3fc4667c429370715ba091028bd83023fe30ec2a28
           for attempt in $(seq 1 60); do
             projection=$(readlink -f /input/..data)
             actual=$(cat "$projection/library.b64" "$projection/siren-discovery.html" 2>/dev/null | sha256sum)

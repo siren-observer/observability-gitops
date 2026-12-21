@@ -1,0 +1,149 @@
+{
+  "uid": "re8ch-penrose",
+  "title": "Penrose · Scheduling capacity",
+  "tags": [
+    "Kubernetes",
+    "Penrose",
+    "Scheduling"
+  ],
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "panels": [
+    {
+      "id": 1,
+      "title": "Capacity window · NoSchedule",
+      "description": "Only nodes carrying the Penrose closure taint appear. Missing series cannot confirm an open window.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ds-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "ds-prometheus"
+          },
+          "expr": "max by (node) (kube_node_spec_taint{key=\"scheduling.re8ch.com/capacity-window\",value=\"closed\",effect=\"NoSchedule\"})",
+          "legendFormat": "{{node}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Available controller replicas",
+      "description": "Availability does not establish leader election or fresh capacity samples.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ds-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "ds-prometheus"
+          },
+          "expr": "max(kube_deployment_status_replicas_available{exported_namespace=\"scheduling-system\",deployment=\"penrose-controller\"})",
+          "legendFormat": "Available"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Controller restarts · 15 min",
+      "description": "Estimated increase across controller containers by Pod.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ds-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "ds-prometheus"
+          },
+          "expr": "sum by (exported_pod) (increase(kube_pod_container_status_restarts_total{exported_namespace=\"scheduling-system\",exported_pod=~\"penrose-controller-.+\"}[15m]))",
+          "legendFormat": "{{exported_pod}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Unschedulable Pods · cluster",
+      "description": "All scheduling constraints contribute. Check Pod events before attributing demand to capacity windows.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 9
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "ds-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "min": 0
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "ds-prometheus"
+          },
+          "expr": "sum(max by (exported_namespace, exported_pod) (kube_pod_status_unschedulable))",
+          "legendFormat": "Unschedulable"
+        }
+      ]
+    }
+  ]
+}
