@@ -3,11 +3,14 @@
 **English** · [简体中文](README.zh-CN.md)
 
 <!-- gitops-status:start -->
-[![Legacy customer delivery](https://github.com/siren-observer/observability-gitops/actions/workflows/observability-metering-reconcile.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/observability-metering-reconcile.yml?query=branch%3Amain)
+[![Siren release](https://github.com/siren-observer/observability-gitops/actions/workflows/static-release.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/static-release.yml?query=branch%3Amain)
+[![Customer observation](https://github.com/siren-observer/observability-gitops/actions/workflows/siren-customer-observe.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/siren-customer-observe.yml?query=branch%3Amain)
 [![Contract validation](https://github.com/siren-observer/observability-gitops/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/validate.yml?query=branch%3Amain)
+[![Legacy reconcile](https://github.com/siren-observer/observability-gitops/actions/workflows/observability-metering-reconcile.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/observability-metering-reconcile.yml?query=branch%3Amain)
 
-A badge reports its latest workflow, not whole-domain health. Inspect the run's
-declared scope, accepted digest, SSA result and separate runtime observation.
+Release status covers the resources selected for that run. Customer observation tracks collection. See the customer table below for results. Legacy reconcile checks replay of accepted releases separately.
+
+[Penrose scheduling delivery](https://github.com/siren-observer/penrose/actions/workflows/scheduling.yml?query=branch%3Amain) requires private repository access.
 <!-- gitops-status:end -->
 
 Siren is an independent observability product: correlation and notification
