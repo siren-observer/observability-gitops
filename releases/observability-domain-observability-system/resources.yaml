@@ -40,6 +40,12 @@ spec:
           value: https://siren.service.re8ch.com
         - name: OPS_LENS_OAUTH_CLIENT_ID
           value: 2d69e7d4-4f85-4d1a-ba91-a1113d5092d4
+        - name: OPS_LENS_HANDLE_KEY
+          valueFrom:
+            secretKeyRef:
+              key: key
+              name: ops-lens-handle-key
+              optional: true
         - name: OPS_LENS_ORG_SCOPES
           value: '{"admin": "*", "re8ch": "*"}'
         image: python:3.13-alpine@sha256:9ba6d8cbebf0fb6546ae71f2a1c14f6ffd2fdab83af7fa5669734ef30ad48844
@@ -2051,18 +2057,20 @@ data:
     \ only:\n  * POST /mcp      MCP (streamable HTTP, JSON responses) tools for agents\n\
     \  * GET  /api/...  the same tools as JSON for the browser page\n  * GET  /  \
     \       a chart page (Lightweight Charts by TradingView)\n  * GET  /siren    the\
-    \ Siren triage page, built on the fixed get_panel queries\nand a CLI:  python3\
-    \ ops_lens.py call <tool> '<json arguments>'\n\nWhen OPS_LENS_OAUTH_CLIENT_ID\
-    \ is set, /mcp and /api require a Re8ch OAuth\nsession (browser cookie from /login,\
-    \ or an Authorization: Bearer token), and\neach organization's visibility comes\
-    \ from OPS_LENS_ORG_SCOPES.\n\nEvery tool only reads from the configured datasources.\
-    \ Alert rules are\nreturned as YAML for review through GitOps; nothing is written\
-    \ anywhere.\n\"\"\"\nimport base64\nimport hashlib\nimport http.cookies\nimport\
-    \ json\nimport math\nimport os\nimport random\nimport secrets\nimport statistics\
-    \ as st\nimport sys\nimport threading\nimport time\nimport urllib.parse\nimport\
-    \ urllib.request\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\
-    \nVERSION = \"0.5.0\"\nDATASOURCES = {\n    \"raw\": os.environ.get(\"OPS_LENS_RAW_URL\"\
-    ,\n                          \"http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus\"\
+    \ Siren triage page, built on the fixed get_panel queries\n  * GET  /v1/views/<view>?range=\
+    \  every Siren view, live; anonymous callers get\n                   HMAC handles\
+    \ instead of entity names\nand a CLI:  python3 ops_lens.py call <tool> '<json\
+    \ arguments>'\n\nWhen OPS_LENS_OAUTH_CLIENT_ID is set, /mcp and /api require a\
+    \ Re8ch OAuth\nsession (browser cookie from /login, or an Authorization: Bearer\
+    \ token), and\neach organization's visibility comes from OPS_LENS_ORG_SCOPES.\n\
+    \nEvery tool only reads from the configured datasources. Alert rules are\nreturned\
+    \ as YAML for review through GitOps; nothing is written anywhere.\n\"\"\"\nimport\
+    \ base64\nimport hashlib\nimport http.cookies\nimport json\nimport math\nimport\
+    \ os\nimport random\nimport secrets\nimport statistics as st\nimport sys\nimport\
+    \ threading\nimport time\nimport urllib.parse\nimport urllib.request\nfrom http.server\
+    \ import BaseHTTPRequestHandler, ThreadingHTTPServer\n\nVERSION = \"0.6.0\"\n\
+    DATASOURCES = {\n    \"raw\": os.environ.get(\"OPS_LENS_RAW_URL\",\n         \
+    \                 \"http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus\"\
     ),\n    \"analytics\": os.environ.get(\"OPS_LENS_ANALYTICS_URL\",\n          \
     \                      \"http://vmsingle-re8ch-analytics.observability-system.svc:8429\"\
     ),\n}\nSTATIC_DIR = os.environ.get(\"OPS_LENS_STATIC\", os.path.dirname(os.path.abspath(__file__)))\n\
@@ -2739,57 +2747,170 @@ data:
     \    end = time.time()\n        data = [{\"metric\": r[\"labels\"], \"values\"\
     : [[t, str(v)] for t, v in r[\"points\"]]}\n                for r in prom_range(expr,\
     \ end - span, end, step, ds)]\n    return {\"panel\": pid, \"datasource\": ds,\
-    \ \"query\": expr, \"data\": data}\n\n\nTOOLS = {\n    \"get_series_summary\"\
-    : (tool_get_series_summary, \"Describe one metric series: distribution stats,\
-    \ trend (Theil-Sen, Mann-Kendall), level shifts, robust anomalies, gaps and daily\
-    \ autocorrelation.\",\n                           schema({\"expr\": EXPR}, [\"\
-    expr\"])),\n    \"get_candles\": (tool_get_candles, \"Aggregate one series into\
-    \ interval bars (first/max/min/last/mean) for multi-scale charts, e.g. interval\
-    \ 1h, 4h, 1d.\",\n                    schema({\"expr\": EXPR, \"interval\": {\"\
-    type\": \"string\", \"description\": \"bar width, e.g. 1h\"}}, [\"expr\"])),\n\
-    \    \"get_correlations\": (tool_get_correlations, \"Correlate 2-12 series on\
-    \ levels and first differences, with lag scan, effective sample size and a plain\
-    \ reading of each pair.\",\n                         schema({\"exprs\": EXPRS,\
-    \ \"max_lag_steps\": {\"type\": \"integer\"}}, [\"exprs\"])),\n    \"get_distribution_fit\"\
-    : (tool_get_distribution_fit, \"Test which distribution (normal, lognormal, gamma,\
-    \ exponential, uniform) and which trend model (constant, linear, exponential,\
-    \ step, daily seasonal) best describe a series.\",\n                         \
-    \    schema({\"expr\": EXPR}, [\"expr\"])),\n    \"search_change_points\": (tool_search_change_points,\
-    \ \"Find level shifts in one or more series and report shifts that coincide across\
-    \ series.\",\n                             schema({\"exprs\": EXPRS, \"coincidence\"\
-    : {\"type\": \"string\"}, \"max_per_series\": {\"type\": \"integer\"}}, [\"exprs\"\
-    ])),\n    \"get_peer_comparison\": (tool_compare_peers, \"Compare one signal across\
-    \ peers (customers, databases, nodes): level, tail, variability and trend, scored\
-    \ against the peer median.\",\n                            schema({\"expr\": {\"\
-    type\": \"string\", \"description\": \"expression returning one series per peer\"\
-    },\n                                    \"by\": {\"type\": \"string\", \"description\"\
-    : \"label that names the peer, e.g. datname or tenant\"},\n                  \
-    \                  \"limit\": {\"type\": \"integer\", \"description\": \"peers\
-    \ to return, most unusual first (default 15)\"}}, [\"expr\", \"by\"])),\n    \"\
-    search_root_cause\": (tool_search_root_cause, \"Rank candidate signals by association\
-    \ with a target's anomalies: lagged change correlation, lift during anomalies\
-    \ and shared change points.\",\n                          schema({\"target\":\
-    \ EXPR, \"candidates\": EXPRS, \"z\": {\"type\": \"number\"}, \"max_lag_steps\"\
-    : {\"type\": \"integer\"}}, [\"target\", \"candidates\"])),\n    \"generate_alert_rule\"\
-    : (tool_generate_alert_rule, \"Backtest a threshold or range alert (above, below,\
-    \ outside, inside) over history and return a VMRule YAML for GitOps review.\"\
-    ,\n                            schema({\"expr\": EXPR, \"mode\": {\"type\": \"\
-    string\", \"enum\": [\"above\", \"below\", \"outside\", \"inside\"]},\n      \
-    \                              \"low\": {\"type\": \"number\"}, \"high\": {\"\
-    type\": \"number\"}, \"for\": {\"type\": \"string\"},\n                      \
-    \              \"name\": {\"type\": \"string\"}, \"severity\": {\"type\": \"string\"\
-    }, \"summary\": {\"type\": \"string\"},\n                                    \"\
-    merge_gap\": {\"type\": \"string\", \"description\": \"firings closer than this\
-    \ count as one incident (default max(for, 30m))\"}}, [\"expr\", \"mode\"])),\n\
-    \    \"get_panel\": (tool_get_panel, \"One of the fixed read-only queries behind\
-    \ the /siren triage page, by id: \" + \", \".join(sorted(PANELS)) + \".\",\n \
-    \                 schema({\"id\": {\"type\": \"string\", \"enum\": sorted(PANELS)}},\
-    \ [\"id\"])),\n    \"get_sensing\": (tool_get_sensing, \"Siren sensing: current\
-    \ calibrated pressure, fingerprint (most deviant signals) and per-signal deviation\
-    \ for every node. Pressure > 1 pages as warning, > 2 as critical.\",\n       \
-    \             schema({}, [])),\n}\n\n\n# Catalog only accepts fixed paths with\
-    \ inline JSON inputs. Keep query text server-side.\nSIGNALS = {\n    \"cpu\":\
-    \ '1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))',\n    \"memory\"\
+    \ \"query\": expr, \"data\": data}\n\n\n# ----------------------------------------------------------\
+    \ Siren live views\n# Every Siren page reads GET /v1/views/<view>. Queries stay\
+    \ server-side. A\n# signed-in caller gets real names; an anonymous caller gets\
+    \ the same live data\n# with entity names replaced by rotating HMAC handles (re8ch/service-backend\n\
+    # contracts/public-evidence-privacy, spec.liveAnonymized).\n_C = 'container!=\"\
+    \"'\nVIEW_SIGNALS = {\n    # Cluster-wide aggregates. Counted at container level:\
+    \ the unfiltered\n    # cAdvisor sum also counts every pod and system cgroup (about\
+    \ 6x on CPU).\n    \"api_rps\": 'sum(rate(apiserver_request_total[20m]))',\n \
+    \   \"api_p99\": 'histogram_quantile(0.99, sum by (le) (rate(apiserver_request_duration_seconds_bucket{verb!=\"\
+    WATCH\"}[20m]))) * 1000',\n    \"cpu\": 'sum(rate(container_cpu_usage_seconds_total{%s}[20m]))'\
+    \ % _C,\n    \"disk_w\": 'sum(rate(container_fs_writes_bytes_total{%s}[20m]))\
+    \ / 1e6' % _C,\n    \"logs\": 'sum(rate(vl_rows_ingested_total[20m]))',\n    \"\
+    restarts\": 'sum(increase(%s[20m]))' % _RST,\n    \"mem\": 'sum(container_memory_working_set_bytes{%s})\
+    \ / 2^30' % _C,\n    \"net_rx\": 'sum(rate(container_network_receive_bytes_total{interface=\"\
+    eth0\"}[20m])) / 1e6',\n    \"net_tx\": 'sum(rate(container_network_transmit_bytes_total{interface=\"\
+    eth0\"}[20m])) / 1e6',\n    \"netpol\": 'sum(rate(cilium_k8s_workqueue_adds_total[20m]))',\n\
+    }\n# view -> list of (metric id, datasource, expr, \"range\"|\"instant\")\nVIEWS\
+    \ = {\n    \"signals\": [(k, \"raw\", e, \"range\") for k, e in VIEW_SIGNALS.items()],\n\
+    \    \"triage\": [\n        (\"targets_total\", \"raw\", 'count by (job) (up)',\
+    \ \"instant\"),\n        (\"targets_up\", \"raw\", 'sum by (job) (up)', \"instant\"\
+    ),\n        (\"alerts_firing\", \"analytics\", 'count by (alertname, severity)\
+    \ (ALERTS{alertstate=\"firing\"})', \"instant\"),\n        (\"restarts_24h\",\
+    \ \"raw\", 'topk(12, sum by (exported_namespace, exported_pod) (increase(%s[24h])))'\
+    \ % _RST, \"instant\"),\n        (\"restarts_total_24h\", \"raw\", 'sum(increase(%s[24h]))'\
+    \ % _RST, \"instant\"),\n        (\"looping_workloads\", \"raw\", 'count(sum by\
+    \ (exported_namespace, exported_pod) (increase(%s[24h])) > 20)' % _RST, \"instant\"\
+    ),\n        (\"node_ready\", \"raw\", 'max by (node) (kube_node_status_condition{condition=\"\
+    Ready\",status=\"true\"})', \"instant\"),\n        (\"node_ready_7d\", \"raw\"\
+    , 'avg by (node) (avg_over_time(kube_node_status_condition{condition=\"Ready\"\
+    ,status=\"true\"}[7d]))', \"instant\"),\n        (\"pressure\", \"raw\", 'max\
+    \ by (entity) (siren_entity_pressure)', \"instant\"),\n    ],\n    \"nodes\":\
+    \ [\n        (\"node_cpu\", \"raw\", '1 - avg by (node) (rate(node_cpu_seconds_total{mode=\"\
+    idle\",node!=\"\"}[5m]))', \"range\"),\n        (\"node_ready\", \"raw\", 'max\
+    \ by (node) (kube_node_status_condition{condition=\"Ready\",status=\"true\"})',\
+    \ \"range\"),\n        (\"pressure\", \"raw\", 'max by (entity) (siren_entity_pressure)',\
+    \ \"range\"),\n    ],\n    \"workloads\": [\n        (\"namespace_cpu\", \"raw\"\
+    , 'sum by (namespace) (rate(container_cpu_usage_seconds_total{%s}[10m]))' % _C,\
+    \ \"range\"),\n        (\"workload_cpu\", \"raw\", 'topk(30, sum by (namespace,\
+    \ workload) (%s))' % _WL, \"range\"),\n        (\"restarts\", \"raw\", 'topk(30,\
+    \ sum by (exported_namespace, exported_pod) (increase(%s[1h])) > 0)' % _RST, \"\
+    range\"),\n    ],\n    \"alerts\": [\n        (\"alerts_firing\", \"analytics\"\
+    , 'count by (alertname, severity) (ALERTS{alertstate=\"firing\"})', \"range\"\
+    ),\n    ],\n}\nVIEW_RANGES = {\"1h\": (3600, 60), \"6h\": (6 * 3600, 300), \"\
+    24h\": (86400, 1200), \"7d\": (7 * 86400, 3600)}\nHANDLE_KEY = os.environ.get(\"\
+    OPS_LENS_HANDLE_KEY\", \"\")\nLIVE_ORIGIN = os.environ.get(\"OPS_LENS_LIVE_ORIGIN\"\
+    , \"https://srn.observer\")\n# Anonymous views carry only the provider's own cluster:\
+    \ a series labelled with\n# any other tenant is dropped before shaping.\nPROVIDER_TENANT\
+    \ = os.environ.get(\"OPS_LENS_PROVIDER_TENANT\", \"re8ch\")\nHANDLE_HEX = 16 \
+    \                     # 64 bits, the contract minimum\n_ALLOWED_LABELS = {\"kind\"\
+    , \"subject\", \"alertname\", \"severity\", \"state\"}\n_LEAK = (\n    __import__(\"\
+    re\").compile(r\"(?<![0-9])(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?![0-9])\"),\n    __import__(\"\
+    re\").compile(r\"(?i)\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b\"),\n    __import__(\"\
+    re\").compile(r\"(?i)\\b[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\\
+    b\"),\n)\n_VIEW_CACHE = {}\n_VIEW_TTL = 30\n\n\ndef handle_epoch(now=None):\n\
+    \    return time.strftime(\"%Y-%m\", time.gmtime(now or time.time()))\n\n\ndef\
+    \ subject_handle(kind, real, epoch):\n    \"\"\"h:<hex> = HMAC-SHA256(HMAC(key,\
+    \ epoch), kind || 0x00 || real), truncated to 64 bits.\"\"\"\n    import hmac\n\
+    \    epoch_key = hmac.new(HANDLE_KEY.encode(), epoch.encode(), hashlib.sha256).digest()\n\
+    \    mac = hmac.new(epoch_key, kind.encode() + b\"\\x00\" + real.encode(), hashlib.sha256).hexdigest()\n\
+    \    return \"h:\" + mac[:HANDLE_HEX]\n\n\ndef entity_of(labels):\n    \"\"\"\
+    Map a raw label set to (kind, real name, kept labels).\"\"\"\n    kept = {k: labels[k]\
+    \ for k in (\"alertname\", \"severity\", \"state\") if labels.get(k)}\n    if\
+    \ labels.get(\"exported_pod\"):\n        return \"pod\", \"%s/%s\" % (labels.get(\"\
+    exported_namespace\", \"\"), labels[\"exported_pod\"]), kept\n    if labels.get(\"\
+    workload\"):\n        return \"workload\", \"%s/%s\" % (labels.get(\"namespace\"\
+    , \"\"), labels[\"workload\"]), kept\n    if labels.get(\"node\"):\n        return\
+    \ \"node\", labels[\"node\"], kept\n    if labels.get(\"entity\"):\n        return\
+    \ \"exporter\", labels[\"entity\"], kept\n    if labels.get(\"namespace\"):\n\
+    \        return \"namespace\", labels[\"namespace\"], kept\n    if labels.get(\"\
+    job\"):\n        return \"job\", labels[\"job\"], kept\n    if kept.get(\"alertname\"\
+    ):\n        return \"alert\", None, kept\n    return \"cluster\", None, kept\n\
+    \n\ndef shape_labels(labels, public, epoch):\n    kind, real, kept = entity_of(labels)\n\
+    \    out = {\"kind\": kind, **kept}\n    if real is not None:\n        out[\"\
+    subject\"] = subject_handle(kind, real, epoch) if public else real\n    return\
+    \ out\n\n\ndef assert_public_safe(doc):\n    \"\"\"Fail closed before an anonymous\
+    \ payload leaves the process.\"\"\"\n    for s in doc[\"series\"]:\n        if\
+    \ set(s[\"labels\"]) - _ALLOWED_LABELS:\n            raise ToolError(\"label not\
+    \ allowed in public view\")\n        subj = s[\"labels\"].get(\"subject\")\n \
+    \       if subj is not None and not (subj.startswith(\"h:\") and len(subj) ==\
+    \ HANDLE_HEX + 2):\n            raise ToolError(\"public subject is not a handle\"\
+    )\n    text = json.dumps(doc)\n    if any(p.search(text) for p in _LEAK):\n  \
+    \      raise ToolError(\"public view would carry an address or identifier\")\n\
+    \n\ndef build_view(view, rng, public, now=None):\n    if view not in VIEWS:\n\
+    \        raise ValueError(\"unknown view\")\n    if rng not in VIEW_RANGES:\n\
+    \        raise ValueError(\"unknown range\")\n    if public and not HANDLE_KEY:\n\
+    \        raise ToolError(\"anonymous views are disabled: no handle key\")\n  \
+    \  now = now or time.time()\n    span, step = VIEW_RANGES[rng]\n    end = now\
+    \ - now % step\n    start = end - span\n    epoch = handle_epoch(now)\n    series,\
+    \ failed = [], []\n    for metric, ds, expr, mode in VIEWS[view]:\n        try:\n\
+    \            def own(labels):\n                return not public or labels.get(\"\
+    tenant\") in (None, PROVIDER_TENANT)\n            if mode == \"instant\":\n  \
+    \              for r in prom_instant(expr, ds):\n                    if not own(r.get(\"\
+    metric\", {})):\n                        continue\n                    v = float(r[\"\
+    value\"][1])\n                    series.append({\"metric\": metric, \"labels\"\
+    : shape_labels(r.get(\"metric\", {}), public, epoch),\n                      \
+    \             \"value\": v if math.isfinite(v) else None})\n            else:\n\
+    \                for r in prom_range(expr, start, end, step, ds):\n          \
+    \          if not own(r[\"labels\"]):\n                        continue\n    \
+    \                series.append({\"metric\": metric, \"labels\": shape_labels(r[\"\
+    labels\"], public, epoch),\n                                   \"values\": [[t,\
+    \ v] for t, v in r[\"points\"] if math.isfinite(v)]})\n        except ToolError:\n\
+    \            failed.append(metric)\n    doc = {\"version\": 1, \"view\": view,\
+    \ \"generatedAt\": time.strftime(\"%Y-%m-%dT%H:%M:%SZ\", time.gmtime(now)),\n\
+    \           \"window\": {\"start\": start, \"end\": end, \"stepSeconds\": step},\
+    \ \"series\": series}\n    if public:\n        doc = {\"version\": 1, \"evidenceClass\"\
+    : \"live-anonymized\", \"origin\": LIVE_ORIGIN,\n               \"scope\": \"\
+    provider-cluster\", \"handleEpoch\": epoch, **doc}\n        assert_public_safe(doc)\n\
+    \    else:\n        doc[\"evidenceClass\"] = \"authenticated\"\n    doc[\"failed\"\
+    ] = failed          # metric ids only, never query text\n    return doc\n\n\n\
+    def cached_view(view, rng, public):\n    key = (view, rng, public, None if public\
+    \ else json.dumps(getattr(_REQ, \"filters\", None)))\n    hit = _VIEW_CACHE.get(key)\n\
+    \    if hit and hit[0] > time.time():\n        return hit[1]\n    doc = build_view(view,\
+    \ rng, public)\n    if len(_VIEW_CACHE) > 200:\n        _VIEW_CACHE.clear()\n\
+    \    _VIEW_CACHE[key] = (time.time() + _VIEW_TTL, doc)\n    return doc\n\n\nTOOLS\
+    \ = {\n    \"get_series_summary\": (tool_get_series_summary, \"Describe one metric\
+    \ series: distribution stats, trend (Theil-Sen, Mann-Kendall), level shifts, robust\
+    \ anomalies, gaps and daily autocorrelation.\",\n                           schema({\"\
+    expr\": EXPR}, [\"expr\"])),\n    \"get_candles\": (tool_get_candles, \"Aggregate\
+    \ one series into interval bars (first/max/min/last/mean) for multi-scale charts,\
+    \ e.g. interval 1h, 4h, 1d.\",\n                    schema({\"expr\": EXPR, \"\
+    interval\": {\"type\": \"string\", \"description\": \"bar width, e.g. 1h\"}},\
+    \ [\"expr\"])),\n    \"get_correlations\": (tool_get_correlations, \"Correlate\
+    \ 2-12 series on levels and first differences, with lag scan, effective sample\
+    \ size and a plain reading of each pair.\",\n                         schema({\"\
+    exprs\": EXPRS, \"max_lag_steps\": {\"type\": \"integer\"}}, [\"exprs\"])),\n\
+    \    \"get_distribution_fit\": (tool_get_distribution_fit, \"Test which distribution\
+    \ (normal, lognormal, gamma, exponential, uniform) and which trend model (constant,\
+    \ linear, exponential, step, daily seasonal) best describe a series.\",\n    \
+    \                         schema({\"expr\": EXPR}, [\"expr\"])),\n    \"search_change_points\"\
+    : (tool_search_change_points, \"Find level shifts in one or more series and report\
+    \ shifts that coincide across series.\",\n                             schema({\"\
+    exprs\": EXPRS, \"coincidence\": {\"type\": \"string\"}, \"max_per_series\": {\"\
+    type\": \"integer\"}}, [\"exprs\"])),\n    \"get_peer_comparison\": (tool_compare_peers,\
+    \ \"Compare one signal across peers (customers, databases, nodes): level, tail,\
+    \ variability and trend, scored against the peer median.\",\n                \
+    \            schema({\"expr\": {\"type\": \"string\", \"description\": \"expression\
+    \ returning one series per peer\"},\n                                    \"by\"\
+    : {\"type\": \"string\", \"description\": \"label that names the peer, e.g. datname\
+    \ or tenant\"},\n                                    \"limit\": {\"type\": \"\
+    integer\", \"description\": \"peers to return, most unusual first (default 15)\"\
+    }}, [\"expr\", \"by\"])),\n    \"search_root_cause\": (tool_search_root_cause,\
+    \ \"Rank candidate signals by association with a target's anomalies: lagged change\
+    \ correlation, lift during anomalies and shared change points.\",\n          \
+    \                schema({\"target\": EXPR, \"candidates\": EXPRS, \"z\": {\"type\"\
+    : \"number\"}, \"max_lag_steps\": {\"type\": \"integer\"}}, [\"target\", \"candidates\"\
+    ])),\n    \"generate_alert_rule\": (tool_generate_alert_rule, \"Backtest a threshold\
+    \ or range alert (above, below, outside, inside) over history and return a VMRule\
+    \ YAML for GitOps review.\",\n                            schema({\"expr\": EXPR,\
+    \ \"mode\": {\"type\": \"string\", \"enum\": [\"above\", \"below\", \"outside\"\
+    , \"inside\"]},\n                                    \"low\": {\"type\": \"number\"\
+    }, \"high\": {\"type\": \"number\"}, \"for\": {\"type\": \"string\"},\n      \
+    \                              \"name\": {\"type\": \"string\"}, \"severity\"\
+    : {\"type\": \"string\"}, \"summary\": {\"type\": \"string\"},\n             \
+    \                       \"merge_gap\": {\"type\": \"string\", \"description\"\
+    : \"firings closer than this count as one incident (default max(for, 30m))\"}},\
+    \ [\"expr\", \"mode\"])),\n    \"get_panel\": (tool_get_panel, \"One of the fixed\
+    \ read-only queries behind the /siren triage page, by id: \" + \", \".join(sorted(PANELS))\
+    \ + \".\",\n                  schema({\"id\": {\"type\": \"string\", \"enum\"\
+    : sorted(PANELS)}}, [\"id\"])),\n    \"get_sensing\": (tool_get_sensing, \"Siren\
+    \ sensing: current calibrated pressure, fingerprint (most deviant signals) and\
+    \ per-signal deviation for every node. Pressure > 1 pages as warning, > 2 as critical.\"\
+    ,\n                    schema({}, [])),\n}\n\n\n# Catalog only accepts fixed paths\
+    \ with inline JSON inputs. Keep query text server-side.\nSIGNALS = {\n    \"cpu\"\
+    : '1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))',\n    \"memory\"\
     : '1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes)',\n\
     \    \"ready_nodes\": 'sum(kube_node_status_condition{condition=\"Ready\",status=\"\
     true\"})',\n    \"scrape_success\": 'avg(up)',\n}\nSIREN_API = {\n    \"/v1/panel\"\
@@ -2920,8 +3041,19 @@ data:
     \        return self._redirect(nxt if nxt.startswith(\"/\") and not nxt.startswith(\"\
     //\") else \"/\", [\n            \"ol_at=%s; Path=/; Max-Age=%d; HttpOnly; Secure;\
     \ SameSite=Lax\" % (at, ttl),\n            \"ol_pkce=; Path=/callback; Max-Age=0;\
-    \ HttpOnly; Secure; SameSite=Lax\"])\n\n    def do_GET(self):\n        path =\
-    \ urllib.parse.urlparse(self.path)\n        if path.path == \"/openapi.json\"\
+    \ HttpOnly; Secure; SameSite=Lax\"])\n\n    def _view(self, path):\n        view\
+    \ = path.path[len(\"/v1/views/\"):]\n        rng = (urllib.parse.parse_qs(path.query).get(\"\
+    range\") or [\"6h\"])[0]\n        _REQ.filters, _REQ.ident = None, None\n    \
+    \    public = True\n        if self._token() and AUTH_MODE != \"off\":\n     \
+    \       try:\n                ident = resolve_identity(self._token())\n      \
+    \          _REQ.filters, _REQ.ident, public = ident[\"filters\"], ident, False\n\
+    \            except AuthError:\n                public = True          # an expired\
+    \ session falls back to the anonymous view\n        try:\n            doc = cached_view(view,\
+    \ rng, public)\n        except ValueError as e:\n            return self._send(400,\
+    \ {\"error\": str(e)})\n        except ToolError:\n            return self._send(503,\
+    \ {\"error\": \"view unavailable\"})\n        return self._send(200, doc, headers=[(\"\
+    X-Siren-Mode\", \"public\" if public else \"private\")])\n\n    def do_GET(self):\n\
+    \        path = urllib.parse.urlparse(self.path)\n        if path.path == \"/openapi.json\"\
     :\n            return self._send(200, openapi_document())\n        if path.path\
     \ == \"/healthz\":\n            return self._send(200, {\"ok\": True, \"version\"\
     : VERSION})\n        if path.path == \"/metrics\" and self.headers.get(\"X-Forwarded-For\"\
@@ -2940,15 +3072,16 @@ data:
     \ path.path == \"/.well-known/oauth-protected-resource\":\n            return\
     \ self._send(200, {\"resource\": self._base_url() + \"/mcp\", \"authorization_servers\"\
     : [ISSUER],\n                                    \"bearer_methods_supported\"\
-    : [\"header\"], \"scopes_supported\": [\"openid\", \"email\"]})\n        if path.path\
-    \ == \"/api/whoami\":\n            if self._authorize() is False:\n          \
-    \      return\n            ident = _REQ.ident or {\"orgs\": [], \"email\": None}\n\
-    \            return self._send(200, {\"auth\": AUTH_MODE, \"email\": ident.get(\"\
-    email\"), \"orgs\": ident.get(\"orgs\"),\n                                   \
-    \ \"restricted\": _REQ.filters is not None})\n        if path.path.startswith(\"\
-    /api/\"):\n            if self._authorize() is False:\n                return\n\
-    \            args = {k: v[0] for k, v in urllib.parse.parse_qs(path.query).items()}\n\
-    \            for k in (\"exprs\", \"candidates\"):\n                if k in args:\n\
+    : [\"header\"], \"scopes_supported\": [\"openid\", \"email\"]})\n        if path.path.startswith(\"\
+    /v1/views/\"):\n            return self._view(path)\n        if path.path == \"\
+    /api/whoami\":\n            if self._authorize() is False:\n                return\n\
+    \            ident = _REQ.ident or {\"orgs\": [], \"email\": None}\n         \
+    \   return self._send(200, {\"auth\": AUTH_MODE, \"email\": ident.get(\"email\"\
+    ), \"orgs\": ident.get(\"orgs\"),\n                                    \"restricted\"\
+    : _REQ.filters is not None})\n        if path.path.startswith(\"/api/\"):\n  \
+    \          if self._authorize() is False:\n                return\n          \
+    \  args = {k: v[0] for k, v in urllib.parse.parse_qs(path.query).items()}\n  \
+    \          for k in (\"exprs\", \"candidates\"):\n                if k in args:\n\
     \                    args[k] = json.loads(args[k])\n            for k in (\"low\"\
     , \"high\", \"z\"):\n                if k in args:\n                    args[k]\
     \ = float(args[k])\n            try:\n                return self._send(200, call_tool(path.path[5:],\
