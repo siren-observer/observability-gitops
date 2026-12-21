@@ -95,8 +95,15 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--github-output',type=Path,required=True)
     parser.add_argument('--summary',type=Path,required=True)
+    parser.add_argument('--selection-report',type=Path)
     args=parser.parse_args()
     selected,skipped,invalid=select(replay_matrix())
+    if args.selection_report:
+        args.selection_report.write_text(json.dumps({
+            'customer': 're8ch',
+            'eligible': [entry['release-id'] for entry in selected],
+            'excluded': dict(skipped + invalid),
+        }, sort_keys=True))
     with args.github_output.open('a') as output:
         output.write('matrix='+json.dumps({'include':selected},separators=(',',':'))+'\n')
         output.write('has-accepted='+('true' if selected else 'false')+'\n')

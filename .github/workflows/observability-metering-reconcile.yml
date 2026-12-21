@@ -48,7 +48,15 @@ jobs:
           python operations/releases/refresh_kubeconfig.py --initialize
           echo "KUBECONFIG=$KUBECONFIG" >> "$GITHUB_ENV"
       - id: select
-        run: python operations/releases/select_accepted_releases.py --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY"
+        run: python operations/releases/select_accepted_releases.py --github-output "$GITHUB_OUTPUT" --summary "$GITHUB_STEP_SUMMARY" --selection-report "$RUNNER_TEMP/selection.json"
+      - name: Preserve customer replay eligibility
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: 'reconcile-selection-${{ github.run_id }}'
+          path: '${{ runner.temp }}/selection.json'
+          retention-days: 30
+          overwrite: true
+          if-no-files-found: error
       - name: Preserve workflow failure evidence
         if: failure()
         run: |
