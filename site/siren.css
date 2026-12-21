@@ -20,3 +20,6 @@ article a:hover{background:#12353b}
 img{display:block;margin-top:.65rem;max-width:100%}
 pre{padding:1rem;background:#122e38;color:#dbf9e8;overflow:auto;border-radius:8px}
 li{margin:.4rem 0}
+#declaration{display:block;width:100%;padding:1rem;margin:.6rem 0 1.4rem;background:#122e38;color:#dbf9e8;border:0;border-radius:8px;resize:vertical;font:14px/1.55 monospace}
+#declaration:focus{outline:3px solid #cb4629;outline-offset:3px}
+#advice h3{font-size:1rem;color:#006454}

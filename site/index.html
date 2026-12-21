@@ -22,6 +22,17 @@
     <article><h3>Integration</h3><p>Keep your existing infrastructure. Provide authorized access to Grafana, metrics, logs, traces, alerting, IncidentRelay and Secretary.</p><a href="integration.json" download>Download integration plan ↓</a></article>
     <article><h3>Full stack</h3><p>Review pinned charts and images for a new installation. Supply cluster bootstrap, storage, telemetry resources and a Secretary connection.</p><a href="full-stack.json" download>Download full stack plan ↓</a></article>
   </div>
+  <h2 id="signals">Plan observability for a service</h2>
+  <p>Preview signals before deployment. A suggestion does not enable collection or prove that data exists. Input stays in this tab. Remove secrets before pasting.</p>
+  <section>
+    <label for="declaration">Workload or Catalog declaration · JSON</label>
+    <textarea id="declaration" rows="5" spellcheck="false" autocomplete="off">{
+  "interfaces": [{"method":"GET","path":"/v1/items"}],
+  "requires": [{"protocol":"s3"}]
+}</textarea>
+    <div id="advice" aria-live="polite"></div>
+  </section>
+  <script type="module" src="preview.mjs"></script>
   <h2>Verify the plan before delivery</h2>
   <p>Each JSON file describes inputs and requirements. Downloading it makes no cluster changes. From a <a href="https://github.com/siren-observer/observability-gitops/tree/914ecc21f8ac95365fde5576f666b702f0d99e42">reviewed checkout</a> with Python and PyYAML, regenerate your plan and compare it with the downloaded file. For a new stack, replace <code>integration</code> with <code>full-stack</code>.</p>
   <pre><code>python -m operations.releases.install_profile --profile integration &gt; expected.json
