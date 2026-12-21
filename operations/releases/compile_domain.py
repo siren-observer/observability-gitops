@@ -89,6 +89,13 @@ def compile_outputs():
             'inventory':{'digest':digest(canonical(inventory))},
             'lifecycle':{'prune':False,'healthTimeoutSeconds':300,'protectedKinds':['Namespace','CustomResourceDefinition','PersistentVolume','PersistentVolumeClaim','StorageClass'],'deletionAllowlist':[]}}}
         if name == 'observability-domain-observability-system':
+            rules = [object_identity(d) for d in objects if d['kind'] == 'VMRule']
+            if rules != ['operator.victoriametrics.com/VMRule/observability-system/re8ch-observability']:
+                raise ValueError('review the scheduling recording stage inventory')
+            contract['spec']['lifecycle']['stages'] = [
+                {'name': 'custom-resources', 'kinds': ['VMRule']},
+                {'name': 'runtime', 'kinds': sorted({d['kind'] for d in objects} - {'VMRule'})},
+            ]
             # Legacy shared ownership is limited to these two customer objects.
             handoff = {
                 'operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-exporter',

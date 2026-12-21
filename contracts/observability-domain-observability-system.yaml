@@ -114,3 +114,29 @@ spec:
     - PersistentVolumeClaim
     - StorageClass
     deletionAllowlist: []
+    stages:
+    - name: custom-resources
+      kinds:
+      - VMRule
+    - name: runtime
+      kinds:
+      - ConfigMap
+      - Deployment
+      - HTTPRoute
+      - OpenTelemetryCollector
+      - PersistentVolumeClaim
+      - Service
+      - ServiceAccount
+      - VLAgent
+      - VLSingle
+      - VMAgent
+      - VMAlert
+      - VMAlertmanager
+      - VMAuth
+      - VMCluster
+      - VMNodeScrape
+      - VMPodScrape
+      - VMServiceScrape
+      - VMSingle
+      - VMStaticScrape
+      - VTCluster
