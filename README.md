@@ -6,10 +6,9 @@
 [![Siren release](https://github.com/siren-observer/observability-gitops/actions/workflows/static-release.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/static-release.yml?query=branch%3Amain)
 [![Customer observation](https://github.com/siren-observer/observability-gitops/actions/workflows/siren-customer-observe.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/siren-customer-observe.yml?query=branch%3Amain)
 [![Contract validation](https://github.com/siren-observer/observability-gitops/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/validate.yml?query=branch%3Amain)
-[![Legacy reconcile](https://github.com/siren-observer/observability-gitops/actions/workflows/observability-metering-reconcile.yml/badge.svg?branch=main)](https://github.com/siren-observer/observability-gitops/actions/workflows/observability-metering-reconcile.yml?query=branch%3Amain)
 
-Release status covers the resources selected for that run. Customer observation tracks collection. See the customer table below for results. Legacy reconcile checks replay of accepted releases separately.
-
+Workflow badges track execution. Customer evidence appears below.
+[Re8ch replay reports](https://github.com/siren-observer/observability-gitops/actions/workflows/observability-metering-reconcile.yml?query=branch%3Amain) list eligible and excluded releases. Inventory drift blocks replay for the affected release until reviewed publication.
 [Penrose scheduling delivery](https://github.com/siren-observer/penrose/actions/workflows/scheduling.yml?query=branch%3Amain) requires private repository access.
 <!-- gitops-status:end -->
 

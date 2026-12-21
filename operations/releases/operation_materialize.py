@@ -32,6 +32,10 @@ def compact(value: object) -> str:
     return json.dumps(value, sort_keys=True, separators=(",", ":"))
 
 
+class InventoryDrift(ValueError):
+    """Accepted inventory differs from the reviewed contract."""
+
+
 def accepted_bundle(configmap: Path, contract_path: Path) -> dict[str, str]:
     """Resolve a replay from durable acceptance, never from an arbitrary caller URL."""
     contract = yaml.safe_load(contract_path.read_text())
@@ -53,7 +57,7 @@ def accepted_bundle(configmap: Path, contract_path: Path) -> dict[str, str]:
     if state["bundleReference"] != expected:
         raise ValueError("accepted bundle is outside the release repository")
     if state["inventoryDigest"] != contract["spec"]["inventory"]["digest"]:
-        raise ValueError("contract inventory changed; publish a reviewed release instead")
+        raise InventoryDrift("contract inventory changed; publish a reviewed release instead")
     return {"reference": expected, "digest": state["appliedDigest"]}
 
 
