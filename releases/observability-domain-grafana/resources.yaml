@@ -192,7 +192,7 @@ spec:
           \ /input/dashboards.yaml 2>/dev/null | sha256sum)\n  [ \"${actual%% *}\"\
           \ = \"$expected\" ] && break\n  sleep 2\ndone\ncp /input/dashboards.yaml\
           \ /providers/dashboards.yaml\nif [ \"${actual%% *}\" != \"$expected\" ];\
-          \ then\n  echo 'Siren provider projection is stale'\n  exit 0\nfi\nlibraryDigest=8fd3be7bd276b87d5797f95dc4fe549c6fc2e6ee5fd3546fdc00d9ec228f8bad\n\
+          \ then\n  echo 'Siren provider projection is stale'\n  exit 0\nfi\nlibraryDigest=30a4a15017e71823a8fa6f312c46356bdba00a7e7027caec8e4657c971e41e97\n\
           for attempt in $(seq 1 60); do\n  projection=$(readlink -f /input/..data)\n\
           \  actual=$(cat \"$projection/library.b64\" \"$projection/siren-discovery.html\"\
           \ 2>/dev/null | sha256sum)\n  [ \"${actual%% *}\" = \"$libraryDigest\" ]\
@@ -563,24 +563,46 @@ data:
     \ user.email.toLowerCase() !== req.email?.toLowerCase() ||\n      !user.id ||\
     \ !user.orgId || (binding && (binding.id!==user.id || binding.orgId!==user.orgId)))\n\
     \    throw Error('profile');\n  binding = user;\n  const result = {type:'siren.live.v1',org:user.orgId,request:req.request};\n\
-    \  if (!req.uid) {\n    Object.assign(result,{boards:(await discover()).boards});\n\
-    \  } else {\n    if (!/^[-_a-zA-Z0-9]{1,80}$/.test(req.uid) || req.org !== user.orgId\
-    \ ||\n        ![1,6,12,24].includes(req.hours)) throw Error('request');\n    const\
-    \ {dashboard} = await read('dashboards/uid/'+req.uid);\n    const panels = [];\n\
-    \    function visit(items) {\n      for (const p of items||[]) {\n        if (p.targets?.length\
-    \ && Number.isSafeInteger(p.id)) panels.push(p);\n        if (p.panels) visit(p.panels);\n\
-    \      }\n    }\n    visit(dashboard.panels);\n    result.uid = dashboard.uid;\n\
-    \    result.panels = panels.map(p=>({id:p.id,title:p.title,type:p.type}));\n \
-    \   const queries = [], sources = {};\n    const step = req.hours<=6?60:req.hours*10;\n\
-    \    const end = Math.floor(Date.now()/(step*1000))*step*1000;\n    for (const\
+    \  // Never evaluate caller-supplied PromQL. Discovery and selection use the\n\
+    \  // same account, organization and fixed datasource allowlist.\n  const discovery\
+    \ = req.discovery;\n  const aggregate=req.aggregate||'count';\n  if (!['count','avg','min','max'].includes(aggregate))\
+    \ throw Error('aggregate');\n  if (discovery) {\n    if (req.org !== user.orgId\
+    \ || !['ds-prometheus','re8ch-costs','re8ch-analytics'].includes(discovery))\n\
+    \      throw Error('source');\n    const names = await read('datasources/proxy/uid/'+discovery+'/api/v1/label/__name__/values');\n\
+    \    if (!Array.isArray(names.data)) throw Error('catalog');\n    result.metrics\
+    \ = names.data.filter(n=>typeof n==='string' && /^[a-zA-Z_:][a-zA-Z0-9_:]*$/.test(n));\n\
+    \    if (req.metric && !result.metrics.includes(req.metric)) throw Error('metric');\n\
+    \  }\n  if (!req.uid && !discovery) {\n    Object.assign(result,{boards:(await\
+    \ discover()).boards});\n  } else if (!discovery || req.metric) {\n    if (!/^[-_a-zA-Z0-9]{1,80}$/.test(req.uid)\
+    \ || req.org !== user.orgId ||\n        ![1,6,12,24].includes(req.hours)) throw\
+    \ Error('request');\n    const {dashboard} = discovery ? {dashboard:{panels:[{\n\
+    \      id:1,title:aggregate+'('+req.metric+')',targets:[{datasource:{type:'prometheus',uid:discovery},\n\
+    \        expr:aggregate+'('+req.metric+')'}]\n    }]}} : await read('dashboards/uid/'+req.uid);\n\
+    \    const panels = [];\n    function visit(items) {\n      for (const p of items||[])\
+    \ {\n        if (p.targets?.length && Number.isSafeInteger(p.id)) panels.push(p);\n\
+    \        if (p.panels) visit(p.panels);\n      }\n    }\n    visit(dashboard.panels);\n\
+    \    result.uid = dashboard.uid;\n    result.panels = panels.map(p=>({id:p.id,title:p.title,type:p.type}));\n\
+    \    const queries = [], sources = {};\n    const step = req.hours<=6?60:req.hours*10;\n\
+    \    const end = Math.floor(Date.now()/(step*1000))*step*1000;\n    const offset=req.offset??0;\n\
+    \    if (!Number.isSafeInteger(offset)||offset<0) throw Error('offset');\n   \
+    \ let eligible=0;\n    // Substitute only scalar defaults from the authorized\
+    \ dashboard. Complex\n    // selectors and unresolved variables stay in the native\
+    \ Grafana editor.\n    const defaults=new Map();\n    for (const v of dashboard.templating?.list||[]){\n\
+    \      const value=v.current?.value;\n      if (typeof value==='string' && /^[a-zA-Z0-9_.:-]{1,128}$/.test(value))\n\
+    \        defaults.set(v.name,value);\n    }\n    result.skipped=[];\n    for (const\
     \ p of panels) {\n      if (req.panels?.length && !req.panels.includes(p.id))\
     \ continue;\n      for (const target of p.targets) {\n        const ds = target.datasource\
-    \ || p.datasource;\n        if (queries.length>=12 || target.hide || ds?.type!=='prometheus'\
-    \ ||\n            !/^[-_a-zA-Z0-9]+$/.test(ds.uid) || typeof target.expr!=='string')\
-    \ continue;\n        const expr = target.expr.replaceAll('$__rate_interval',Math.max(step*4,300)+'s')\n\
+    \ || p.datasource;\n        if (target.hide || ds?.type!=='prometheus' ||\n  \
+    \          !/^[-_a-zA-Z0-9]+$/.test(ds.uid) || typeof target.expr!=='string')\
+    \ {\n          result.skipped.push({id:p.id,reason:target.hide?'hidden':'source'});\n\
+    \          continue;\n        }\n        const expr = target.expr.replaceAll('$__rate_interval',Math.max(step*4,300)+'s')\n\
     \          .replaceAll('$__interval_ms',String(step*1000)).replaceAll('$__interval',step+'s')\n\
-    \          .replaceAll('$__range',req.hours+'h');\n        if (/\\$[a-zA-Z_{]/.test(expr))\
-    \ continue;\n        const refId='Q'+queries.length;\n        queries.push({refId,datasource:{type:'prometheus',uid:ds.uid},expr,range:true,instant:false,\n\
+    \          .replaceAll('$__range',req.hours+'h')\n          .replace(/\\$\\{(\\\
+    w+)\\}|\\$([a-zA-Z_]\\w*)/g,(raw,a,b)=>defaults.get(a||b)??raw);\n        if (/\\\
+    $[a-zA-Z_{]/.test(expr)) {\n          result.skipped.push({id:p.id,reason:'variable'});\n\
+    \          continue;\n        }\n        if(eligible++ < offset)continue;\n  \
+    \      if(queries.length>=12){result.nextOffset=offset+12;continue;}\n       \
+    \ const refId='Q'+queries.length;\n        queries.push({refId,datasource:{type:'prometheus',uid:ds.uid},expr,range:true,instant:false,\n\
     \          format:'time_series',intervalMs:step*1000,maxDataPoints:360});\n  \
     \      sources[refId]={id:p.id,title:p.title,unit:p.fieldConfig?.defaults?.unit||''};\n\
     \      }\n    }\n    result.series=[];\n    result.failed=[];\n    if (queries.length)\
@@ -588,17 +610,20 @@ data:
     \        headers:{'Content-Type':'application/json','X-Grafana-Org-Id':String(user.orgId)},\n\
     \        body:JSON.stringify({from:String(end-req.hours*3600000),to:String(end),queries}),\n\
     \        signal:AbortSignal.timeout(25000)});\n      const {results}=await response.json();\n\
-    \      if (!results) throw Error('query');\n      for (const {refId} of queries)\
-    \ {\n        const row=results[refId], source=sources[refId];\n        if (!row\
-    \ || row.error) {result.failed.push(source.id);continue;}\n        for (const\
-    \ f of (row.frames||[]).slice(0,24)) {\n          const fields=f.schema?.fields||[],\
+    \      if (!results) throw Error('query');\n      result.empty=[];\n      for\
+    \ (const {refId} of queries) {\n        const row=results[refId], source=sources[refId];\n\
+    \        if (!row || row.error) {result.failed.push(source.id);continue;}\n  \
+    \      const before=result.series.length;\n        if (row.frames?.length>24)\
+    \ result.skipped.push({id:source.id,reason:'frames'});\n        for (const f of\
+    \ (row.frames||[]).slice(0,24)) {\n          const fields=f.schema?.fields||[],\
     \ columns=f.data?.values||[];\n          const time=columns[fields.findIndex(x=>x.type==='time')];\n\
     \          const i=fields.findIndex(x=>x.type==='number');\n          if (!time\
     \ || !columns[i]) continue;\n          const labels=fields[i].labels||{};\n  \
     \        const key=Object.keys(labels).sort().map(k=>k+'='+labels[k]).join(',\
     \ ');\n          const values=time.map((t,n)=>[t/1000,columns[i][n]]).filter(([t,v])=>Number.isFinite(t)&&Number.isFinite(v)).slice(-361);\n\
     \          if (values.length) result.series.push({...source,refId,labels:key,values});\n\
-    \        }\n      }\n    }\n    try {\n      const groups=await read('alertmanager/grafana/api/v2/alerts?active=true');\n\
+    \        }\n        if (before===result.series.length) result.empty.push(source.id);\n\
+    \      }\n    }\n    try {\n      const groups=await read('alertmanager/grafana/api/v2/alerts?active=true');\n\
     \      result.alerts=groups.slice(0,100).map(a=>({name:a.labels?.alertname,state:a.status?.state,since:a.startsAt}));\n\
     \    } catch {result.alerts=null;}\n  }\n  const after=await read('user');\n \
     \ if (after.id!==user.id || after.orgId!==user.orgId || after.email!==user.email)\
