@@ -22,11 +22,45 @@ spec:
         app.kubernetes.io/part-of: re8ch-observability
     spec:
       automountServiceAccountToken: false
+      # The platform owns the base image. Stage only the signed verification
+      # dependencies from the same Python ABI without a network installer.
+      initContainers:
+      - name: invocation-dependencies
+        image: ghcr.io/siren-observer/ops-lens-runtime@sha256:60b111de860152995604cd336458d9d1d87a084c8b3704047b2a004e915eb2f1
+        command:
+        - python3
+        - -B
+        - -c
+        - |
+          import pathlib, shutil, sysconfig
+          source = pathlib.Path(sysconfig.get_path("purelib"))
+          target = pathlib.Path("/dependencies")
+          for name in ("jwt", "cryptography", "cffi", "pycparser"):
+              shutil.copytree(source / name, target / name, dirs_exist_ok=True)
+          extension, = source.glob("_cffi_backend*.so")
+          shutil.copyfile(extension, target / extension.name)
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 65532
+          readOnlyRootFilesystem: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+          seccompProfile:
+            type: RuntimeDefault
+        resources:
+          requests: {cpu: 10m, memory: 24Mi}
+          limits: {cpu: 250m, memory: 96Mi}
+        volumeMounts:
+        - name: dependencies
+          mountPath: /dependencies
       containers:
       - command:
         - python3
         - /app/ops_lens.py
         env:
+        - name: PYTHONPATH
+          value: /dependencies
         - name: OPS_LENS_PORT
           value: '8080'
         - name: OPS_LENS_STATIC
@@ -62,7 +96,7 @@ spec:
               optional: true
         - name: OPS_LENS_ORG_SCOPES
           value: '{"admin": "*", "re8ch": "*"}'
-        image: ghcr.io/siren-observer/ops-lens-runtime@sha256:60b111de860152995604cd336458d9d1d87a084c8b3704047b2a004e915eb2f1
+        image: python:3.13-alpine@sha256:9ba6d8cbebf0fb6546ae71f2a1c14f6ffd2fdab83af7fa5669734ef30ad48844
         livenessProbe:
           httpGet:
             path: /healthz
@@ -97,6 +131,9 @@ spec:
           seccompProfile:
             type: RuntimeDefault
         volumeMounts:
+        - name: dependencies
+          mountPath: /dependencies
+          readOnly: true
         - mountPath: /app
           name: code
           readOnly: true
@@ -105,6 +142,9 @@ spec:
       nodeSelector:
         kubernetes.io/hostname: r640
       volumes:
+      - name: dependencies
+        emptyDir:
+          sizeLimit: 64Mi
       - configMap:
           defaultMode: 365
           name: ops-lens-code

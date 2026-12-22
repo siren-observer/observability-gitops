@@ -111,3 +111,18 @@ def test_catalog_delegation_only_for_installed_siren_reads(api, monkeypatch):
     assert read(forged) == 401
     monkeypatch.delenv("OPS_LENS_INVOCATION_KEYS")
     assert read(token()) == 401
+
+
+def test_offline_verifier_uses_matching_python_base_and_readonly_mount():
+    from pathlib import Path
+    import yaml
+    root = Path(__file__).resolve().parents[1]
+    spec = next(yaml.safe_load_all((root / "clusters/re8ch/ops-lens.yaml").read_text()))["spec"]["template"]["spec"]
+    runtime, = spec["containers"]
+    init, = spec["initContainers"]
+    assert (root / "operations/ops-lens/Dockerfile").read_text().splitlines()[0] == "FROM " + runtime["image"]
+    assert init["image"].startswith("ghcr.io/siren-observer/ops-lens-runtime@sha256:")
+    assert init["securityContext"]["runAsNonRoot"]
+    assert init["securityContext"]["allowPrivilegeEscalation"] is False
+    assert {"name": "dependencies", "mountPath": "/dependencies", "readOnly": True} in runtime["volumeMounts"]
+    assert {"name": "PYTHONPATH", "value": "/dependencies"} in runtime["env"]
