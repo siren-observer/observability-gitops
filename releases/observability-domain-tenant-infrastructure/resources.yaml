@@ -107,6 +107,8 @@ spec:
           name: state
         - mountPath: /tmp
           name: tmp
+        - mountPath: /var/tmp
+          name: tmp
         - mountPath: /run/buildkit
           name: socket
         - mountPath: /etc/cosign
