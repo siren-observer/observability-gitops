@@ -88,3 +88,14 @@ def test_recording_stage_excludes_other_resources():
     stages = compiler.yaml.safe_load(compiler.compile_outputs()[path])['spec']['lifecycle']['stages']
     assert stages[0] == {'name': 'custom-resources', 'kinds': ['VMRule']}
     assert 'VMRule' not in stages[1]['kinds']
+
+
+def test_siren_partial_stage_preserves_full_inventory():
+    import subprocess
+    import yaml
+    from unified_bundle import compile_bundle, SIREN_RELEASE, SIREN_INVENTORY
+    contract = yaml.safe_load((ROOT / 'contracts' / (SIREN_RELEASE + '.yaml')).read_text())
+    rendered = subprocess.check_output(['kubectl', 'kustomize', str(ROOT / 'releases' / SIREN_RELEASE)])
+    _, manifest = compile_bundle(contract, rendered)
+    assert manifest['stages'][-1] == {'name': 'siren', 'inventory': list(SIREN_INVENTORY)}
+    assert sorted(ref for stage in manifest['stages'] for ref in stage['inventory']) == manifest['inventory']
