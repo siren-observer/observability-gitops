@@ -105,3 +105,14 @@ def test_lint_flags_missing_meta_monitoring():
 def test_chain_probability():
     assert T.chain_probability({"detect": 0.99, "deliver": 414 / 1341}) == pytest.approx(0.99 * 414 / 1341)
     assert math.isinf(T.burn_window_props(0.005, 0.999, 3600, 300, 14.4).detect_s)
+
+
+def test_http_5xx_alerts_read_a_guarded_counter():
+    """The 5xx alerts were vacuous for weeks because their metric never existed.
+    Whatever counter they read must also have an absence alert."""
+    from siren_verify.coverage import load_vmrule_groups
+    from siren_verify.strategy_lint import metrics_in
+    alerts = {r["alert"]: r["expr"] for g in load_vmrule_groups() for r in g["rules"] if "alert" in r}
+    for name in ("Re8chApplicationHighErrorRatio", "SirenErrorBudgetBurnFast"):
+        for metric in metrics_in(alerts[name]):
+            assert any(f"absent_over_time({metric}[" in e for e in alerts.values()), (name, metric)

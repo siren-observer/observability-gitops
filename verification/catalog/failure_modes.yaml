@@ -27,6 +27,8 @@ defaults:
       values: '1x600'
     - series: 'node_memory_SwapTotal_bytes{job="re8ch-node-storage-exporter",node="bg"}'
       values: '0x600'
+    - series: 're8ch_toolchain_http_requests_total{cluster="c",namespace="bg",service="bg",component="bg",status_class="2xx"}'
+      values: '0+60x600'
 modes:
   - id: node-notready-sustained
     title: 节点持续 NotReady
@@ -232,22 +234,22 @@ modes:
   - id: http-5xx-outage
     title: 应用 50% 请求 5xx（10 rps）
     layer: application
-    signals: [re8ch_http_server_requests_total]
+    signals: [re8ch_toolchain_http_requests_total]
     expect_alert: Re8chApplicationHighErrorRatio
     deadline: 20m
     status: covered
     test:
       onset: 10m
       series:
-        - series: 're8ch_http_server_requests_total{cluster="c",namespace="x",service="api",app="api",owner="o",tier="high",status_class="2xx"}'
+        - series: 're8ch_toolchain_http_requests_total{cluster="c",namespace="x",service="api",component="api",status_class="2xx"}'
           values: '0+600x90'
-        - series: 're8ch_http_server_requests_total{cluster="c",namespace="x",service="api",app="api",owner="o",tier="high",status_class="5xx"}'
+        - series: 're8ch_toolchain_http_requests_total{cluster="c",namespace="x",service="api",component="api",status_class="5xx"}'
           values: '0x10 0+600x80'
 
   - id: http-5xx-leak-2pct
     title: 应用 2% 请求持续 5xx（SLO 99.9% 时是 20 倍燃烧）
     layer: application
-    signals: [re8ch_http_server_requests_total]
+    signals: [re8ch_toolchain_http_requests_total]
     expect_alert: SirenErrorBudgetBurnFast
     deadline: 60m
     analytic_latency: 43.2m  # W*b*eps/e = 60m*14.4*0.001/0.02
@@ -257,15 +259,15 @@ modes:
       onset: 370m
       horizon: 480m
       series:
-        - series: 're8ch_http_server_requests_total{cluster="c",namespace="x",service="api",app="api",owner="o",tier="high",status_class="2xx"}'
+        - series: 're8ch_toolchain_http_requests_total{cluster="c",namespace="x",service="api",component="api",status_class="2xx"}'
           values: '0+588x480'
-        - series: 're8ch_http_server_requests_total{cluster="c",namespace="x",service="api",app="api",owner="o",tier="high",status_class="5xx"}'
+        - series: 're8ch_toolchain_http_requests_total{cluster="c",namespace="x",service="api",component="api",status_class="5xx"}'
           values: '0x370 0+12x110'
 
   - id: http-5xx-low-traffic
     title: 低流量服务（0.05 rps）全部失败
     layer: application
-    signals: [re8ch_http_server_requests_total]
+    signals: [re8ch_toolchain_http_requests_total]
     expect_alert: SirenErrorBudgetBurnFast
     deadline: 60m
     status: covered
@@ -273,10 +275,42 @@ modes:
       onset: 70m
       horizon: 180m
       series:
-        - series: 're8ch_http_server_requests_total{cluster="c",namespace="x",service="cron",app="cron",owner="o",tier="high",status_class="2xx"}'
+        - series: 're8ch_toolchain_http_requests_total{cluster="c",namespace="x",service="cron",component="cron",status_class="2xx"}'
           values: '0+3x70 210x110'
-        - series: 're8ch_http_server_requests_total{cluster="c",namespace="x",service="cron",app="cron",owner="o",tier="high",status_class="5xx"}'
+        - series: 're8ch_toolchain_http_requests_total{cluster="c",namespace="x",service="cron",component="cron",status_class="5xx"}'
           values: '0x70 0+3x110'
+
+  - id: http-5xx-sparse-real
+    title: 极低流量服务全部失败（真实：51 分钟 27 次请求全部 5xx，无告警）
+    layer: application
+    real_incident: '2026-12-22 re8ch-catalog-runtime 20:44-21:35 UTC；规则查询的指标不存在，且原 0.1 rps 门槛也会挡住它'
+    signals: [re8ch_toolchain_http_requests_total]
+    expect_alert: Re8chApplicationHighErrorRatio
+    deadline: 30m
+    status: covered
+    test:
+      onset: 10m
+      series:
+        - series: 're8ch_toolchain_http_requests_total{cluster="c",namespace="x",service="catalog",component="catalog",status_class="2xx"}'
+          values: '3x90'
+        # 5xx 序列在第一次错误时才出现，按 1 分钟采样回放真实计数。
+        - series: 're8ch_toolchain_http_requests_total{cluster="c",namespace="x",service="catalog",component="catalog",status_class="5xx"}'
+          values: '_x9 1 2 2 2 2 2 4 5 5 5 5 5 6 6 9 9 10 11 13 13 13 13 15 15 17 17 17 17 17 17 17 17 18 19 19 20 20 20 20 21 21 23 23 23 25 25 25 26 26 26 26 27 27x29'
+
+  - id: http-counter-absent
+    title: 5xx 告警依赖的计数器整体消失（真实：规则查询了从未上报的指标名）
+    layer: collect
+    isolated: true
+    real_incident: '2026-12-22 发现 re8ch_http_server_requests_total 7 天无样本，5xx 规则全部空转'
+    signals: [re8ch_toolchain_http_requests_total]
+    expect_alert: Re8chHttpRequestCounterAbsent
+    deadline: 45m
+    status: covered
+    test:
+      onset: 10m
+      series:
+        - series: 're8ch_toolchain_http_requests_total{cluster="c",namespace="x",service="api",component="api",status_class="2xx"}'
+          values: '0+60x10'
 
   - id: alertmanager-delivery-failing
     title: Alertmanager 通知投递失败（真实：webhook 927/1341 失败）

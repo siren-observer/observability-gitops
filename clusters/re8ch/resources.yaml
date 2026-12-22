@@ -5099,12 +5099,13 @@ spec:
     - expr: avg by (cluster, namespace, service, app, owner, tier, runbook, metrics_doc)
         (up{namespace!=""})
       record: re8ch:service:target_up:ratio
-    - expr: sum by (cluster, namespace, service, app, owner, tier, method, route,
-        status_class) (rate(re8ch_http_server_requests_total[5m]))
+    # component separates two layers behind one Service (tenant-api and its
+    # gateway) that both count the same request.
+    - expr: sum by (cluster, namespace, service, component, method, status_class)
+        (rate(re8ch_toolchain_http_requests_total[5m]))
       record: re8ch:service:http_requests:rate5m
-    - expr: sum by (cluster, namespace, service, app, owner, tier) (rate(re8ch_http_server_requests_total{status_class="5xx"}[5m]))
-        / clamp_min(sum by (cluster, namespace, service, app, owner, tier) (rate(re8ch_http_server_requests_total[5m])),
-        0.001)
+    - expr: sum by (cluster, namespace, service, component) (rate(re8ch_toolchain_http_requests_total{status_class="5xx"}[5m]))
+        / sum by (cluster, namespace, service, component) (rate(re8ch_toolchain_http_requests_total[5m]))
       record: re8ch:service:http_errors:ratio5m
     - expr: histogram_quantile(0.95, sum by (cluster, namespace, service, app, owner,
         tier, le) (rate(re8ch_http_server_request_duration_seconds_bucket[5m])))
@@ -5603,23 +5604,30 @@ spec:
         severity: critical
         signal_domain: stateless
         tier: high
+    # Gate on error count, not request rate: most services here serve far less
+    # than 0.1 rps, so a rate floor would keep them silent while fully failing.
+    # The 10m clause resolves the alert once errors stop; with for: 15m a single
+    # burst cannot fire it (SirenErrorBudgetBurnFast covers bursts).
     - alert: Re8chApplicationHighErrorRatio
       annotations:
-        description: '{{ $labels.namespace }}/{{ $labels.service }} has sustained
-          elevated errors.'
+        description: '{{ $labels.namespace }}/{{ $labels.service }} ({{ $labels.component }}) returned
+          5xx for {{ $value | humanizePercentage }} of requests over 30 minutes.'
         runbook_url: https://github.com/re8ch/service-backend/blob/main/runbooks/observability/application-observability-contract.md
         summary: Application HTTP 5xx ratio exceeds five percent
-      expr: (sum by (cluster, namespace, service, app, owner, tier) (rate(re8ch_http_server_requests_total{status_class="5xx"}[5m]))
-        / clamp_min(sum by (cluster, namespace, service, app, owner, tier) (rate(re8ch_http_server_requests_total[5m])),
-        0.001)) > 0.05 and on (cluster, namespace, service, app, owner, tier) sum by (cluster,
-        namespace, service, app, owner, tier) (rate(re8ch_http_server_requests_total[5m]))
-        > 0.1
-      for: 10m
+      expr: |
+        (
+          sum by (cluster, namespace, service, component) (increase(re8ch_toolchain_http_requests_total{status_class="5xx"}[30m]))
+            / sum by (cluster, namespace, service, component) (increase(re8ch_toolchain_http_requests_total[30m])) > 0.05
+        )
+        and on (cluster, namespace, service, component)
+        (sum by (cluster, namespace, service, component) (increase(re8ch_toolchain_http_requests_total{status_class="5xx"}[30m])) >= 5)
+        and on (cluster, namespace, service, component)
+        (sum by (cluster, namespace, service, component) (increase(re8ch_toolchain_http_requests_total{status_class="5xx"}[10m])) > 0)
+      for: 15m
       labels:
         alert_layer: prometheus
         owner: platform-products
         policy_id: platform-default
-        service: application-http
         severity: warning
         signal_domain: stateless
         tier: high
@@ -5727,29 +5735,29 @@ spec:
         tier: high
     - alert: SirenErrorBudgetBurnFast
       annotations:
-        summary: '{{ $labels.namespace }}/{{ $labels.service }} has sustained HTTP 5xx errors'
+        summary: '{{ $labels.namespace }}/{{ $labels.service }} ({{ $labels.component }}) has sustained HTTP 5xx errors'
         description: Both long and short windows indicate rapid consumption of a 99.9% availability budget.
       # 30-day objective: 2% of budget in 1h or 5% in 6h. Filter isolated failures.
       expr: |
         (
           (
-            sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total{status_class="5xx"}[1h]))
-              / sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total[1h])) > 14.4 * 0.001
+            sum by (cluster, namespace, service, component) (rate(re8ch_toolchain_http_requests_total{status_class="5xx"}[1h]))
+              / sum by (cluster, namespace, service, component) (rate(re8ch_toolchain_http_requests_total[1h])) > 14.4 * 0.001
             and
-            sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total{status_class="5xx"}[5m]))
-              / sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total[5m])) > 14.4 * 0.001
+            sum by (cluster, namespace, service, component) (rate(re8ch_toolchain_http_requests_total{status_class="5xx"}[5m]))
+              / sum by (cluster, namespace, service, component) (rate(re8ch_toolchain_http_requests_total[5m])) > 14.4 * 0.001
           )
           or
           (
-            sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total{status_class="5xx"}[6h]))
-              / sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total[6h])) > 6 * 0.001
+            sum by (cluster, namespace, service, component) (rate(re8ch_toolchain_http_requests_total{status_class="5xx"}[6h]))
+              / sum by (cluster, namespace, service, component) (rate(re8ch_toolchain_http_requests_total[6h])) > 6 * 0.001
             and
-            sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total{status_class="5xx"}[30m]))
-              / sum by (cluster, namespace, service) (rate(re8ch_http_server_requests_total[30m])) > 6 * 0.001
+            sum by (cluster, namespace, service, component) (rate(re8ch_toolchain_http_requests_total{status_class="5xx"}[30m]))
+              / sum by (cluster, namespace, service, component) (rate(re8ch_toolchain_http_requests_total[30m])) > 6 * 0.001
           )
         )
-        and on (cluster, namespace, service)
-        (sum by (cluster, namespace, service) (increase(re8ch_http_server_requests_total{status_class="5xx"}[5m])) >= 3)
+        and on (cluster, namespace, service, component)
+        (sum by (cluster, namespace, service, component) (increase(re8ch_toolchain_http_requests_total{status_class="5xx"}[5m])) >= 3)
       for: 3m
       labels:
         alert_layer: prometheus
@@ -5808,6 +5816,19 @@ spec:
         runbook_url: https://github.com/siren-observer/observability-gitops/blob/main/verification/README.md
         summary: Node Ready condition series are missing
       expr: absent_over_time(kube_node_status_condition{condition="Ready"}[10m])
+      for: 5m
+      labels:
+        alert_layer: prometheus
+        owner: platform-observability
+        policy_id: platform-default
+        severity: critical
+        signal_domain: observability
+    - alert: Re8chHttpRequestCounterAbsent
+      annotations:
+        description: 'No re8ch_toolchain_http_requests_total series for 30m: it was renamed or is no longer scraped, so the HTTP 5xx alerts cannot fire.'
+        runbook_url: https://github.com/siren-observer/observability-gitops/blob/main/verification/README.md
+        summary: HTTP request counter behind the 5xx alerts is missing
+      expr: absent_over_time(re8ch_toolchain_http_requests_total[30m])
       for: 5m
       labels:
         alert_layer: prometheus
