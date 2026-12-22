@@ -129,3 +129,76 @@ def test_offline_verifier_uses_matching_python_base_and_readonly_mount():
     script = init["command"][-1]
     assert "cryptography.libs" in script and "from jwt.algorithms import RSAAlgorithm" in script
     compile(script, "<offline dependencies>", "exec")
+
+
+@pytest.mark.parametrize("plan", ["siren-monthly-v1", "siren-usage-v1"])
+def test_paid_siren_read_is_bound_to_grant_and_zero_credit_settlement(api, monkeypatch, plan):
+    import time
+    lens, request = api
+    path = "/v1/paid/" + plan + "/panel"
+    uid = "11111111-1111-1111-1111-111111111111"
+    quota = "22222222-2222-2222-2222-222222222222"
+    obligation = "33333333-3333-3333-3333-333333333333"
+    args = {"id": "targets"}
+    assert request(path, args, "ordinary")[0] == 401
+    lens._jwt_claims = lambda _: {"iss": lens.INVOCATION_ISSUER}
+    issued = int(time.time()) - 1
+    lens.invocation_identity = lambda _: dict(orgs=["customer"], sub=uid, filters=["restricted"], jti="j", iat=issued)
+    monkeypatch.delenv("OPS_LENS_PROVIDER_TOKEN_FILE", raising=False)
+    assert request(path, args, "invocation")[0] == 503
+    grant = dict(tenant="customer", payer="re8ch:user:" + uid, plan=plan, service="siren-observer/observability.v1")
+    access = dict(grant, allowed=False, quota_id=quota, obligation_id=obligation)
+    reads = []
+    lens.call_tool = lambda *a: reads.append(a) or {"ok": True}
+    writes = []
+    row = {}
+
+    def post(route, body):
+        if route == "software-access/provider":
+            assert body == grant
+            return access
+        if route == "bifurcate/measurements":
+            assert body["quota"] == quota and body["quantity"] == "1"
+            writes.append(body)
+            row.update(id=uid, quota_id=quota, event_id=body["event_id"], quantity=1,
+                       evidence_sha256=body["evidence_sha256"], charge_atoms=0, state="recorded")
+            return row
+        assert route == "bifurcate/measurements/" + uid + "/settle"
+        return dict(row, state="settled", charge_atoms=charge)
+
+    lens.billing_post = post
+    assert request(path, args, "invocation")[0] == 403
+    access.update(allowed=True, tenant="other")
+    assert request(path, args, "invocation")[0] == 503
+    assert not reads
+    access.update(tenant="customer")
+    assert request(path, {}, "invocation")[0] == 400
+    assert not writes
+    charge = 1
+    assert request(path, args, "invocation")[0] == 503
+    charge = 0
+    assert request(path, args, "invocation") == (200, {"ok": True})
+    assert writes[0] == writes[1]
+    assert request("/v1/panel", args, "invocation")[0] == 200
+    assert len(writes) == 2
+
+
+def test_supplier_bearer_never_uses_invocation_or_follows_redirects(api, tmp_path, monkeypatch):
+    import io
+    lens, _ = api
+    token = tmp_path / "provider"
+    token.write_text("supplier")
+    monkeypatch.setenv("OPS_LENS_PROVIDER_TOKEN_FILE", str(token))
+
+    class Opener:
+        def open(self, req, timeout):
+            assert req.full_url == "https://api.re8ch.com/payment/v1/software-access/provider"
+            assert req.get_header("Authorization") == "Bearer supplier"
+            response = io.BytesIO(b'{"allowed":false}')
+            response.status = 200
+            return response
+
+    monkeypatch.setattr(lens.urllib.request, "build_opener", lambda *_: Opener())
+    assert lens.billing_post("software-access/provider", {}) == {"allowed": False}
+    with pytest.raises(lens.BillingUnavailable):
+        lens.NoBillingRedirect().redirect_request()
