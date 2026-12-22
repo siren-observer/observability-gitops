@@ -6,7 +6,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = (
     "registry.re8ch.com/image/re8ch-harbor-supply-chain@sha256:"
-    "920aeb9b488dc1aeaca79906bdca5d9fe0e479f55ee84b0369ba228ccfb80c0c"
+    "15ed439a55d15f9f19df6a68e84e976b1083fb130ccdbdbc18c2726116046e7e"
 )
 REVOKE_URL = (
     "http://re8ch-catalog-runtime.tenant-infrastructure.svc.cluster.local:19448"
