@@ -1,0 +1,36 @@
+name: Signed ops-lens Python runtime
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+  attestations: write
+jobs:
+  runtime:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    env:
+      IMAGE: ghcr.io/siren-observer/ops-lens-runtime
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: image
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 -t "$IMAGE:$GITHUB_SHA" operations/ops-lens
+          docker run --rm --read-only -u 65532 -v "$PWD/clusters/re8ch/ops-lens:/app:ro" "$IMAGE:$GITHUB_SHA" python -B -c 'import sys; sys.path.insert(0,"/app"); import ops_lens; from jwt.algorithms import RSAAlgorithm'
+          docker push --platform linux/amd64 "$IMAGE:$GITHUB_SHA" | tee push.log
+          digest=$(awk '/digest: sha256:/ {print $3}' push.log)
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          docker buildx imagetools inspect --raw "$IMAGE@$digest" | jq -e --arg id "$(docker inspect --format '{{.Id}}' "$IMAGE:$GITHUB_SHA")" '.config.digest == $id'
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.image.outputs.digest }}
+          push-to-registry: true
