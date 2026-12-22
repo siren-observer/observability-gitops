@@ -2115,8 +2115,9 @@ data:
     \ uuid\nimport json\nimport math\nimport os\nimport random\nimport secrets\nimport\
     \ statistics as st\nimport sys\nimport threading\nimport time\nimport urllib.parse\n\
     import urllib.request\nfrom http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\
-    \nVERSION = \"0.6.0\"\nDATASOURCES = {\n    \"raw\": os.environ.get(\"OPS_LENS_RAW_URL\"\
-    ,\n                          \"http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus\"\
+    \nVERSION = \"0.6.1\"\nSIREN_PUBLIC_HOST = \"siren.service.re8ch.com\"\nSIREN_WEBSITE\
+    \ = \"https://srn.observer/?view=live\"\nDATASOURCES = {\n    \"raw\": os.environ.get(\"\
+    OPS_LENS_RAW_URL\",\n                          \"http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus\"\
     ),\n    \"analytics\": os.environ.get(\"OPS_LENS_ANALYTICS_URL\",\n          \
     \                      \"http://vmsingle-re8ch-analytics.observability-system.svc:8429\"\
     ),\n}\nSTATIC_DIR = os.environ.get(\"OPS_LENS_STATIC\", os.path.dirname(os.path.abspath(__file__)))\n\
@@ -3136,8 +3137,9 @@ data:
     , resource_metadata=\"%s/.well-known/oauth-protected-resource\"' % PUBLIC_URL)]\n\
     \            self._send(code, {\"error\": str(e), \"login\": \"login\"}, headers=hdr)\n\
     \            return False\n        _REQ.filters = ident[\"filters\"]\n       \
-    \ _REQ.ident = ident\n        return None\n\n    def _base_url(self):\n      \
-    \  if PUBLIC_URL:\n            return PUBLIC_URL\n        return \"https://\"\
+    \ _REQ.ident = ident\n        return None\n\n    def _host(self):\n        return\
+    \ (self.headers.get(\"Host\") or \"\").split(\":\")[0].lower()\n\n    def _base_url(self):\n\
+    \        if PUBLIC_URL:\n            return PUBLIC_URL\n        return \"https://\"\
     \ + (self.headers.get(\"Host\") or \"localhost\")\n\n    def _login(self, query):\n\
     \        if not CLIENT_ID:\n            return self._send(503, {\"error\": \"\
     OAuth client is not configured\"})\n        verifier = _b64url(secrets.token_bytes(32))\n\
@@ -3218,16 +3220,18 @@ data:
     , \"high\", \"z\"):\n                if k in args:\n                    args[k]\
     \ = float(args[k])\n            try:\n                return self._send(200, call_tool(path.path[5:],\
     \ args))\n            except ToolError as e:\n                return self._send(400,\
-    \ {\"error\": str(e)})\n        files = {\"/\": (\"index.html\", \"text/html;\
-    \ charset=utf-8\"),\n                 \"/siren\": (\"siren.html\", \"text/html;\
-    \ charset=utf-8\"),\n                 \"/siren-verify.js\": (\"siren-verify.js\"\
-    , \"application/javascript\"),\n                 \"/lwc.js\": (\"lightweight-charts.standalone.production.js\"\
-    , \"application/javascript\")}\n        if path.path in files:\n            fn,\
-    \ ct = files[path.path]\n            try:\n                with open(os.path.join(STATIC_DIR,\
-    \ fn), \"rb\") as f:\n                    return self._send(200, f.read(), ct)\n\
-    \            except OSError:\n                return self._send(404, {\"error\"\
-    : \"missing static file\"})\n        return self._send(404, {\"error\": \"not\
-    \ found\"})\n\n    def do_POST(self):\n        path = urllib.parse.urlparse(self.path).path\n\
+    \ {\"error\": str(e)})\n        if path.path == \"/\" and self._host() == SIREN_PUBLIC_HOST:\n\
+    \            return self._redirect(SIREN_WEBSITE)\n        files = {\"/\": (\"\
+    index.html\", \"text/html; charset=utf-8\"),\n                 \"/siren\": (\"\
+    siren.html\", \"text/html; charset=utf-8\"),\n                 \"/siren-verify.js\"\
+    : (\"siren-verify.js\", \"application/javascript\"),\n                 \"/lwc.js\"\
+    : (\"lightweight-charts.standalone.production.js\", \"application/javascript\"\
+    )}\n        if path.path in files:\n            fn, ct = files[path.path]\n  \
+    \          try:\n                with open(os.path.join(STATIC_DIR, fn), \"rb\"\
+    ) as f:\n                    return self._send(200, f.read(), ct)\n          \
+    \  except OSError:\n                return self._send(404, {\"error\": \"missing\
+    \ static file\"})\n        return self._send(404, {\"error\": \"not found\"})\n\
+    \n    def do_POST(self):\n        path = urllib.parse.urlparse(self.path).path\n\
     \        paid = PAID_READS.get(path)\n        if paid:\n            plan, path\
     \ = paid\n        if path in SIREN_API:\n            if AUTH_MODE == \"off\":\n\
     \                return self._send(503, {\"error\": \"identity not configured\"\

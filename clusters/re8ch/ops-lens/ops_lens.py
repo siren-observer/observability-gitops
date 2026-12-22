@@ -35,7 +35,9 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = "0.6.0"
+VERSION = "0.6.1"
+SIREN_PUBLIC_HOST = "siren.service.re8ch.com"
+SIREN_WEBSITE = "https://srn.observer/?view=live"
 DATASOURCES = {
     "raw": os.environ.get("OPS_LENS_RAW_URL",
                           "http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus"),
@@ -1724,6 +1726,9 @@ class Handler(BaseHTTPRequestHandler):
         _REQ.ident = ident
         return None
 
+    def _host(self):
+        return (self.headers.get("Host") or "").split(":")[0].lower()
+
     def _base_url(self):
         if PUBLIC_URL:
             return PUBLIC_URL
@@ -1842,6 +1847,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, call_tool(path.path[5:], args))
             except ToolError as e:
                 return self._send(400, {"error": str(e)})
+        if path.path == "/" and self._host() == SIREN_PUBLIC_HOST:
+            return self._redirect(SIREN_WEBSITE)
         files = {"/": ("index.html", "text/html; charset=utf-8"),
                  "/siren": ("siren.html", "text/html; charset=utf-8"),
                  "/siren-verify.js": ("siren-verify.js", "application/javascript"),

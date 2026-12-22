@@ -108,3 +108,22 @@ def test_http_mode_follows_the_session(lens):
         server.shutdown()
         thread.join()
         server.server_close()
+
+
+def test_siren_host_root_sends_browsers_to_the_website(lens):
+    server = ThreadingHTTPServer(("127.0.0.1", 0), lens.Handler)
+    thread = Thread(target=server.serve_forever)
+    thread.start()
+    try:
+        def get(path, host):
+            conn = http.client.HTTPConnection(*server.server_address, timeout=5)
+            conn.request("GET", path, headers={"Host": host})
+            r = conn.getresponse()
+            r.read()
+            return r.status, r.getheader("Location")
+        assert get("/", "siren.service.re8ch.com") == (302, lens.SIREN_WEBSITE)
+        assert get("/healthz", "siren.service.re8ch.com")[0] == 200
+        assert get("/", "ops-lens.tools.re8ch.com")[0] == 200
+    finally:
+        server.shutdown()
+        thread.join()
