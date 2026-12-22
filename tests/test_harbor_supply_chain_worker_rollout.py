@@ -62,6 +62,10 @@ def test_source_and_generated_release_use_reviewed_worker_and_egress():
             item["name"]: item
             for item in deployment["spec"]["template"]["spec"]["volumes"]
         }
+        assert worker["securityContext"]["readOnlyRootFilesystem"] is True
+        assert volumes["tmp"]["emptyDir"]["sizeLimit"] == "4Gi"
+        assert {m["mountPath"] for m in worker["volumeMounts"]
+                if m["name"] == "tmp" and not m.get("readOnly")} == {"/tmp", "/var/tmp"}
         assert "api-access" in volumes
         assert volumes["source-cleanup-identity"] == {
             "name": "source-cleanup-identity",
