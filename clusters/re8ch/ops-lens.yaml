@@ -35,10 +35,14 @@ spec:
           import pathlib, shutil, sysconfig
           source = pathlib.Path(sysconfig.get_path("purelib"))
           target = pathlib.Path("/dependencies")
-          for name in ("jwt", "cryptography", "cffi", "pycparser"):
+          for name in ("jwt", "cryptography", "cryptography.libs", "cffi", "pycparser"):
               shutil.copytree(source / name, target / name, dirs_exist_ok=True)
           extension, = source.glob("_cffi_backend*.so")
           shutil.copyfile(extension, target / extension.name)
+          import subprocess, sys
+          subprocess.run([sys.executable, "-B", "-S", "-c",
+                          "import sys; sys.path.insert(0, '/dependencies'); from jwt.algorithms import RSAAlgorithm"],
+                         check=True)
         securityContext:
           runAsNonRoot: true
           runAsUser: 65532
