@@ -102,9 +102,13 @@ spec:
         - -c
         - "import pathlib, shutil, sysconfig\nsource = pathlib.Path(sysconfig.get_path(\"\
           purelib\"))\ntarget = pathlib.Path(\"/dependencies\")\nfor name in (\"jwt\"\
-          , \"cryptography\", \"cffi\", \"pycparser\"):\n    shutil.copytree(source\
-          \ / name, target / name, dirs_exist_ok=True)\nextension, = source.glob(\"\
-          _cffi_backend*.so\")\nshutil.copyfile(extension, target / extension.name)\n"
+          , \"cryptography\", \"cryptography.libs\", \"cffi\", \"pycparser\"):\n \
+          \   shutil.copytree(source / name, target / name, dirs_exist_ok=True)\n\
+          extension, = source.glob(\"_cffi_backend*.so\")\nshutil.copyfile(extension,\
+          \ target / extension.name)\nimport subprocess, sys\nsubprocess.run([sys.executable,\
+          \ \"-B\", \"-S\", \"-c\",\n                \"import sys; sys.path.insert(0,\
+          \ '/dependencies'); from jwt.algorithms import RSAAlgorithm\"],\n      \
+          \         check=True)\n"
         image: ghcr.io/siren-observer/ops-lens-runtime@sha256:60b111de860152995604cd336458d9d1d87a084c8b3704047b2a004e915eb2f1
         name: invocation-dependencies
         resources:

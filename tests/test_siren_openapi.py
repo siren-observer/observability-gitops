@@ -126,3 +126,6 @@ def test_offline_verifier_uses_matching_python_base_and_readonly_mount():
     assert init["securityContext"]["allowPrivilegeEscalation"] is False
     assert {"name": "dependencies", "mountPath": "/dependencies", "readOnly": True} in runtime["volumeMounts"]
     assert {"name": "PYTHONPATH", "value": "/dependencies"} in runtime["env"]
+    script = init["command"][-1]
+    assert "cryptography.libs" in script and "from jwt.algorithms import RSAAlgorithm" in script
+    compile(script, "<offline dependencies>", "exec")
