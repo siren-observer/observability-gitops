@@ -78,12 +78,28 @@ data:
         throw Error('profile');
       binding = user;
       const result = {type:'siren.live.v1',org:user.orgId,request:req.request};
-      if (!req.uid) {
+      // Never evaluate caller-supplied PromQL. Discovery and selection use the
+      // same account, organization and fixed datasource allowlist.
+      const discovery = req.discovery;
+      const aggregate=req.aggregate||'count';
+      if (!['count','avg','min','max'].includes(aggregate)) throw Error('aggregate');
+      if (discovery) {
+        if (req.org !== user.orgId || !['ds-prometheus','re8ch-costs','re8ch-analytics'].includes(discovery))
+          throw Error('source');
+        const names = await read('datasources/proxy/uid/'+discovery+'/api/v1/label/__name__/values');
+        if (!Array.isArray(names.data)) throw Error('catalog');
+        result.metrics = names.data.filter(n=>typeof n==='string' && /^[a-zA-Z_:][a-zA-Z0-9_:]*$/.test(n));
+        if (req.metric && !result.metrics.includes(req.metric)) throw Error('metric');
+      }
+      if (!req.uid && !discovery) {
         Object.assign(result,{boards:(await discover()).boards});
-      } else {
+      } else if (!discovery || req.metric) {
         if (!/^[-_a-zA-Z0-9]{1,80}$/.test(req.uid) || req.org !== user.orgId ||
             ![1,6,12,24].includes(req.hours)) throw Error('request');
-        const {dashboard} = await read('dashboards/uid/'+req.uid);
+        const {dashboard} = discovery ? {dashboard:{panels:[{
+          id:1,title:aggregate+'('+req.metric+')',targets:[{datasource:{type:'prometheus',uid:discovery},
+            expr:aggregate+'('+req.metric+')'}]
+        }]}} : await read('dashboards/uid/'+req.uid);
         const panels = [];
         function visit(items) {
           for (const p of items||[]) {
@@ -97,16 +113,37 @@ data:
         const queries = [], sources = {};
         const step = req.hours<=6?60:req.hours*10;
         const end = Math.floor(Date.now()/(step*1000))*step*1000;
+        const offset=req.offset??0;
+        if (!Number.isSafeInteger(offset)||offset<0) throw Error('offset');
+        let eligible=0;
+        // Substitute only scalar defaults from the authorized dashboard. Complex
+        // selectors and unresolved variables stay in the native Grafana editor.
+        const defaults=new Map();
+        for (const v of dashboard.templating?.list||[]){
+          const value=v.current?.value;
+          if (typeof value==='string' && /^[a-zA-Z0-9_.:-]{1,128}$/.test(value))
+            defaults.set(v.name,value);
+        }
+        result.skipped=[];
         for (const p of panels) {
           if (req.panels?.length && !req.panels.includes(p.id)) continue;
           for (const target of p.targets) {
             const ds = target.datasource || p.datasource;
-            if (queries.length>=12 || target.hide || ds?.type!=='prometheus' ||
-                !/^[-_a-zA-Z0-9]+$/.test(ds.uid) || typeof target.expr!=='string') continue;
+            if (target.hide || ds?.type!=='prometheus' ||
+                !/^[-_a-zA-Z0-9]+$/.test(ds.uid) || typeof target.expr!=='string') {
+              result.skipped.push({id:p.id,reason:target.hide?'hidden':'source'});
+              continue;
+            }
             const expr = target.expr.replaceAll('$__rate_interval',Math.max(step*4,300)+'s')
               .replaceAll('$__interval_ms',String(step*1000)).replaceAll('$__interval',step+'s')
-              .replaceAll('$__range',req.hours+'h');
-            if (/\$[a-zA-Z_{]/.test(expr)) continue;
+              .replaceAll('$__range',req.hours+'h')
+              .replace(/\$\{(\w+)\}|\$([a-zA-Z_]\w*)/g,(raw,a,b)=>defaults.get(a||b)??raw);
+            if (/\$[a-zA-Z_{]/.test(expr)) {
+              result.skipped.push({id:p.id,reason:'variable'});
+              continue;
+            }
+            if(eligible++ < offset)continue;
+            if(queries.length>=12){result.nextOffset=offset+12;continue;}
             const refId='Q'+queries.length;
             queries.push({refId,datasource:{type:'prometheus',uid:ds.uid},expr,range:true,instant:false,
               format:'time_series',intervalMs:step*1000,maxDataPoints:360});
@@ -122,9 +159,12 @@ data:
             signal:AbortSignal.timeout(25000)});
           const {results}=await response.json();
           if (!results) throw Error('query');
+          result.empty=[];
           for (const {refId} of queries) {
             const row=results[refId], source=sources[refId];
             if (!row || row.error) {result.failed.push(source.id);continue;}
+            const before=result.series.length;
+            if (row.frames?.length>24) result.skipped.push({id:source.id,reason:'frames'});
             for (const f of (row.frames||[]).slice(0,24)) {
               const fields=f.schema?.fields||[], columns=f.data?.values||[];
               const time=columns[fields.findIndex(x=>x.type==='time')];
@@ -135,6 +175,7 @@ data:
               const values=time.map((t,n)=>[t/1000,columns[i][n]]).filter(([t,v])=>Number.isFinite(t)&&Number.isFinite(v)).slice(-361);
               if (values.length) result.series.push({...source,refId,labels:key,values});
             }
+            if (before===result.series.length) result.empty.push(source.id);
           }
         }
         try {
