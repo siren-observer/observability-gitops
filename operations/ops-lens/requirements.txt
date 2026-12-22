@@ -1,0 +1,4 @@
+PyJWT[crypto]==2.15.1
+cryptography==51.0.1
+cffi==2.0.0
+pycparser==3.0

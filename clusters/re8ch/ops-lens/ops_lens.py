@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ops-lens: read-only statistical analysis over VictoriaMetrics.
 
-Serves three surfaces from one process, standard library only:
+Serves these surfaces from one process:
   * POST /mcp      MCP (streamable HTTP, JSON responses) tools for agents
   * GET  /api/...  the same tools as JSON for the browser page
   * GET  /         a chart page (Lightweight Charts by TradingView)
@@ -76,6 +76,46 @@ def _jwt_claims(token):
         return json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4)))
     except (IndexError, ValueError):
         return {}
+
+
+INVOCATION_ISSUER = "https://tools.service.re8ch.com/invocation"
+SIREN_AUDIENCE = "https://siren.service.re8ch.com"
+SIREN_TOOL = "tool://re8ch/siren-read"
+
+
+def invocation_identity(token):
+    """Accept only a locally pinned issuer key and an installed organization binding."""
+    try:
+        import jwt
+        from jwt.algorithms import RSAAlgorithm
+    except ImportError:
+        raise AuthError("invocation verification unavailable") from None
+    try:
+        header = jwt.get_unverified_header(token)
+        if header.get("alg") != "RS256" or not header.get("kid") or "crit" in header:
+            raise ValueError
+        key, = [k for k in json.loads(os.getenv("OPS_LENS_INVOCATION_KEYS", "[]"))
+                if k["kid"] == header["kid"] and k["use"] == "sig" and k["alg"] == "RS256"]
+        claims = jwt.decode(token, RSAAlgorithm.from_jwk(key), algorithms=["RS256"],
+                            audience=SIREN_AUDIENCE, issuer=INVOCATION_ISSUER,
+                            options={"require": ["sub", "jti", "exp", "active_org_ref",
+                                                 "owner_org_ref", "binding_ref", "tool_ref", "scopes"]})
+        org = claims["active_org_ref"]
+        if (not isinstance(org, str) or not org or not claims["sub"] or not claims["jti"]
+                or claims["aud"] not in (SIREN_AUDIENCE, [SIREN_AUDIENCE])
+                or claims["owner_org_ref"] != "re8ch" or claims["tool_ref"] != SIREN_TOOL
+                or claims["scopes"] != ["siren.read"]
+                or type(claims["exp"]) is not int or claims["exp"] > time.time() + 300):
+            raise ValueError
+        binding = json.loads(os.getenv("OPS_LENS_INVOCATION_BINDINGS", "{}"))[org]
+        scope = ORG_SCOPES[org]
+        if (not isinstance(binding, str) or not binding or binding != claims["binding_ref"]
+                or not (scope == "*" or isinstance(scope, list) and scope
+                        and all(isinstance(v, str) and v.strip() for v in scope))):
+            raise ValueError
+    except (jwt.PyJWTError, KeyError, TypeError, ValueError, OverflowError):
+        raise AuthError("invalid invocation authorization") from None
+    return {"sub": claims["sub"], "orgs": [org], "filters": None if scope == "*" else scope}
 
 
 def resolve_identity(token):
@@ -1573,14 +1613,24 @@ class Handler(BaseHTTPRequestHandler):
             return auth[7:].strip()
         return self._cookie("ol_at")
 
-    def _authorize(self):
+    def _authorize(self, *, siren_read=False):
         """Set request scope; return None if allowed, else send 401/403 and return False."""
         _REQ.filters = None
         _REQ.ident = None
         if AUTH_MODE == "off":
             return None
         try:
-            ident = resolve_identity(self._token())
+            token = self._token()
+            hint = _jwt_claims(token or "")
+            # Unverified claims only select the verifier. Never retry a rejected
+            # invocation as a UserHub session or pass it to the membership RPC.
+            if isinstance(hint, dict) and (hint.get("iss") == INVOCATION_ISSUER
+                                          or "binding_ref" in hint or "tool_ref" in hint):
+                if not siren_read or not self.headers.get("Authorization", "").lower().startswith("bearer "):
+                    raise AuthError("invocation not accepted on this endpoint")
+                ident = invocation_identity(token)
+            else:
+                ident = resolve_identity(token)
         except AuthError as e:
             code = 403 if "has access" in str(e) else 401
             hdr = [("WWW-Authenticate", 'Bearer realm="re8ch", resource_metadata="%s/.well-known/oauth-protected-resource"' % PUBLIC_URL)]
@@ -1726,7 +1776,7 @@ class Handler(BaseHTTPRequestHandler):
         if path in SIREN_API:
             if AUTH_MODE == "off":
                 return self._send(503, {"error": "identity not configured"})
-            if self._authorize() is False:
+            if self._authorize(siren_read=True) is False:
                 return
             if self.headers.get_content_type() != "application/json":
                 return self._send(415, {"error": "JSON required"})

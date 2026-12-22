@@ -2053,24 +2053,24 @@ data:
     \ Yr(i))},createYieldCurveChart:function(t,i){const n=fe(t);return new ze(n,i)},customSeriesDefaultOptions:Gr,defaultHorzScaleBehavior:function(){return\
     \ dn},isBusinessDay:Yi,isUTCTimestamp:Ki,version:function(){return\"5.3.0\"}});window.LightweightCharts=Xr}();\n"
   ops_lens.py: "#!/usr/bin/env python3\n\"\"\"ops-lens: read-only statistical analysis\
-    \ over VictoriaMetrics.\n\nServes three surfaces from one process, standard library\
-    \ only:\n  * POST /mcp      MCP (streamable HTTP, JSON responses) tools for agents\n\
-    \  * GET  /api/...  the same tools as JSON for the browser page\n  * GET  /  \
-    \       a chart page (Lightweight Charts by TradingView)\n  * GET  /siren    the\
-    \ Siren triage page, built on the fixed get_panel queries\n  * GET  /v1/views/<view>?range=\
-    \  every Siren view, live; anonymous callers get\n                   HMAC handles\
-    \ instead of entity names\nand a CLI:  python3 ops_lens.py call <tool> '<json\
-    \ arguments>'\n\nWhen OPS_LENS_OAUTH_CLIENT_ID is set, /mcp and /api require a\
-    \ Re8ch OAuth\nsession (browser cookie from /login, or an Authorization: Bearer\
-    \ token), and\neach organization's visibility comes from OPS_LENS_ORG_SCOPES.\n\
-    \nEvery tool only reads from the configured datasources. Alert rules are\nreturned\
-    \ as YAML for review through GitOps; nothing is written anywhere.\n\"\"\"\nimport\
-    \ base64\nimport hashlib\nimport http.cookies\nimport json\nimport math\nimport\
-    \ os\nimport random\nimport secrets\nimport statistics as st\nimport sys\nimport\
-    \ threading\nimport time\nimport urllib.parse\nimport urllib.request\nfrom http.server\
-    \ import BaseHTTPRequestHandler, ThreadingHTTPServer\n\nVERSION = \"0.6.0\"\n\
-    DATASOURCES = {\n    \"raw\": os.environ.get(\"OPS_LENS_RAW_URL\",\n         \
-    \                 \"http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus\"\
+    \ over VictoriaMetrics.\n\nServes these surfaces from one process:\n  * POST /mcp\
+    \      MCP (streamable HTTP, JSON responses) tools for agents\n  * GET  /api/...\
+    \  the same tools as JSON for the browser page\n  * GET  /         a chart page\
+    \ (Lightweight Charts by TradingView)\n  * GET  /siren    the Siren triage page,\
+    \ built on the fixed get_panel queries\n  * GET  /v1/views/<view>?range=  every\
+    \ Siren view, live; anonymous callers get\n                   HMAC handles instead\
+    \ of entity names\nand a CLI:  python3 ops_lens.py call <tool> '<json arguments>'\n\
+    \nWhen OPS_LENS_OAUTH_CLIENT_ID is set, /mcp and /api require a Re8ch OAuth\n\
+    session (browser cookie from /login, or an Authorization: Bearer token), and\n\
+    each organization's visibility comes from OPS_LENS_ORG_SCOPES.\n\nEvery tool only\
+    \ reads from the configured datasources. Alert rules are\nreturned as YAML for\
+    \ review through GitOps; nothing is written anywhere.\n\"\"\"\nimport base64\n\
+    import hashlib\nimport http.cookies\nimport json\nimport math\nimport os\nimport\
+    \ random\nimport secrets\nimport statistics as st\nimport sys\nimport threading\n\
+    import time\nimport urllib.parse\nimport urllib.request\nfrom http.server import\
+    \ BaseHTTPRequestHandler, ThreadingHTTPServer\n\nVERSION = \"0.6.0\"\nDATASOURCES\
+    \ = {\n    \"raw\": os.environ.get(\"OPS_LENS_RAW_URL\",\n                   \
+    \       \"http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus\"\
     ),\n    \"analytics\": os.environ.get(\"OPS_LENS_ANALYTICS_URL\",\n          \
     \                      \"http://vmsingle-re8ch-analytics.observability-system.svc:8429\"\
     ),\n}\nSTATIC_DIR = os.environ.get(\"OPS_LENS_STATIC\", os.path.dirname(os.path.abspath(__file__)))\n\
@@ -2094,29 +2094,59 @@ data:
     \ = threading.local()\n\n\nclass AuthError(Exception):\n    pass\n\n\ndef _jwt_claims(token):\n\
     \    try:\n        part = token.split(\".\")[1]\n        return json.loads(base64.urlsafe_b64decode(part\
     \ + \"=\" * (-len(part) % 4)))\n    except (IndexError, ValueError):\n       \
-    \ return {}\n\n\ndef resolve_identity(token):\n    \"\"\"Return {\"sub\",\"email\"\
-    ,\"orgs\",\"filters\"}; filters None means unrestricted.\"\"\"\n    if not token:\n\
-    \        raise AuthError(\"login required\")\n    key = hashlib.sha256(token.encode()).hexdigest()\n\
-    \    hit = _SESSIONS.get(key)\n    if hit and hit[0] > time.time():\n        return\
-    \ hit[1]\n    req = urllib.request.Request(MEMBERSHIP_URL, headers={\n       \
-    \ \"Authorization\": \"Bearer \" + token, \"Accept\": \"application/json\"})\n\
-    \    try:\n        with urllib.request.urlopen(req, timeout=5) as r:\n       \
-    \     rows = json.load(r)\n    except urllib.error.HTTPError as e:\n        raise\
-    \ AuthError(\"Re8ch session rejected (%s)\" % e.code)\n    except OSError as e:\n\
-    \        raise AuthError(\"identity service unreachable: %s\" % e)\n    orgs =\
-    \ sorted({m.get(\"tenant_ref\") for m in rows if m.get(\"tenant_ref\")})\n   \
-    \ filters, unrestricted = [], False\n    for org in orgs:\n        scope = ORG_SCOPES.get(org)\n\
-    \        if scope == \"*\":\n            unrestricted = True\n        elif isinstance(scope,\
-    \ list):\n            filters += [f for f in scope if isinstance(f, str) and f]\n\
-    \    if not unrestricted and not filters:\n        raise AuthError(\"none of your\
-    \ organizations (%s) has access to ops-lens data\" % \", \".join(orgs or [\"none\"\
-    ]))\n    claims = _jwt_claims(token)\n    ident = {\"sub\": claims.get(\"sub\"\
-    ), \"email\": claims.get(\"email\"), \"orgs\": orgs,\n             \"filters\"\
-    : None if unrestricted else sorted(set(filters))}\n    exp = min(time.time() +\
-    \ _SESSION_TTL, float(claims.get(\"exp\") or time.time() + _SESSION_TTL))\n  \
-    \  if len(_SESSIONS) > 2000:\n        _SESSIONS.clear()\n    _SESSIONS[key] =\
-    \ (exp, ident)\n    return ident\n\n\ndef _b64url(b):\n    return base64.urlsafe_b64encode(b).rstrip(b\"\
-    =\").decode()\n\n\nclass ToolError(Exception):\n    pass\n\n\n# -----------------------------------------------------------------\
+    \ return {}\n\n\nINVOCATION_ISSUER = \"https://tools.service.re8ch.com/invocation\"\
+    \nSIREN_AUDIENCE = \"https://siren.service.re8ch.com\"\nSIREN_TOOL = \"tool://re8ch/siren-read\"\
+    \n\n\ndef invocation_identity(token):\n    \"\"\"Accept only a locally pinned\
+    \ issuer key and an installed organization binding.\"\"\"\n    try:\n        import\
+    \ jwt\n        from jwt.algorithms import RSAAlgorithm\n    except ImportError:\n\
+    \        raise AuthError(\"invocation verification unavailable\") from None\n\
+    \    try:\n        header = jwt.get_unverified_header(token)\n        if header.get(\"\
+    alg\") != \"RS256\" or not header.get(\"kid\") or \"crit\" in header:\n      \
+    \      raise ValueError\n        key, = [k for k in json.loads(os.getenv(\"OPS_LENS_INVOCATION_KEYS\"\
+    , \"[]\"))\n                if k[\"kid\"] == header[\"kid\"] and k[\"use\"] ==\
+    \ \"sig\" and k[\"alg\"] == \"RS256\"]\n        claims = jwt.decode(token, RSAAlgorithm.from_jwk(key),\
+    \ algorithms=[\"RS256\"],\n                            audience=SIREN_AUDIENCE,\
+    \ issuer=INVOCATION_ISSUER,\n                            options={\"require\"\
+    : [\"sub\", \"jti\", \"exp\", \"active_org_ref\",\n                          \
+    \                       \"owner_org_ref\", \"binding_ref\", \"tool_ref\", \"scopes\"\
+    ]})\n        org = claims[\"active_org_ref\"]\n        if (not isinstance(org,\
+    \ str) or not org or not claims[\"sub\"] or not claims[\"jti\"]\n            \
+    \    or claims[\"aud\"] not in (SIREN_AUDIENCE, [SIREN_AUDIENCE])\n          \
+    \      or claims[\"owner_org_ref\"] != \"re8ch\" or claims[\"tool_ref\"] != SIREN_TOOL\n\
+    \                or claims[\"scopes\"] != [\"siren.read\"]\n                or\
+    \ type(claims[\"exp\"]) is not int or claims[\"exp\"] > time.time() + 300):\n\
+    \            raise ValueError\n        binding = json.loads(os.getenv(\"OPS_LENS_INVOCATION_BINDINGS\"\
+    , \"{}\"))[org]\n        scope = ORG_SCOPES[org]\n        if (not isinstance(binding,\
+    \ str) or not binding or binding != claims[\"binding_ref\"]\n                or\
+    \ not (scope == \"*\" or isinstance(scope, list) and scope\n                 \
+    \       and all(isinstance(v, str) and v.strip() for v in scope))):\n        \
+    \    raise ValueError\n    except (jwt.PyJWTError, KeyError, TypeError, ValueError,\
+    \ OverflowError):\n        raise AuthError(\"invalid invocation authorization\"\
+    ) from None\n    return {\"sub\": claims[\"sub\"], \"orgs\": [org], \"filters\"\
+    : None if scope == \"*\" else scope}\n\n\ndef resolve_identity(token):\n    \"\
+    \"\"Return {\"sub\",\"email\",\"orgs\",\"filters\"}; filters None means unrestricted.\"\
+    \"\"\n    if not token:\n        raise AuthError(\"login required\")\n    key\
+    \ = hashlib.sha256(token.encode()).hexdigest()\n    hit = _SESSIONS.get(key)\n\
+    \    if hit and hit[0] > time.time():\n        return hit[1]\n    req = urllib.request.Request(MEMBERSHIP_URL,\
+    \ headers={\n        \"Authorization\": \"Bearer \" + token, \"Accept\": \"application/json\"\
+    })\n    try:\n        with urllib.request.urlopen(req, timeout=5) as r:\n    \
+    \        rows = json.load(r)\n    except urllib.error.HTTPError as e:\n      \
+    \  raise AuthError(\"Re8ch session rejected (%s)\" % e.code)\n    except OSError\
+    \ as e:\n        raise AuthError(\"identity service unreachable: %s\" % e)\n \
+    \   orgs = sorted({m.get(\"tenant_ref\") for m in rows if m.get(\"tenant_ref\"\
+    )})\n    filters, unrestricted = [], False\n    for org in orgs:\n        scope\
+    \ = ORG_SCOPES.get(org)\n        if scope == \"*\":\n            unrestricted\
+    \ = True\n        elif isinstance(scope, list):\n            filters += [f for\
+    \ f in scope if isinstance(f, str) and f]\n    if not unrestricted and not filters:\n\
+    \        raise AuthError(\"none of your organizations (%s) has access to ops-lens\
+    \ data\" % \", \".join(orgs or [\"none\"]))\n    claims = _jwt_claims(token)\n\
+    \    ident = {\"sub\": claims.get(\"sub\"), \"email\": claims.get(\"email\"),\
+    \ \"orgs\": orgs,\n             \"filters\": None if unrestricted else sorted(set(filters))}\n\
+    \    exp = min(time.time() + _SESSION_TTL, float(claims.get(\"exp\") or time.time()\
+    \ + _SESSION_TTL))\n    if len(_SESSIONS) > 2000:\n        _SESSIONS.clear()\n\
+    \    _SESSIONS[key] = (exp, ident)\n    return ident\n\n\ndef _b64url(b):\n  \
+    \  return base64.urlsafe_b64encode(b).rstrip(b\"=\").decode()\n\n\nclass ToolError(Exception):\n\
+    \    pass\n\n\n# -----------------------------------------------------------------\
     \ time utils\ndef parse_duration(s):\n    if isinstance(s, (int, float)):\n  \
     \      return float(s)\n    s = str(s).strip()\n    units = {\"s\": 1, \"m\":\
     \ 60, \"h\": 3600, \"d\": 86400, \"w\": 604800}\n    if s and s[-1] in units:\n\
@@ -2994,24 +3024,32 @@ data:
     \            return \"\"\n        return jar[name].value if name in jar else \"\
     \"\n\n    def _token(self):\n        auth = self.headers.get(\"Authorization\"\
     ) or \"\"\n        if auth.lower().startswith(\"bearer \"):\n            return\
-    \ auth[7:].strip()\n        return self._cookie(\"ol_at\")\n\n    def _authorize(self):\n\
-    \        \"\"\"Set request scope; return None if allowed, else send 401/403 and\
-    \ return False.\"\"\"\n        _REQ.filters = None\n        _REQ.ident = None\n\
-    \        if AUTH_MODE == \"off\":\n            return None\n        try:\n   \
-    \         ident = resolve_identity(self._token())\n        except AuthError as\
-    \ e:\n            code = 403 if \"has access\" in str(e) else 401\n          \
-    \  hdr = [(\"WWW-Authenticate\", 'Bearer realm=\"re8ch\", resource_metadata=\"\
-    %s/.well-known/oauth-protected-resource\"' % PUBLIC_URL)]\n            self._send(code,\
-    \ {\"error\": str(e), \"login\": \"login\"}, headers=hdr)\n            return\
-    \ False\n        _REQ.filters = ident[\"filters\"]\n        _REQ.ident = ident\n\
-    \        return None\n\n    def _base_url(self):\n        if PUBLIC_URL:\n   \
-    \         return PUBLIC_URL\n        return \"https://\" + (self.headers.get(\"\
-    Host\") or \"localhost\")\n\n    def _login(self, query):\n        if not CLIENT_ID:\n\
-    \            return self._send(503, {\"error\": \"OAuth client is not configured\"\
-    })\n        verifier = _b64url(secrets.token_bytes(32))\n        state = _b64url(secrets.token_bytes(16))\n\
-    \        nxt = (urllib.parse.parse_qs(query).get(\"next\") or [\"/\"])[0]\n  \
-    \      if not nxt.startswith(\"/\") or nxt.startswith(\"//\"):\n            nxt\
-    \ = \"/\"\n        challenge = _b64url(hashlib.sha256(verifier.encode()).digest())\n\
+    \ auth[7:].strip()\n        return self._cookie(\"ol_at\")\n\n    def _authorize(self,\
+    \ *, siren_read=False):\n        \"\"\"Set request scope; return None if allowed,\
+    \ else send 401/403 and return False.\"\"\"\n        _REQ.filters = None\n   \
+    \     _REQ.ident = None\n        if AUTH_MODE == \"off\":\n            return\
+    \ None\n        try:\n            token = self._token()\n            hint = _jwt_claims(token\
+    \ or \"\")\n            # Unverified claims only select the verifier. Never retry\
+    \ a rejected\n            # invocation as a UserHub session or pass it to the\
+    \ membership RPC.\n            if isinstance(hint, dict) and (hint.get(\"iss\"\
+    ) == INVOCATION_ISSUER\n                                          or \"binding_ref\"\
+    \ in hint or \"tool_ref\" in hint):\n                if not siren_read or not\
+    \ self.headers.get(\"Authorization\", \"\").lower().startswith(\"bearer \"):\n\
+    \                    raise AuthError(\"invocation not accepted on this endpoint\"\
+    )\n                ident = invocation_identity(token)\n            else:\n   \
+    \             ident = resolve_identity(token)\n        except AuthError as e:\n\
+    \            code = 403 if \"has access\" in str(e) else 401\n            hdr\
+    \ = [(\"WWW-Authenticate\", 'Bearer realm=\"re8ch\", resource_metadata=\"%s/.well-known/oauth-protected-resource\"\
+    ' % PUBLIC_URL)]\n            self._send(code, {\"error\": str(e), \"login\":\
+    \ \"login\"}, headers=hdr)\n            return False\n        _REQ.filters = ident[\"\
+    filters\"]\n        _REQ.ident = ident\n        return None\n\n    def _base_url(self):\n\
+    \        if PUBLIC_URL:\n            return PUBLIC_URL\n        return \"https://\"\
+    \ + (self.headers.get(\"Host\") or \"localhost\")\n\n    def _login(self, query):\n\
+    \        if not CLIENT_ID:\n            return self._send(503, {\"error\": \"\
+    OAuth client is not configured\"})\n        verifier = _b64url(secrets.token_bytes(32))\n\
+    \        state = _b64url(secrets.token_bytes(16))\n        nxt = (urllib.parse.parse_qs(query).get(\"\
+    next\") or [\"/\"])[0]\n        if not nxt.startswith(\"/\") or nxt.startswith(\"\
+    //\"):\n            nxt = \"/\"\n        challenge = _b64url(hashlib.sha256(verifier.encode()).digest())\n\
     \        q = urllib.parse.urlencode({\n            \"response_type\": \"code\"\
     , \"client_id\": CLIENT_ID, \"redirect_uri\": self._base_url() + \"/callback\"\
     ,\n            \"scope\": \"openid email profile\", \"state\": state,\n      \
@@ -3098,11 +3136,11 @@ data:
     \ found\"})\n\n    def do_POST(self):\n        path = urllib.parse.urlparse(self.path).path\n\
     \        if path in SIREN_API:\n            if AUTH_MODE == \"off\":\n       \
     \         return self._send(503, {\"error\": \"identity not configured\"})\n \
-    \           if self._authorize() is False:\n                return\n         \
-    \   if self.headers.get_content_type() != \"application/json\":\n            \
-    \    return self._send(415, {\"error\": \"JSON required\"})\n            try:\n\
-    \                size = int(self.headers.get(\"Content-Length\", \"0\"))\n   \
-    \             if not 0 < size <= 4096:\n                    return self._send(413,\
+    \           if self._authorize(siren_read=True) is False:\n                return\n\
+    \            if self.headers.get_content_type() != \"application/json\":\n   \
+    \             return self._send(415, {\"error\": \"JSON required\"})\n       \
+    \     try:\n                size = int(self.headers.get(\"Content-Length\", \"\
+    0\"))\n                if not 0 < size <= 4096:\n                    return self._send(413,\
     \ {\"error\": \"invalid body size\"})\n                result = siren_read(path,\
     \ json.loads(self.rfile.read(size)))\n            except ValueError:\n       \
     \         return self._send(400, {\"error\": \"invalid selection\"})\n       \
