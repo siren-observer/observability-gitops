@@ -39,6 +39,10 @@ spec:
           value: '1'
         # Login reuses the Re8ch OAuth IdP. /mcp and /api always need a Re8ch
         # session; OPS_LENS_OAUTH_CLIENT_ID enables the browser /login flow.
+        # Pin only the invocation issuer's public signing keys. Rotate with overlap.
+        # Each consumer binding requires a verified installation before enablement.
+        - name: OPS_LENS_INVOCATION_KEYS
+          value: '[{"kty":"RSA","kid":"inv-20261212-08ba4414cfef","n":"yBJ8VenNwmaJK7NCHj09FzBrtCtagRmLnfJkklY3KEb1uWvHfakQf0MUXMOYJXM_v2fG8nPon4vcO0BKflzCquY2r0TbEt_YfO5m122Cfm2QIgIdzBL36qOAQFUtDQ7-KGPqLy9o1O4pfMwhrScgKkkQHz8eQmw8gKycesM7KYdnqgPq6psLaWTuBqsZCfli4idB0stZZelj1lO-pamZweOI9_NHOMqTqpKLIkrEXDzQMCU1KkBHczlvAUdXsWzraWRuXsjpOMV662ag38xyqwSIBdUUkXpaJNLNTsXRbj4bONODDJM4DCngzmmQPallWWSfQ-O_5wv69uAQrAYd-caBja0iOMXRZDln2CHq2YQZkku5bdix9PjzgtKacI7fGe9Bnwe6KlUQ3EPnXrZ91TRkJdPryPYBWhuIfAAMv0vtrEVpxJbQWjwceentRG7Ifj_VlgpF_NwROUkvOwznBpKd6Pt1BJjci5UVca-u6Eycsfr2Em0w-a3VixHGY6wh","e":"AQAB","alg":"RS256","use":"sig"}]'
         - name: OPS_LENS_AUTH
           value: required
         - name: OPS_LENS_PUBLIC_URL
@@ -58,7 +62,7 @@ spec:
               optional: true
         - name: OPS_LENS_ORG_SCOPES
           value: '{"admin": "*", "re8ch": "*"}'
-        image: python:3.13-alpine@sha256:9ba6d8cbebf0fb6546ae71f2a1c14f6ffd2fdab83af7fa5669734ef30ad48844
+        image: ghcr.io/siren-observer/ops-lens-runtime@sha256:60b111de860152995604cd336458d9d1d87a084c8b3704047b2a004e915eb2f1
         livenessProbe:
           httpGet:
             path: /healthz
