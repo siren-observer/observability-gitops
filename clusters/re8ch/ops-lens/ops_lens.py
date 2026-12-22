@@ -15,11 +15,13 @@ session (browser cookie from /login, or an Authorization: Bearer token), and
 each organization's visibility comes from OPS_LENS_ORG_SCOPES.
 
 Every tool only reads from the configured datasources. Alert rules are
-returned as YAML for review through GitOps; nothing is written anywhere.
+returned as YAML for review through GitOps; only opt-in paid reads submit usage to Billing.
 """
 import base64
 import hashlib
+import http.client
 import http.cookies
+import uuid
 import json
 import math
 import os
@@ -115,7 +117,7 @@ def invocation_identity(token):
             raise ValueError
     except (jwt.PyJWTError, KeyError, TypeError, ValueError, OverflowError):
         raise AuthError("invalid invocation authorization") from None
-    return {"sub": claims["sub"], "orgs": [org], "filters": None if scope == "*" else scope}
+    return {"sub": claims["sub"], "jti": claims["jti"], "iat": claims.get("iat"), "orgs": [org], "filters": None if scope == "*" else scope}
 
 
 def resolve_identity(token):
@@ -1493,6 +1495,86 @@ SIREN_API = {
 }
 
 
+PAID_PLANS = ("siren-monthly-v1", "siren-usage-v1")
+PAID_READS = {"/v1/paid/" + plan + path[3:]: (plan, path)
+              for plan in PAID_PLANS for path in SIREN_API}
+
+
+class BillingUnavailable(Exception):
+    pass
+
+
+class NoBillingRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        raise BillingUnavailable()
+
+
+def billing_post(path, data):
+    # The consumer's invocation token is audience-bound to Siren. Use only the
+    # independently provisioned supplier identity with the fixed payment origin.
+    try:
+        with open(os.environ["OPS_LENS_PROVIDER_TOKEN_FILE"], encoding="ascii") as stream:
+            bearer = stream.read().strip()
+        if not bearer:
+            raise BillingUnavailable()
+        req = urllib.request.Request("https://api.re8ch.com/payment/v1/" + path,
+            data=json.dumps(data).encode(), headers={"Authorization": "Bearer " + bearer,
+                                                     "Content-Type": "application/json"})
+        with urllib.request.build_opener(NoBillingRedirect()).open(req, timeout=5) as response:
+            body = json.loads(response.read(16384))
+            if response.status != 200 or not isinstance(body, dict):
+                raise BillingUnavailable()
+            return body
+    except (OSError, ValueError, KeyError, http.client.HTTPException):
+        raise BillingUnavailable() from None
+
+
+def paid_access(ident, plan):
+    org, = ident["orgs"]
+    payer = "re8ch:user:" + str(uuid.UUID(ident["sub"].removeprefix("re8ch:user:")))
+    fields = {"tenant": org, "payer": payer, "plan": plan, "service": "siren-observer/observability.v1"}
+    grant = billing_post("software-access/provider", fields)
+    if grant.get("allowed") is False:
+        return None
+    if grant.get("allowed") is not True or any(grant.get(k) != v for k, v in fields.items()):
+        raise BillingUnavailable()
+    for key in ("quota_id", "obligation_id"):
+        if not valid_billing_id(grant.get(key)):
+            raise BillingUnavailable()
+    return grant
+
+
+def valid_billing_id(value):
+    try:
+        return isinstance(value, str) and str(uuid.UUID(value)) == value
+    except ValueError:
+        return False
+
+
+def record_paid_read(ident, grant, path, args):
+    # Replays of the same signed invocation must send the exact same evidence
+    # and time window, including after a lost settlement response.
+    event = hashlib.sha256(json.dumps([grant["tenant"], grant["payer"], ident["jti"]]).encode()).hexdigest()
+    evidence = hashlib.sha256(json.dumps([grant["obligation_id"], path, args], sort_keys=True).encode()).hexdigest()
+    start = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(ident["iat"]))
+    body = {"quota": grant["quota_id"], "event_id": event, "quantity": "1", "evidence_sha256": evidence,
+            "start": start + "Z", "end": start + ".000001Z"}
+    row = billing_post("bifurcate/measurements", body)
+    measurement = row.get("id")
+    if not valid_billing_id(measurement):
+        raise BillingUnavailable()
+    for attempt in range(2):
+        if (row.get("id") != measurement or row.get("quota_id") != grant["quota_id"]
+                or row.get("event_id") != event or row.get("evidence_sha256") != evidence
+                or str(row.get("quantity")) not in ("1", "1.0") or str(row.get("charge_atoms")) != "0"):
+            raise BillingUnavailable()
+        if row.get("state") == "settled":
+            return
+        if attempt or row.get("state") != "recorded":
+            raise BillingUnavailable()
+        row = billing_post("bifurcate/measurements/" + measurement + "/settle", {})
+
+
 def openapi_document():
     paths = {}
     for path, (name, summary, fields) in SIREN_API.items():
@@ -1613,7 +1695,7 @@ class Handler(BaseHTTPRequestHandler):
             return auth[7:].strip()
         return self._cookie("ol_at")
 
-    def _authorize(self, *, siren_read=False):
+    def _authorize(self, *, siren_read=False, invocation_only=False):
         """Set request scope; return None if allowed, else send 401/403 and return False."""
         _REQ.filters = None
         _REQ.ident = None
@@ -1629,6 +1711,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not siren_read or not self.headers.get("Authorization", "").lower().startswith("bearer "):
                     raise AuthError("invocation not accepted on this endpoint")
                 ident = invocation_identity(token)
+            elif invocation_only:
+                raise AuthError("signed invocation required")
             else:
                 ident = resolve_identity(token)
         except AuthError as e:
@@ -1773,10 +1857,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path = urllib.parse.urlparse(self.path).path
+        paid = PAID_READS.get(path)
+        if paid:
+            plan, path = paid
         if path in SIREN_API:
             if AUTH_MODE == "off":
                 return self._send(503, {"error": "identity not configured"})
-            if self._authorize(siren_read=True) is False:
+            if self._authorize(siren_read=True, invocation_only=bool(paid)) is False:
                 return
             if self.headers.get_content_type() != "application/json":
                 return self._send(415, {"error": "JSON required"})
@@ -1784,7 +1871,20 @@ class Handler(BaseHTTPRequestHandler):
                 size = int(self.headers.get("Content-Length", "0"))
                 if not 0 < size <= 4096:
                     return self._send(413, {"error": "invalid body size"})
-                result = siren_read(path, json.loads(self.rfile.read(size)))
+                args = json.loads(self.rfile.read(size))
+                if paid:
+                    ident = _REQ.ident
+                    if (not isinstance(ident.get("jti"), str) or type(ident.get("iat")) is not int
+                            or not 0 <= time.time() - ident["iat"] <= 300):
+                        return self._send(403, {"error": "fresh invocation required"})
+                    grant = paid_access(ident, plan)
+                    if grant is None:
+                        return self._send(403, {"error": "software access denied"})
+                result = siren_read(path, args)
+                if paid:
+                    record_paid_read(ident, grant, path, args)
+            except BillingUnavailable:
+                return self._send(503, {"error": "software billing unavailable"})
             except ValueError:
                 return self._send(400, {"error": "invalid selection"})
             except ToolError:
