@@ -28,6 +28,10 @@ on:
         description: Execute through the bounded SSA executor
         type: boolean
         default: false
+      siren_only:
+        description: Apply only signed ops-lens code and deployment without accepting the domain
+        type: boolean
+        default: false
       recording_only:
         description: Publish only the signed re8ch-observability VMRule without accepting the full bundle
         type: boolean
@@ -324,9 +328,12 @@ jobs:
             )
           fi
           python operations/releases/operation_materialize.py "${request_args[@]}"
-          if [[ '${{ inputs.recording_only }}' == true ]]; then
+          if [[ '${{ inputs.recording_only }}' == true || '${{ inputs.siren_only }}' == true ]]; then
+            [[ '${{ inputs.recording_only }}' != '${{ inputs.siren_only }}' ]]
+            stage=custom-resources
+            if [[ '${{ inputs.siren_only }}' == true ]]; then stage=siren; fi
             [[ "$RELEASE_ID" == observability-domain-observability-system && '${{ inputs.mode }}' == publish && '${{ inputs.force_takeover }}' == false ]]
-            python operations/releases/ssa_executor.py --stage custom-resources --partial --contract "$CONTRACT" --operation "$RUNNER_TEMP/operation.json" \
+            python operations/releases/ssa_executor.py --stage "$stage" --partial --contract "$CONTRACT" --operation "$RUNNER_TEMP/operation.json" \
               --bundle "$RUNNER_TEMP/pulled/release.bundle" --state-dir "$root" > "$RUNNER_TEMP/result.json"
             cp "$RUNNER_TEMP/result.json" static-release-result.json
             exit 0
@@ -353,7 +360,7 @@ jobs:
             [.spec.groups[].rules[] | select(.record == "instance:node_cpu:ratio") | .expr] as $cpu |
             ($cpu | length == 1) and ($cpu[0] | contains("container_cpu_usage_seconds_total"))'
       - name: Observe runtime health (read-only)
-        if: always() && !inputs.recording_only
+        if: always() && !inputs.recording_only && !inputs.siren_only
         run: python operations/releases/observe_runtime.py
       - name: Preserve independent observation
         if: always()

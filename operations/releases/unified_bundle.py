@@ -128,6 +128,13 @@ def deterministic_archive(files: dict[str, bytes]) -> bytes:
     return output.getvalue()
 
 
+SIREN_RELEASE = "observability-domain-observability-system"
+SIREN_INVENTORY = (
+    "core/ConfigMap/observability-system/ops-lens-code",
+    "apps/Deployment/observability-system/ops-lens",
+)
+
+
 def compile_bundle(contract: dict, rendered: bytes) -> tuple[bytes, dict]:
     validate_schema(contract, "release-contract.schema.json")
     documents, inventory = normalize_documents(rendered, contract)
@@ -148,6 +155,12 @@ def compile_bundle(contract: dict, rendered: bytes) -> tuple[bytes, dict]:
     missing = set(inventory) - assigned
     if missing:
         raise ValueError(f"objects are not assigned to a stage: {sorted(missing)}")
+    if contract["metadata"]["name"] == SIREN_RELEASE:
+        if not set(SIREN_INVENTORY).issubset(assigned):
+            raise ValueError("missing Siren stage objects")
+        for stage in stages:
+            stage["inventory"] = [ref for ref in stage["inventory"] if ref not in SIREN_INVENTORY]
+        stages.append({"name": "siren", "inventory": list(SIREN_INVENTORY)})
     manifest = {
         "schemaVersion": "delivery.re8ch.com/release-bundle/v1alpha1",
         "releaseId": contract["metadata"]["name"],

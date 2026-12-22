@@ -24,7 +24,13 @@ jobs:
           set -euo pipefail
           docker build --platform linux/amd64 -t "$IMAGE:$GITHUB_SHA" operations/ops-lens
           docker run --rm --read-only -u 65532 -v "$PWD/clusters/re8ch/ops-lens:/app:ro" "$IMAGE:$GITHUB_SHA" python -B -c 'import sys; sys.path.insert(0,"/app"); import ops_lens; from jwt.algorithms import RSAAlgorithm'
-          docker push --platform linux/amd64 "$IMAGE:$GITHUB_SHA" | tee push.log
+          for delay in 0 10 30; do
+            sleep "$delay"
+            if docker push --platform linux/amd64 "$IMAGE:$GITHUB_SHA" | tee push.log; then
+              break
+            fi
+            if [[ "$delay" == 30 ]]; then exit 1; fi
+          done
           digest=$(awk '/digest: sha256:/ {print $3}' push.log)
           [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
           docker buildx imagetools inspect --raw "$IMAGE@$digest" | jq -e --arg id "$(docker inspect --format '{{.Id}}' "$IMAGE:$GITHUB_SHA")" '.config.digest == $id'
