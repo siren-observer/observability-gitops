@@ -87,3 +87,43 @@ def test_claims_are_coarse_and_match_the_public_allowlist():
 def test_contract_inventory_digests_resolve_for_observed_releases():
     for release in {r for r, *_ in c.INSTALLATION.values()}:
         assert c.contract_digest(release).startswith('sha256:')
+
+
+def test_private_preferences_readback_is_current_scoped_and_redacted():
+    import datetime as dt
+    import pytest
+    from operations.releases.unified_bundle import canonical, digest
+
+    receipt = {'apiVersion': 'delivery.re8ch.com/cluster-receipt/v1alpha1',
+               'cluster': {'ref': 'private-cluster'},
+               'result': {'outcome': 'healthy', 'health': {'status': 'healthy'},
+                          'finishedAt': '2026-01-01T00:00:00Z'},
+               'artifact': {'appliedDigest': DIGEST, 'observedDigest': DIGEST}}
+    receipt['receiptId'] = digest(canonical(receipt))
+    scope = {'receipt_id': receipt['receiptId'], 'revision': 'c' * 40, 'environment': 'production',
+             'domain': 'identity-access', 'component': 'identity-preferences',
+             'scenario': 'identity.preferences', 'run': '11111111-2222-4333-8444-555555555555'}
+    status = {'accepted_head': scope['revision'], 'pending': False, 'outcome': 'accepted',
+              'accepted_at': '2026-01-01T00:01:00Z', 'fingerprint': 'd' * 64,
+              'current_fingerprint': 'd' * 64}
+
+    def observe(current=receipt, **changes):
+        return c.preferences_runtime(scope, receipt, lambda: (current, {**status, **changes}))
+
+    before = dt.datetime.now(dt.timezone.utc)
+    item, = observe()
+    assert before <= dt.datetime.fromisoformat(item.pop('at')) <= dt.datetime.now(dt.timezone.utc)
+    assert item == {'kind': 'runtime', 'scope': scope, 'passed': True}
+    assert observe(current_fingerprint='b' * 64)[0]['passed'] is False
+    assert not observe(current={**receipt, 'cluster': {'ref': 'other'}})
+    assert not observe(pending=True)
+    assert not observe(outcome='rollback')
+    assert not observe(accepted_head='f' * 40)
+    for invalid in ({'raw_state': {}}, {'fingerprint': ''}, {'accepted_at': '2999-01-01T00:00:00Z'}):
+        with pytest.raises(ValueError):
+            observe(**invalid)
+    for invalid in ({'domain': 'storage'}, {'run': ''}, {'receipt_id': DIGEST}, {'secret': 'forbidden'}):
+        with pytest.raises(ValueError):
+            c.preferences_runtime({**scope, **invalid}, receipt, lambda: pytest.fail('unexpected read'))
+    with pytest.raises(ValueError):
+        c.preferences_runtime(scope, {**receipt, 'cluster': {}}, lambda: pytest.fail('unexpected read'))

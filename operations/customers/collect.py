@@ -1,6 +1,6 @@
 """Reduce real read-only customer cluster observations to coarse public claims.
 
-Runs only inside siren-customer-observe.yml with the dedicated reporting
+The public CLI runs only inside siren-customer-observe.yml with the dedicated reporting
 identity. Raw objects and query output never leave memory; only the allowlisted
 render_status receipt fields are written.
 """
@@ -8,10 +8,13 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import json
+import re
 from pathlib import Path
 import subprocess
 import urllib.parse
+from uuid import UUID
 
 ROOT = Path(__file__).resolve().parents[2]
 NAMESPACE = 'observability-system'
@@ -124,6 +127,56 @@ def live_read(read=proxy):
         except (LookupError, RuntimeError, ValueError, KeyError, TypeError, IndexError):
             outcome = 'failed'
     return outcome
+
+
+def preferences_runtime(scope, receipt, read_current):
+    """Private customer-local readback. Never send these observations to Pages.
+
+    The caller authenticates the cluster, validates the receipt schema and pins
+    the product build separately. read_current returns a fresh receipt and
+    subscriber.py status under that same binding, never the full subscriber state.
+    """
+    fields = {'domain', 'receipt_id', 'component', 'revision', 'environment', 'scenario', 'run'}
+    if (not isinstance(scope, dict) or scope.keys() != fields
+            or not all(isinstance(v, str) for v in scope.values())
+            or scope['domain'] != 'identity-access' or scope['component'] != 'identity-preferences'
+            or scope['scenario'] != 'identity.preferences'
+            or not re.fullmatch('[a-z0-9][a-z0-9_-]{0,62}', scope['environment'])
+            or not re.fullmatch('[a-f0-9]{40}', scope['revision'])
+            or str(UUID(scope['run'])) != scope['run'] or not UUID(scope['run']).int):
+        raise ValueError('invalid preferences scope')
+    body = {k: v for k, v in receipt.items() if k != 'receiptId'}
+    canonical = (json.dumps(body, sort_keys=True, separators=(',', ':'), ensure_ascii=False) + '\n').encode()
+    if (receipt.get('apiVersion') != 'delivery.re8ch.com/cluster-receipt/v1alpha1'
+            or receipt.get('receiptId') != scope['receipt_id']
+            or scope['receipt_id'] != 'sha256:' + hashlib.sha256(canonical).hexdigest()):
+        raise ValueError('unexpected deployment receipt')
+    result, artifact = receipt['result'], receipt['artifact']
+    if (result['outcome'] not in {'applied', 'healthy'} or result['health']['status'] != 'healthy'
+            or not re.fullmatch('sha256:[a-f0-9]{64}', artifact['appliedDigest'])
+            or artifact['observedDigest'] != artifact['appliedDigest']):
+        return []
+
+    current, status = read_current()
+    now = dt.datetime.now(dt.timezone.utc)
+    if current != receipt or status is None:
+        return []
+    if status.keys() != {'accepted_head', 'outcome', 'pending', 'fingerprint',
+                         'current_fingerprint', 'accepted_at'}:
+        raise ValueError('expected minimal subscriber status')
+    if (status['outcome'] != 'accepted' or status['pending'] is not False
+            or status['accepted_head'] != scope['revision']):
+        return []
+    for key in ('fingerprint', 'current_fingerprint'):
+        if not isinstance(status[key], str) or not re.fullmatch('[a-f0-9]{64}', status[key]):
+            raise ValueError('invalid subscriber fingerprint')
+    for timestamp in (result['finishedAt'], status['accepted_at']):
+        if timestamp is not None:
+            instant = dt.datetime.fromisoformat(timestamp.replace('Z', '+00:00'))
+            if instant.utcoffset() is None or instant > now:
+                raise ValueError('invalid observation chronology')
+    return [{'scope': dict(scope), 'kind': 'runtime', 'at': now.isoformat(),
+             'passed': status['fingerprint'] == status['current_fingerprint']}]
 
 
 def claim(customer, track, outcome, scope, revision, day):
