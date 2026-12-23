@@ -33,7 +33,7 @@ on:
         type: boolean
         default: false
       collection_only:
-        description: Apply only the signed VLAgent and VMAlert without accepting the domain
+        description: Apply only the signed VLAgent, VMAlert and cilium-agent VMPodScrape without accepting the domain
         type: boolean
         default: false
       recording_only:

@@ -610,16 +610,6 @@ rules:
 - apiGroups:
   - operator.victoriametrics.com
   resources:
-  - vmstaticscrapes
-  resourceNames:
-  - hubble-metrics
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - operator.victoriametrics.com
-  resources:
   - vtclusters
   resourceNames:
   - re8ch-traces

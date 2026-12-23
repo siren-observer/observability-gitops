@@ -6354,12 +6354,39 @@ spec:
     - kube-system
   podMetricsEndpoints:
   - interval: 30s
-    port: prometheus
+    port: health
     relabelConfigs:
+    - regex: (.+):[0-9]+
+      replacement: ${1}:9962
+      sourceLabels:
+      - __address__
+      targetLabel: __address__
+    - replacement: agent-metrics
+      targetLabel: endpoint
     - sourceLabels:
       - __meta_kubernetes_pod_node_name
       targetLabel: node
     - replacement: cilium-agent
+      targetLabel: service
+    - replacement: network
+      targetLabel: signal_domain
+    scrapeTimeout: 10s
+  - interval: 30s
+    port: health
+    relabelConfigs:
+    - regex: (.+):[0-9]+
+      replacement: ${1}:9965
+      sourceLabels:
+      - __address__
+      targetLabel: __address__
+    - replacement: hubble-metrics
+      targetLabel: endpoint
+    - replacement: hubble-metrics
+      targetLabel: job
+    - sourceLabels:
+      - __meta_kubernetes_pod_node_name
+      targetLabel: node
+    - replacement: hubble
       targetLabel: service
     - replacement: network
       targetLabel: signal_domain
@@ -8078,24 +8105,6 @@ spec:
       requests:
         storage: 50Gi
     storageClassName: rbd-r640
----
-apiVersion: operator.victoriametrics.com/v1beta1
-kind: VMStaticScrape
-metadata:
-  labels:
-    observability.re8ch.com/managed: 'true'
-  name: hubble-metrics
-  namespace: observability-system
-spec:
-  jobName: hubble-metrics
-  targetEndpoints:
-  - interval: 30s
-    labels:
-      service: hubble
-      signal_domain: network
-    scrapeTimeout: 10s
-    targets:
-    - hubble-metrics.kube-system.svc:9965
 ---
 apiVersion: operator.victoriametrics.com/v1
 kind: VTCluster
