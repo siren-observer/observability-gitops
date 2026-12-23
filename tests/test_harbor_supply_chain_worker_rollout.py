@@ -1,3 +1,4 @@
+from ipaddress import ip_address
 from pathlib import Path
 
 import yaml
@@ -68,8 +69,14 @@ def test_source_and_generated_release_use_reviewed_worker_and_egress():
                 if m["name"] == "tmp" and not m.get("readOnly")} == {"/tmp", "/var/tmp"}
         assert "api-access" in volumes
         assert env["WORKLOAD_INPUT_STORAGE_URL"] == (
-            "https://workload-inputs-reader.service.re8ch.com/v1/workload-inputs/read"
+            "https://workload-inputs-reader.re8ch.com/v1/workload-inputs/read"
         )
+        aliases = deployment["spec"]["template"]["spec"]["hostAliases"]
+        assert aliases == source[0]["spec"]["template"]["spec"]["hostAliases"]
+        assert len(aliases) == 1
+        assert aliases[0]["hostnames"] == ["workload-inputs-reader.re8ch.com"]
+        address = ip_address(aliases[0]["ip"])
+        assert address.is_private and not address.is_loopback and not address.is_link_local
         decision = "https://auth.re8ch.com/auth/v1/workload-input-decision"
         assert env["WORKLOAD_INPUT_DECISION_URL"] == decision
         assert worker_mounts["build-input-identity"] == {
