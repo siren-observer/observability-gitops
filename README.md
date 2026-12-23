@@ -12,14 +12,14 @@ Workflow badges track execution. Customer evidence appears below.
 [Penrose scheduling delivery](https://github.com/siren-observer/penrose/actions/workflows/scheduling.yml?query=branch%3Amain) requires private repository access.
 <!-- gitops-status:end -->
 
-Siren is an independent observability product: correlation and notification
-evidence built from native Grafana, telemetry, IncidentRelay and Secretary
-components. Re8ch and Atlantic are customers. Product contracts and releases
+Siren is an independent observability product, being built as a complete
+platform on native Grafana, telemetry, IncidentRelay and Secretary components. Re8ch and Atlantic are customers. Product contracts and releases
 remain customer-independent; this repository holds reviewed integration and
 delivery declarations, while component implementation stays product-owned.
 
-Siren focuses on [correlation and notification evidence](docs/siren-product-boundary.md).
-IncidentRelay and Secretary are Siren components. Reuse native component
+The [product boundary](docs/siren-product-boundary.md) covers the path from the
+first alert to a verified end. Secretary is a Siren component; Grafana and
+IncidentRelay are third-party upstreams. Reuse native component
 CLI, MCP and API interfaces through the [data access contract](docs/native-data-access.md);
 Siren needs no separate umbrella CLI.
 

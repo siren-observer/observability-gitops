@@ -1,13 +1,22 @@
-# Siren correlation and notification boundary
+# Siren product boundary
 
-IncidentRelay and Secretary are Siren components. Their native delivery,
-responsibility and evidence capabilities are part of the product.
+Siren is being built as a complete observability platform: metrics, logs, traces,
+dashboards, alerting, on-call, external probes and incident judgement, from the
+first alert to a verified end. This is the product direction. It does not state
+that any capability is qualified for customers; see
+[qualification](#qualification-before-independence-claims).
 
-Siren's product responsibility is to relate authorized operational evidence and
-make notification outcomes inspectable. Reuse the existing providers and their
-native APIs before introducing a product runtime or CLI. This repository owns
-reviewed observability delivery declarations; product implementation stays in
-its owning source repository.
+Siren is responsible for the whole experience: installation, upgrade, navigation
+between signals, authorization and support. Components keep their own authority.
+Reuse the existing providers and their native APIs before introducing a product
+runtime or CLI. This repository owns reviewed observability delivery
+declarations; product implementation stays in its owning source repository.
+
+Secretary is a Siren component. Grafana, IncidentRelay, VictoriaMetrics,
+VictoriaLogs, VictoriaTraces and OpenTelemetry are third-party upstreams that
+Siren integrates. [IncidentRelay](https://github.com/roxy-wi/IncidentRelay) is
+maintained by roxy-wi. Review the licence of each pinned version, and the
+upstream trademark policies, before delivering it to an external customer.
 
 ## Capability ownership
 
@@ -19,6 +28,8 @@ its owning source repository.
 | Alert evaluation | VMAlert and application-owned rules | Reference the rule, release and evidence that explain a decision |
 | Deduplication, grouping, inhibition, silences and receiver routing | Alertmanager | Reuse native behavior and make its decisions inspectable |
 | On-call scheduling, escalation and attributed actions | IncidentRelay, where enabled and qualified | Preserve native incident and action receipts |
+| External probes | The selected probe provider, where enabled and qualified | Report results by location; show a lost probe as unknown, not as a target failure |
+| Incident judgement, including whether an incident is over | Siren | State the evidence and its limits for each affected location; missing data stays unknown |
 | Interaction evidence and declared/observed route comparison | Secretary, where enabled and qualified | Reuse authoritative observations; expose unavailable evidence as unknown |
 
 The current production declarations provision VictoriaLogs for events/logs,
