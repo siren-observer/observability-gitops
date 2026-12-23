@@ -3665,6 +3665,8 @@ spec:
         value: http://mihomos-node-cn-local.egress-fabric.svc.cluster.local:17891
       - name: NO_PROXY
         value: .svc,.cluster.local,10.0.0.0/8,100.64.0.0/10
+      gunicorn:
+        threads: 16
       replicaCount: 1
       resources:
         limits:

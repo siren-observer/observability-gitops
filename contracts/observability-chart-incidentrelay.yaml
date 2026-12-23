@@ -14,7 +14,7 @@ spec:
     path: releases/observability-chart-incidentrelay
     values:
     - path: releases/observability-chart-incidentrelay/values.yaml
-      digest: sha256:3852edbf6bee5225c7bda613179b1974e2939359e6930e9e0afbcbd13f4c586f
+      digest: sha256:df57dc3e23a83bc637b0e7a96188caa52b786d496a78847b5fff98d60709901d
     chartOCI: oci://ghcr.io/roxy-wi/incidentrelay-charts/incidentrelay@sha256:8bb521139db33f008c2a3c35546dcf2d5a583017b9487f6e9c8657124d43fdc9
   provenance:
     repository: siren-observer/observability-gitops
