@@ -61,6 +61,7 @@ patches:
 
   - path: grafana-library.patch.yaml
   - path: toolchain-dashboard.patch.yaml
+  - path: service-output-dashboard.patch.yaml
   - path: toolchain-datasources.patch.yaml
   - path: toolchain-grafana-reload.patch.yaml
   - path: grafana-mcp-ingress.patch.yaml

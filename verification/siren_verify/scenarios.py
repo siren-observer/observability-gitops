@@ -115,17 +115,15 @@ def scenarios() -> list[Scenario]:
                  "The fix is at the scrape (honorLabels: true), not in the rule.",
         ),
         Scenario(
-            "latency-above-top-bucket",
-            "If every request takes 3 s, Re8chApplicationHighLatency (p95 > 1 s) fires.",
-            [{"series": f're8ch_http_server_request_duration_seconds_bucket{{cluster="c",namespace="n",service="s",'
-                        f'app="a",owner="o",tier="critical",le="{le}"}}',
-              "values": f"0+{inc}x80"} for le, inc in (("0.1", 0), ("0.5", 0), ("1", 0), ("+Inf", 10))],
-            "25m",
+            "latency-median-high",
+            "If every request takes between 10 and 30 s, Re8chApplicationHighLatency (median > 5 s) fires.",
+            [{"series": f're8ch_toolchain_http_request_duration_seconds_{name}{{cluster="c",namespace="n",service="s",'
+                        f'component="a"{le}}}',
+              "values": f"0+{inc}x120"} for name, le, inc in (
+                  ("bucket", ',le="10"', 0), ("bucket", ',le="30"', 10), ("bucket", ',le="+Inf"', 10), ("count", "", 10))],
+            "45m",
             alert={"group": "re8ch.stateless.alerts", "alertname": "Re8chApplicationHighLatency",
-                   "exp": [{"cluster": "c", "namespace": "n", "service": "s", "app": "a", "owner": "o",
-                            "tier": "critical", "severity": "?"}]},
-            note="Hypothetical bucket layout [0.1, 0.5, 1]: shows that threshold ≥ top finite bucket can never fire. "
-                 "The real layout must be checked live once the metric exists.",
+                   "exp": [{"cluster": "c", "namespace": "n", "service": "s", "component": "a", "severity": "?"}]},
         ),
         Scenario(
             "node-cpu-utilisation-sanity",

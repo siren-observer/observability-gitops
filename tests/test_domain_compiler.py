@@ -98,12 +98,13 @@ def test_recording_stage_excludes_other_resources():
 def test_partial_stages_preserve_full_inventory():
     import subprocess
     import yaml
-    from unified_bundle import compile_bundle, COLLECTION_INVENTORY, SIREN_RELEASE, SIREN_INVENTORY
+    from unified_bundle import compile_bundle, COLLECTION_INVENTORY, GRAFANA_INVENTORY, SIREN_RELEASE, SIREN_INVENTORY
     contract = yaml.safe_load((ROOT / 'contracts' / (SIREN_RELEASE + '.yaml')).read_text())
     rendered = subprocess.check_output(['kubectl', 'kustomize', str(ROOT / 'releases' / SIREN_RELEASE)])
     _, manifest = compile_bundle(contract, rendered)
-    assert manifest['stages'][-2:] == [
+    assert manifest['stages'][-3:] == [
         {'name': 'collection', 'inventory': list(COLLECTION_INVENTORY)},
+        {'name': 'grafana', 'inventory': list(GRAFANA_INVENTORY)},
         {'name': 'siren', 'inventory': list(SIREN_INVENTORY)},
     ]
     assert sorted(ref for stage in manifest['stages'] for ref in stage['inventory']) == manifest['inventory']

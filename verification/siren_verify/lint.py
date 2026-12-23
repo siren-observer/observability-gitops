@@ -414,7 +414,8 @@ def check_topology(m: Model) -> list[Finding]:
                     continue
                 names = P.metric_names(q.node)
                 rec = names & recorded
-                raw = names - recorded
+                # vmalert writes its own alert state next to the recordings.
+                raw = names - recorded - {"ALERTS", "ALERTS_FOR_STATE"}
                 if rec and q.datasource != rw_ds:
                     out.append(Finding(
                         "consumer-reads-wrong-store", "error", _where(q),

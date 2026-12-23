@@ -4922,28 +4922,48 @@ data:
     Event Stream","uid":"re8ch-events","version":1}
 
     '
-  re8ch-fleet.json: '{"annotations":{"list":[]},"editable":true,"graphTooltip":1,"id":null,"links":[],"panels":[{"id":9,"title":"Nodes
-    fluctuate, output holds: healthy nodes vs serving services","type":"timeseries","datasource":{"type":"prometheus","uid":"re8ch-analytics"},"gridPos":{"h":8,"w":24,"x":0,"y":0},"fieldConfig":{"defaults":{"unit":"percentunit","min":0,"max":1},"overrides":[]},"targets":[{"refId":"A","datasource":{"type":"prometheus","uid":"re8ch-analytics"},"expr":"avg(siren:node:healthy)","legendFormat":"Healthy
-    nodes"},{"refId":"B","datasource":{"type":"prometheus","uid":"re8ch-analytics"},"expr":"siren:cluster:service_output:ratio","legendFormat":"Services
-    with output"}]},{"id":1,"title":"Ready nodes","type":"stat","gridPos":{"h":4,"w":6,"x":0,"y":8},"targets":[{"refId":"A","expr":"sum(kube_node_status_condition{condition=\"Ready\",status=\"true\"})"}]},{"id":2,"title":"Formal
-    services with metrics","type":"stat","gridPos":{"h":4,"w":6,"x":6,"y":8},"targets":[{"refId":"A","expr":"count(count
-    by (namespace,service) (up{service!=\"\"}))"}]},{"id":3,"title":"Missing observability
-    contracts","type":"stat","gridPos":{"h":4,"w":6,"x":12,"y":8},"targets":[{"refId":"A","expr":"count(up{service!=\"\",owner=\"\"}
-    == 1)"}]},{"id":4,"title":"Unavailable workloads","type":"stat","gridPos":{"h":4,"w":6,"x":18,"y":8},"targets":[{"refId":"A","expr":"sum(clamp_min(kube_deployment_spec_replicas-kube_deployment_status_replicas_ready,0))+sum(clamp_min(kube_statefulset_replicas-kube_statefulset_status_replicas_ready,0))"}]},{"id":5,"title":"Node
-    \u2192 Pod CPU cores","type":"table","gridPos":{"h":10,"w":12,"x":0,"y":12},"targets":[{"refId":"A","expr":"topk(100,sum
-    by (node,namespace,pod) (rate(container_cpu_usage_seconds_total{container!=\"\",image!=\"\",node=~\"$node\"}[5m])))","format":"table","instant":true}]},{"id":6,"title":"Node
-    \u2192 Pod working set","type":"table","gridPos":{"h":10,"w":12,"x":12,"y":12},"targets":[{"refId":"A","expr":"topk(100,sum
-    by (node,namespace,pod) (container_memory_working_set_bytes{container!=\"\",image!=\"\",node=~\"$node\"}))","format":"table","instant":true}]},{"id":7,"title":"Service
-    inventory","type":"table","gridPos":{"h":9,"w":12,"x":0,"y":22},"targets":[{"refId":"A","expr":"count
-    by (namespace,service) (kube_service_info{namespace=~\"$namespace\"})","format":"table","instant":true}]},{"id":8,"title":"Workload
-    desired vs ready","type":"timeseries","gridPos":{"h":9,"w":12,"x":12,"y":22},"targets":[{"refId":"A","expr":"sum
-    by (namespace,deployment) (kube_deployment_spec_replicas{namespace=~\"$namespace\"})
-    or sum by (namespace,statefulset) (kube_statefulset_replicas{namespace=~\"$namespace\"})","legendFormat":"desired
-    {{namespace}}/{{deployment}}{{statefulset}}"},{"refId":"B","expr":"sum by (namespace,deployment)
-    (kube_deployment_status_replicas_ready{namespace=~\"$namespace\"}) or sum by (namespace,statefulset)
-    (kube_statefulset_status_replicas_ready{namespace=~\"$namespace\"})","legendFormat":"ready
-    {{namespace}}/{{deployment}}{{statefulset}}"}]}],"refresh":"30s","schemaVersion":41,"tags":["re8ch","fleet","inventory"],"templating":{"list":[{"name":"node","type":"query","datasource":{"type":"prometheus","uid":"ds-prometheus"},"query":{"query":"label_values(kube_node_info,node)"},"includeAll":true,"multi":true,"current":{"text":"All","value":"$__all"}},{"name":"namespace","type":"query","datasource":{"type":"prometheus","uid":"ds-prometheus"},"query":{"query":"label_values(kube_namespace_created,namespace)"},"includeAll":true,"multi":true,"current":{"text":"All","value":"$__all"}}]},"time":{"from":"now-6h","to":"now"},"title":"RE8CH
-    Fleet: nodes and services","uid":"re8ch-fleet","version":1}'
+  re8ch-fleet.json: "{\"annotations\":{\"list\":[]},\"editable\":true,\"graphTooltip\"\
+    :1,\"id\":null,\"links\":[],\"panels\":[{\"id\":1,\"title\":\"Ready nodes\",\"\
+    type\":\"stat\",\"gridPos\":{\"h\":4,\"w\":6,\"x\":0,\"y\":0},\"targets\":[{\"\
+    refId\":\"A\",\"expr\":\"sum(kube_node_status_condition{condition=\\\"Ready\\\"\
+    ,status=\\\"true\\\"})\"}]},{\"id\":2,\"title\":\"Formal services with metrics\"\
+    ,\"type\":\"stat\",\"gridPos\":{\"h\":4,\"w\":6,\"x\":6,\"y\":0},\"targets\":[{\"\
+    refId\":\"A\",\"expr\":\"count(count by (namespace,service) (up{service!=\\\"\\\
+    \"}))\"}]},{\"id\":3,\"title\":\"Missing observability contracts\",\"type\":\"\
+    stat\",\"gridPos\":{\"h\":4,\"w\":6,\"x\":12,\"y\":0},\"targets\":[{\"refId\"\
+    :\"A\",\"expr\":\"count(up{service!=\\\"\\\",owner=\\\"\\\"} == 1)\"}]},{\"id\"\
+    :4,\"title\":\"Unavailable workloads\",\"type\":\"stat\",\"gridPos\":{\"h\":4,\"\
+    w\":6,\"x\":18,\"y\":0},\"targets\":[{\"refId\":\"A\",\"expr\":\"sum(clamp_min(kube_deployment_spec_replicas-kube_deployment_status_replicas_ready,0))+sum(clamp_min(kube_statefulset_replicas-kube_statefulset_status_replicas_ready,0))\"\
+    }]},{\"id\":5,\"title\":\"Node \u2192 Pod CPU cores\",\"type\":\"table\",\"gridPos\"\
+    :{\"h\":10,\"w\":12,\"x\":0,\"y\":4},\"targets\":[{\"refId\":\"A\",\"expr\":\"\
+    topk(100,sum by (node,namespace,pod) (rate(container_cpu_usage_seconds_total{container!=\\\
+    \"\\\",image!=\\\"\\\",node=~\\\"$node\\\"}[5m])))\",\"format\":\"table\",\"instant\"\
+    :true}]},{\"id\":6,\"title\":\"Node \u2192 Pod working set\",\"type\":\"table\"\
+    ,\"gridPos\":{\"h\":10,\"w\":12,\"x\":12,\"y\":4},\"targets\":[{\"refId\":\"A\"\
+    ,\"expr\":\"topk(100,sum by (node,namespace,pod) (container_memory_working_set_bytes{container!=\\\
+    \"\\\",image!=\\\"\\\",node=~\\\"$node\\\"}))\",\"format\":\"table\",\"instant\"\
+    :true}]},{\"id\":7,\"title\":\"Service inventory\",\"type\":\"table\",\"gridPos\"\
+    :{\"h\":9,\"w\":12,\"x\":0,\"y\":14},\"targets\":[{\"refId\":\"A\",\"expr\":\"\
+    count by (namespace,service) (kube_service_info{namespace=~\\\"$namespace\\\"\
+    })\",\"format\":\"table\",\"instant\":true}]},{\"id\":8,\"title\":\"Workload desired\
+    \ vs ready\",\"type\":\"timeseries\",\"gridPos\":{\"h\":9,\"w\":12,\"x\":12,\"\
+    y\":14},\"targets\":[{\"refId\":\"A\",\"expr\":\"sum by (namespace,deployment)\
+    \ (kube_deployment_spec_replicas{namespace=~\\\"$namespace\\\"}) or sum by (namespace,statefulset)\
+    \ (kube_statefulset_replicas{namespace=~\\\"$namespace\\\"})\",\"legendFormat\"\
+    :\"desired {{namespace}}/{{deployment}}{{statefulset}}\"},{\"refId\":\"B\",\"\
+    expr\":\"sum by (namespace,deployment) (kube_deployment_status_replicas_ready{namespace=~\\\
+    \"$namespace\\\"}) or sum by (namespace,statefulset) (kube_statefulset_status_replicas_ready{namespace=~\\\
+    \"$namespace\\\"})\",\"legendFormat\":\"ready {{namespace}}/{{deployment}}{{statefulset}}\"\
+    }]}],\"refresh\":\"30s\",\"schemaVersion\":41,\"tags\":[\"re8ch\",\"fleet\",\"\
+    inventory\"],\"templating\":{\"list\":[{\"name\":\"node\",\"type\":\"query\",\"\
+    datasource\":{\"type\":\"prometheus\",\"uid\":\"ds-prometheus\"},\"query\":{\"\
+    query\":\"label_values(kube_node_info,node)\"},\"includeAll\":true,\"multi\":true,\"\
+    current\":{\"text\":\"All\",\"value\":\"$__all\"}},{\"name\":\"namespace\",\"\
+    type\":\"query\",\"datasource\":{\"type\":\"prometheus\",\"uid\":\"ds-prometheus\"\
+    },\"query\":{\"query\":\"label_values(kube_namespace_created,namespace)\"},\"\
+    includeAll\":true,\"multi\":true,\"current\":{\"text\":\"All\",\"value\":\"$__all\"\
+    }}]},\"time\":{\"from\":\"now-6h\",\"to\":\"now\"},\"title\":\"RE8CH Fleet: nodes\
+    \ and services\",\"uid\":\"re8ch-fleet\",\"version\":1}\n"
   re8ch-network.json: "{\"annotations\":{\"list\":[]},\"editable\":true,\"panels\"\
     :[{\"id\":1,\"title\":\"Hubble drops / sec\",\"type\":\"stat\",\"gridPos\":{\"\
     h\":4,\"w\":6,\"x\":0,\"y\":0},\"targets\":[{\"refId\":\"A\",\"expr\":\"sum(rate(hubble_drop_total[5m]))\"\
@@ -5251,6 +5271,106 @@ data:
     \       \"queryType\": \"instant\"\n        }\n      ],\n      \"options\": {\n\
     \        \"showTime\": true,\n        \"showLabels\": false,\n        \"wrapLogMessage\"\
     : true\n      }\n    }\n  ]\n}\n"
+  siren-service-output.json: "{\n  \"uid\": \"siren-service-output\",\n  \"title\"\
+    : \"Siren \xB7 Service output\",\n  \"tags\": [\n    \"siren\",\n    \"health\"\
+    \n  ],\n  \"schemaVersion\": 41,\n  \"version\": 1,\n  \"editable\": true,\n \
+    \ \"timezone\": \"browser\",\n  \"refresh\": \"1m\",\n  \"time\": {\n    \"from\"\
+    : \"now-24h\",\n    \"to\": \"now\"\n  },\n  \"templating\": {\n    \"list\":\
+    \ []\n  },\n  \"annotations\": {\n    \"list\": []\n  },\n  \"links\": [],\n \
+    \ \"panels\": [\n    {\n      \"id\": 1,\n      \"title\": \"Services with output\"\
+    ,\n      \"type\": \"stat\",\n      \"datasource\": {\n        \"type\": \"prometheus\"\
+    ,\n        \"uid\": \"re8ch-analytics\"\n      },\n      \"gridPos\": {\n    \
+    \    \"x\": 0,\n        \"y\": 0,\n        \"w\": 6,\n        \"h\": 4\n     \
+    \ },\n      \"fieldConfig\": {\n        \"defaults\": {\n          \"unit\": \"\
+    percentunit\",\n          \"min\": 0,\n          \"max\": 1,\n          \"decimals\"\
+    : 1,\n          \"thresholds\": {\n            \"mode\": \"absolute\",\n     \
+    \       \"steps\": [\n              {\n                \"color\": \"red\",\n \
+    \               \"value\": null\n              },\n              {\n         \
+    \       \"color\": \"green\",\n                \"value\": 0.9\n              }\n\
+    \            ]\n          }\n        },\n        \"overrides\": []\n      },\n\
+    \      \"targets\": [\n        {\n          \"refId\": \"A\",\n          \"datasource\"\
+    : {\n            \"type\": \"prometheus\",\n            \"uid\": \"re8ch-analytics\"\
+    \n          },\n          \"expr\": \"siren:cluster:service_output:ratio\"\n \
+    \       }\n      ]\n    },\n    {\n      \"id\": 2,\n      \"title\": \"Healthy\
+    \ nodes\",\n      \"type\": \"stat\",\n      \"datasource\": {\n        \"type\"\
+    : \"prometheus\",\n        \"uid\": \"re8ch-analytics\"\n      },\n      \"gridPos\"\
+    : {\n        \"x\": 6,\n        \"y\": 0,\n        \"w\": 6,\n        \"h\": 4\n\
+    \      },\n      \"fieldConfig\": {\n        \"defaults\": {\n          \"unit\"\
+    : \"percentunit\",\n          \"min\": 0,\n          \"max\": 1,\n          \"\
+    decimals\": 0,\n          \"color\": {\n            \"mode\": \"fixed\",\n   \
+    \         \"fixedColor\": \"blue\"\n          }\n        },\n        \"overrides\"\
+    : []\n      },\n      \"targets\": [\n        {\n          \"refId\": \"A\",\n\
+    \          \"datasource\": {\n            \"type\": \"prometheus\",\n        \
+    \    \"uid\": \"re8ch-analytics\"\n          },\n          \"expr\": \"avg(siren:node:healthy)\"\
+    \n        }\n      ]\n    },\n    {\n      \"id\": 3,\n      \"title\": \"Services\
+    \ without output, by failed node\",\n      \"type\": \"stat\",\n      \"datasource\"\
+    : {\n        \"type\": \"prometheus\",\n        \"uid\": \"re8ch-analytics\"\n\
+    \      },\n      \"gridPos\": {\n        \"x\": 12,\n        \"y\": 0,\n     \
+    \   \"w\": 12,\n        \"h\": 4\n      },\n      \"fieldConfig\": {\n       \
+    \ \"defaults\": {\n          \"noValue\": \"None\"\n        },\n        \"overrides\"\
+    : []\n      },\n      \"targets\": [\n        {\n          \"refId\": \"A\",\n\
+    \          \"datasource\": {\n            \"type\": \"prometheus\",\n        \
+    \    \"uid\": \"re8ch-analytics\"\n          },\n          \"expr\": \"ALERTS{alertname=\\\
+    \"SirenNodeTookServicesDown\\\"}\",\n          \"legendFormat\": \"{{node}}\"\n\
+    \        }\n      ],\n      \"options\": {\n        \"textMode\": \"name\"\n \
+    \     }\n    },\n    {\n      \"id\": 4,\n      \"title\": \"Nodes fluctuate,\
+    \ output holds\",\n      \"type\": \"timeseries\",\n      \"datasource\": {\n\
+    \        \"type\": \"prometheus\",\n        \"uid\": \"re8ch-analytics\"\n   \
+    \   },\n      \"gridPos\": {\n        \"x\": 0,\n        \"y\": 4,\n        \"\
+    w\": 24,\n        \"h\": 9\n      },\n      \"fieldConfig\": {\n        \"defaults\"\
+    : {\n          \"unit\": \"percentunit\",\n          \"min\": 0,\n          \"\
+    max\": 1\n        },\n        \"overrides\": []\n      },\n      \"targets\":\
+    \ [\n        {\n          \"refId\": \"A\",\n          \"datasource\": {\n   \
+    \         \"type\": \"prometheus\",\n            \"uid\": \"re8ch-analytics\"\n\
+    \          },\n          \"expr\": \"siren:cluster:service_output:ratio\",\n \
+    \         \"legendFormat\": \"Services with output\"\n        },\n        {\n\
+    \          \"refId\": \"B\",\n          \"datasource\": {\n            \"type\"\
+    : \"prometheus\",\n            \"uid\": \"re8ch-analytics\"\n          },\n  \
+    \        \"expr\": \"avg(siren:node:healthy)\",\n          \"legendFormat\": \"\
+    Healthy nodes\"\n        }\n      ]\n    },\n    {\n      \"id\": 5,\n      \"\
+    title\": \"Node health\",\n      \"type\": \"state-timeline\",\n      \"datasource\"\
+    : {\n        \"type\": \"prometheus\",\n        \"uid\": \"re8ch-analytics\"\n\
+    \      },\n      \"gridPos\": {\n        \"x\": 0,\n        \"y\": 13,\n     \
+    \   \"w\": 24,\n        \"h\": 8\n      },\n      \"fieldConfig\": {\n       \
+    \ \"defaults\": {\n          \"mappings\": [\n            {\n              \"\
+    type\": \"value\",\n              \"options\": {\n                \"0\": {\n \
+    \                 \"text\": \"Unhealthy\",\n                  \"color\": \"orange\"\
+    \n                },\n                \"1\": {\n                  \"text\": \"\
+    Healthy\",\n                  \"color\": \"green\"\n                }\n      \
+    \        }\n            }\n          ]\n        },\n        \"overrides\": []\n\
+    \      },\n      \"targets\": [\n        {\n          \"refId\": \"A\",\n    \
+    \      \"datasource\": {\n            \"type\": \"prometheus\",\n            \"\
+    uid\": \"re8ch-analytics\"\n          },\n          \"expr\": \"siren:node:healthy\"\
+    ,\n          \"legendFormat\": \"{{node}}\"\n        }\n      ]\n    },\n    {\n\
+    \      \"id\": 6,\n      \"title\": \"Services down on healthy nodes\",\n    \
+    \  \"type\": \"table\",\n      \"datasource\": {\n        \"type\": \"prometheus\"\
+    ,\n        \"uid\": \"re8ch-analytics\"\n      },\n      \"gridPos\": {\n    \
+    \    \"x\": 0,\n        \"y\": 21,\n        \"w\": 12,\n        \"h\": 9\n   \
+    \   },\n      \"fieldConfig\": {\n        \"defaults\": {},\n        \"overrides\"\
+    : []\n      },\n      \"targets\": [\n        {\n          \"refId\": \"A\",\n\
+    \          \"datasource\": {\n            \"type\": \"prometheus\",\n        \
+    \    \"uid\": \"re8ch-analytics\"\n          },\n          \"expr\": \"max by\
+    \ (namespace, service) (ALERTS{alertname=\\\"SirenServiceDown\\\"})\",\n     \
+    \     \"instant\": true,\n          \"format\": \"table\"\n        }\n      ],\n\
+    \      \"transformations\": [\n        {\n          \"id\": \"organize\",\n  \
+    \        \"options\": {\n            \"excludeByName\": {\n              \"Time\"\
+    : true,\n              \"__name__\": true\n            },\n            \"indexByName\"\
+    : {\n              \"namespace\": 0\n            }\n          }\n        }\n \
+    \     ]\n    },\n    {\n      \"id\": 7,\n      \"title\": \"Serving with fewer\
+    \ replicas than wanted\",\n      \"type\": \"table\",\n      \"datasource\": {\n\
+    \        \"type\": \"prometheus\",\n        \"uid\": \"re8ch-analytics\"\n   \
+    \   },\n      \"gridPos\": {\n        \"x\": 12,\n        \"y\": 21,\n       \
+    \ \"w\": 12,\n        \"h\": 9\n      },\n      \"fieldConfig\": {\n        \"\
+    defaults\": {},\n        \"overrides\": []\n      },\n      \"targets\": [\n \
+    \       {\n          \"refId\": \"A\",\n          \"datasource\": {\n        \
+    \    \"type\": \"prometheus\",\n            \"uid\": \"re8ch-analytics\"\n   \
+    \       },\n          \"expr\": \"max by (namespace, service) (ALERTS{alertname=\\\
+    \"SirenServiceRedundancyReduced\\\"})\",\n          \"instant\": true,\n     \
+    \     \"format\": \"table\"\n        }\n      ],\n      \"transformations\": [\n\
+    \        {\n          \"id\": \"organize\",\n          \"options\": {\n      \
+    \      \"excludeByName\": {\n              \"Time\": true,\n              \"__name__\"\
+    : true\n            },\n            \"indexByName\": {\n              \"namespace\"\
+    : 0\n            }\n          }\n        }\n      ]\n    }\n  ]\n}\n"
 kind: ConfigMap
 metadata:
   labels:
@@ -5294,35 +5414,11 @@ metadata:
 ---
 apiVersion: v1
 data:
-  composite-alerts.yaml: "apiVersion: 1\ngroups:\n  - orgId: 1\n    name: RE8CH multi-signal\n\
-    \    folder: RE8CH Composite Alerts\n    interval: 1m\n    rules:\n      - uid:\
-    \ re8ch-service-multisignal\n        title: Service availability, errors and latency\
-    \ degradation\n        condition: G\n        for: 10m\n        noDataState: OK\n\
-    \        execErrState: Error\n        labels: {severity: critical, alert_layer:\
-    \ grafana, owner: platform-observability}\n        notification_settings:\n  \
-    \        receiver: RE8CH Alertmanager\n          group_by: [grafana_folder, alertname,\
-    \ service]\n          group_wait: 30s\n          group_interval: 5m\n        \
-    \  repeat_interval: 30m\n        annotations:\n          summary: A critical service\
-    \ is degraded across multiple signals\n          runbook_url: https://github.com/re8ch/service-backend/blob/main/runbooks/observability/application-observability-contract.md\n\
-    \        data:\n          - refId: A\n            relativeTimeRange: {from: 600,\
-    \ to: 0}\n            datasourceUid: re8ch-analytics\n            model: {expr:\
-    \ 're8ch:service:target_up:ratio{tier=\"critical\"}', instant: true, refId: A}\n\
-    \          - refId: B\n            relativeTimeRange: {from: 600, to: 0}\n   \
-    \         datasourceUid: re8ch-analytics\n            model: {expr: 're8ch:service:http_errors:ratio5m{tier=\"\
-    critical\"}', instant: true, refId: B}\n          - refId: C\n            relativeTimeRange:\
-    \ {from: 600, to: 0}\n            datasourceUid: re8ch-analytics\n           \
-    \ model: {expr: 're8ch:service:http_latency:p95_5m{tier=\"critical\"}', instant:\
-    \ true, refId: C}\n          - refId: D\n            datasourceUid: __expr__\n\
-    \            model: {expression: A, reducer: last, refId: D, type: reduce}\n \
-    \         - refId: E\n            datasourceUid: __expr__\n            model:\
-    \ {expression: B, reducer: last, refId: E, type: reduce}\n          - refId: F\n\
-    \            datasourceUid: __expr__\n            model: {expression: C, reducer:\
-    \ last, refId: F, type: reduce}\n          - refId: G\n            datasourceUid:\
-    \ __expr__\n            model: {expression: '($D < 0.99) && (($E > 0.05) || ($F\
-    \ > 1))', refId: G, type: math}\ncontactPoints:\n  - orgId: 1\n    name: RE8CH\
-    \ Alertmanager\n    receivers:\n      - uid: re8ch-alertmanager\n        type:\
-    \ prometheus-alertmanager\n        disableResolveMessage: false\n        settings:\n\
-    \          url: http://vmalertmanager-re8ch-alertmanager.observability-system.svc.cluster.local:9093\n"
+  composite-alerts.yaml: "# Replaced by SirenServiceDown and Re8chApplicationHighErrorRatio.\n\
+    apiVersion: 1\ndeleteRules:\n- orgId: 1\n  uid: re8ch-service-multisignal\ncontactPoints:\n\
+    - orgId: 1\n  name: RE8CH Alertmanager\n  receivers:\n  - uid: re8ch-alertmanager\n\
+    \    type: prometheus-alertmanager\n    disableResolveMessage: false\n    settings:\n\
+    \      url: http://vmalertmanager-re8ch-alertmanager.observability-system.svc.cluster.local:9093\n"
 kind: ConfigMap
 metadata:
   labels:
@@ -6528,21 +6624,6 @@ spec:
         service: observability-governance
         severity: info
         tier: standard
-    - alert: Re8chCriticalMetricsTargetDown
-      annotations:
-        description: '{{ $labels.namespace }}/{{ $labels.service }} on {{ $labels.node
-          }} has not been scrapeable for five minutes.'
-        runbook_url: https://github.com/re8ch/service-backend/blob/main/platform/observability/README.md
-        summary: Critical service metrics target is unreachable
-      expr: up{tier="critical"} == 0
-      for: 5m
-      labels:
-        alert_layer: prometheus
-        owner: platform-observability
-        policy_id: platform-default
-        service: metrics-ingestion
-        severity: critical
-        tier: critical
     - alert: Re8chNodeInventoryNotReady
       annotations:
         description: Node {{ $labels.node }} is NotReady, flapping, or Ready but unreachable.
@@ -7635,12 +7716,13 @@ spec:
         tier: critical
     - alert: Re8chNodeNetworkErrors
       annotations:
-        description: '{{ $labels.node }}/{{ $labels.device }} exceeds one error per
-          second.'
+        description: '{{ $labels.node }}/{{ $labels.interface }} exceeds one error
+          per second.'
         runbook_url: https://github.com/re8ch/service-backend/blob/main/runbooks/platform-history/network-routing-cost-observability-2026-08-02.md
         summary: Node interface reports sustained errors
-      expr: sum by (node, device) (rate(node_network_receive_errs_total[5m]) + rate(node_network_transmit_errs_total[5m]))
-        > 1
+      expr: "sum by (node, interface) (\n  rate(container_network_receive_errors_total{id=\"\
+        /\",interface=~\"(eth|en|bond).*\"}[5m])\n  + rate(container_network_transmit_errors_total{id=\"\
+        /\",interface=~\"(eth|en|bond).*\"}[5m])\n) > 1"
       for: 10m
       labels:
         alert_layer: prometheus
@@ -7721,23 +7803,6 @@ spec:
   - interval: 30s
     name: re8ch.stateless.alerts
     rules:
-    - alert: Re8chApplicationHealthFailed
-      annotations:
-        description: '{{ $labels.namespace }}/{{ $labels.service }} reports {{ $labels.dependency
-          }} unhealthy.'
-        runbook_url: https://github.com/re8ch/service-backend/blob/main/runbooks/observability/application-observability-contract.md
-        summary: Application reports a failed dependency
-      expr: min by (namespace, service, owner, tier, dependency) (re8ch_service_health)
-        < 1
-      for: 3m
-      labels:
-        alert_layer: prometheus
-        owner: platform-products
-        policy_id: platform-default
-        service: application-health
-        severity: critical
-        signal_domain: stateless
-        tier: high
     - alert: Re8chApplicationHighErrorRatio
       annotations:
         description: '{{ $labels.namespace }}/{{ $labels.service }} ({{ $labels.component
@@ -7762,39 +7827,22 @@ spec:
         tier: high
     - alert: Re8chApplicationHighLatency
       annotations:
-        description: '{{ $labels.namespace }}/{{ $labels.service }} p95 latency is
-          {{ $value }} seconds.'
+        description: Half of the requests to {{ $labels.namespace }}/{{ $labels.service
+          }} ({{ $labels.component }}) take longer than {{ $value }} seconds.
         runbook_url: https://github.com/re8ch/service-backend/blob/main/runbooks/observability/application-observability-contract.md
-        summary: Application p95 latency exceeds one second
-      expr: histogram_quantile(0.95, sum by (cluster, namespace, service, app, owner,
-        tier, le) (rate(re8ch_http_server_request_duration_seconds_bucket[5m]))) >
-        1
+        summary: Median request latency exceeds five seconds
+      expr: "histogram_quantile(0.5, sum by (cluster, namespace, service, component,\
+        \ le) (\n  increase(re8ch_toolchain_http_request_duration_seconds_bucket{service!=\"\
+        tenant-api\"}[15m])\n)) > 5\nand on (cluster, namespace, service, component)\
+        \ sum by (cluster, namespace, service, component) (\n  increase(re8ch_toolchain_http_request_duration_seconds_count{service!=\"\
+        tenant-api\"}[15m])\n) >= 20"
       for: 10m
       labels:
         alert_layer: prometheus
         owner: platform-products
         policy_id: platform-default
-        service: application-http
         severity: warning
         signal_domain: stateless
-        tier: high
-    - alert: Re8chApplicationSaturated
-      annotations:
-        description: '{{ $labels.namespace }}/{{ $labels.service }} resource {{ $labels.resource
-          }} is saturated.'
-        runbook_url: https://github.com/re8ch/service-backend/blob/main/runbooks/observability/application-observability-contract.md
-        summary: Application reports saturation above 90 percent
-      expr: max by (cluster, namespace, service, app, owner, tier, resource) (max_over_time(re8ch_service_saturation_ratio[5m]))
-        > 0.90
-      for: 15m
-      labels:
-        alert_layer: prometheus
-        owner: platform-products
-        policy_id: platform-default
-        service: application-capacity
-        severity: warning
-        signal_domain: stateless
-        tier: high
   - interval: 1m
     name: re8ch.siren.alerts
     rules:
@@ -8001,7 +8049,7 @@ spec:
           for 15 minutes; alerts reading its metrics are silent.'
         runbook_url: https://github.com/siren-observer/observability-gitops/blob/main/verification/README.md
         summary: Scrape target is unreachable
-      expr: "up{tier!=\"critical\"} == 0\nunless on (node) (\n  max by (node) (avg_over_time(kube_node_status_condition{condition=\"\
+      expr: "up == 0\nunless on (node) (\n  max by (node) (avg_over_time(kube_node_status_condition{condition=\"\
         Ready\",status=\"true\"}[15m])) < 0.8\n  or (\n    max by (node) (avg_over_time(up{job=\"\
         observability-system/kubelet\",node!=\"\"}[15m])) < 0.5\n    and on () (\n\
         \      count(max by (node) (avg_over_time(up{job=\"observability-system/kubelet\"\

@@ -90,6 +90,22 @@ def test_recordings_read_from_the_wrong_store(tmp_path):
     assert ("chained-record-unreadable", "record:job:req:ratio") in checks
 
 
+def test_alert_state_is_readable_from_the_derived_store(tmp_path):
+    """vmalert writes ALERTS next to the recordings; other raw series are not there."""
+    def configmap(name, value):
+        return {"apiVersion": "v1", "kind": "ConfigMap", "metadata": {"name": name}, "data": {name: value}}
+    ds = configmap("datasources.yaml", yaml.safe_dump({"datasources": [
+        {"uid": "raw", "url": "http://vmselect.ns.svc:8481/select/0/prometheus", "isDefault": True, "type": "prometheus"},
+        {"uid": "analytics", "url": "http://vmsingle-a.ns.svc:8429", "type": "prometheus"}]}))
+    dash = configmap("x.json", json.dumps({"panels": [
+        {"title": metric, "datasource": {"uid": "analytics"}, "targets": [{"expr": metric}]}
+        for metric in ("ALERTS", "req_total")]}))
+    rules = _vmrule({"record": "job:req:rate5m", "expr": "sum by (job) (rate(req_total[5m]))"})
+    m = _model_from([ds, dash, rules, _vmalert("http://vmsingle-a.ns.svc:8429")], tmp_path)
+    assert {f.where for f in lint.run(m) if f.check == "consumer-reads-raw-from-derived-store"} == {
+        "dashboard:x.json › req_total"}
+
+
 def test_window_and_unit_checks(tmp_path):
     rules = _vmrule({"record": "svc:req:rate5m", "expr": "sum(rate(req_total[1m]))"},
                     {"alert": "R", "expr": "sum(rate(err_total[5m])) / sum(rate(req_total[5m])) > 5"},

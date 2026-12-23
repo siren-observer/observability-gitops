@@ -8,12 +8,12 @@
   "onset_s": 600,
   "deadline_s": 600,
   "first_fire_s": {
-   "SirenServiceInventoryMissing": 0,
    "Re8chCiliumAgentMissing": 0,
-   "Re8chCiliumFleetDegraded": 0,
    "Re8chAlertingWatchdog": 0,
-   "SirenPigstyTargetMissing": 0,
+   "SirenServiceInventoryMissing": 0,
    "SirenNetworkTargetMissing": 0,
+   "SirenPigstyTargetMissing": 0,
+   "Re8chCiliumFleetDegraded": 0,
    "SirenSensingStalled": 300,
    "Re8chNodeInventoryNotReady": 480
   },
@@ -22,11 +22,11 @@
   "detected_proposed": true,
   "latency_proposed_s": 480,
   "collateral": [
-   "SirenServiceInventoryMissing",
    "Re8chCiliumAgentMissing",
-   "Re8chCiliumFleetDegraded",
-   "SirenPigstyTargetMissing",
+   "SirenServiceInventoryMissing",
    "SirenNetworkTargetMissing",
+   "SirenPigstyTargetMissing",
+   "Re8chCiliumFleetDegraded",
    "SirenSensingStalled"
   ],
   "forbidden_fired": [],
@@ -41,12 +41,12 @@
   "onset_s": 600,
   "deadline_s": 1800,
   "first_fire_s": {
-   "Re8chCiliumAgentMissing": 0,
    "SirenPigstyTargetMissing": 0,
    "SirenServiceInventoryMissing": 0,
-   "SirenNetworkTargetMissing": 0,
-   "Re8chAlertingWatchdog": 0,
    "Re8chCiliumFleetDegraded": 0,
+   "Re8chAlertingWatchdog": 0,
+   "SirenNetworkTargetMissing": 0,
+   "Re8chCiliumAgentMissing": 0,
    "SirenSensingStalled": 300,
    "Re8chNodeInventoryNotReady": 480
   },
@@ -55,11 +55,11 @@
   "detected_proposed": true,
   "latency_proposed_s": 480,
   "collateral": [
-   "Re8chCiliumAgentMissing",
    "SirenPigstyTargetMissing",
    "SirenServiceInventoryMissing",
-   "SirenNetworkTargetMissing",
    "Re8chCiliumFleetDegraded",
+   "SirenNetworkTargetMissing",
+   "Re8chCiliumAgentMissing",
    "SirenSensingStalled"
   ],
   "forbidden_fired": [],
@@ -74,13 +74,13 @@
   "onset_s": 600,
   "deadline_s": 900,
   "first_fire_s": {
-   "Re8chCiliumAgentMissing": 0,
+   "SirenPigstyTargetMissing": 0,
+   "Re8chCiliumFleetDegraded": 0,
+   "Re8chHttpRequestCounterAbsent": 0,
    "SirenServiceInventoryMissing": 0,
    "SirenNetworkTargetMissing": 0,
-   "Re8chHttpRequestCounterAbsent": 0,
    "Re8chAlertingWatchdog": 0,
-   "Re8chCiliumFleetDegraded": 0,
-   "SirenPigstyTargetMissing": 0,
+   "Re8chCiliumAgentMissing": 0,
    "SirenSensingStalled": 300,
    "Re8chNodeConditionAbsent": 900
   },
@@ -89,12 +89,12 @@
   "detected_proposed": true,
   "latency_proposed_s": 900,
   "collateral": [
-   "Re8chCiliumAgentMissing",
+   "SirenPigstyTargetMissing",
+   "Re8chCiliumFleetDegraded",
+   "Re8chHttpRequestCounterAbsent",
    "SirenServiceInventoryMissing",
    "SirenNetworkTargetMissing",
-   "Re8chHttpRequestCounterAbsent",
-   "Re8chCiliumFleetDegraded",
-   "SirenPigstyTargetMissing",
+   "Re8chCiliumAgentMissing",
    "SirenSensingStalled"
   ],
   "forbidden_fired": [],
@@ -104,22 +104,22 @@
   "id": "critical-target-down",
   "title": "critical 级抓取目标不可达",
   "status": "covered",
-  "expect_alert": "Re8chCriticalMetricsTargetDown",
+  "expect_alert": "Re8chScrapeTargetDown",
   "proposed_alert": null,
   "onset_s": 300,
-  "deadline_s": 600,
+  "deadline_s": 1200,
   "first_fire_s": {
    "SirenPigstyTargetMissing": 0,
    "SirenNetworkTargetMissing": 0,
    "SirenServiceInventoryMissing": 0,
    "Re8chAlertingWatchdog": 0,
-   "Re8chCriticalMetricsTargetDown": 360,
-   "SirenSensingStalled": 600
+   "SirenSensingStalled": 600,
+   "Re8chScrapeTargetDown": 960
   },
   "detected_current": true,
-  "latency_current_s": 360,
+  "latency_current_s": 960,
   "detected_proposed": true,
-  "latency_proposed_s": 360,
+  "latency_proposed_s": 960,
   "collateral": [
    "SirenPigstyTargetMissing",
    "SirenNetworkTargetMissing",
@@ -138,10 +138,10 @@
   "onset_s": 300,
   "deadline_s": 1200,
   "first_fire_s": {
-   "SirenServiceInventoryMissing": 0,
-   "Re8chAlertingWatchdog": 0,
-   "SirenPigstyTargetMissing": 0,
    "SirenNetworkTargetMissing": 0,
+   "SirenPigstyTargetMissing": 0,
+   "Re8chAlertingWatchdog": 0,
+   "SirenServiceInventoryMissing": 0,
    "SirenSensingStalled": 600,
    "Re8chScrapeTargetDown": 960
   },
@@ -150,9 +150,9 @@
   "detected_proposed": true,
   "latency_proposed_s": 960,
   "collateral": [
-   "SirenServiceInventoryMissing",
-   "SirenPigstyTargetMissing",
    "SirenNetworkTargetMissing",
+   "SirenPigstyTargetMissing",
+   "SirenServiceInventoryMissing",
    "SirenSensingStalled"
   ],
   "forbidden_fired": [],
@@ -167,11 +167,11 @@
   "onset_s": 4200,
   "deadline_s": 1800,
   "first_fire_s": {
-   "SirenNetworkTargetMissing": 0,
    "SirenServiceInventoryMissing": 0,
-   "Re8chAlertingWatchdog": 0,
-   "SirenSensingStalled": 0,
    "SirenPigstyTargetMissing": 0,
+   "SirenNetworkTargetMissing": 0,
+   "SirenSensingStalled": 0,
+   "Re8chAlertingWatchdog": 0,
    "Re8chScrapeJobVanished": 900
   },
   "detected_current": true,
@@ -179,10 +179,10 @@
   "detected_proposed": true,
   "latency_proposed_s": 900,
   "collateral": [
-   "SirenNetworkTargetMissing",
    "SirenServiceInventoryMissing",
-   "SirenSensingStalled",
-   "SirenPigstyTargetMissing"
+   "SirenPigstyTargetMissing",
+   "SirenNetworkTargetMissing",
+   "SirenSensingStalled"
   ],
   "forbidden_fired": [],
   "verdict": "ok"
@@ -196,11 +196,11 @@
   "onset_s": 300,
   "deadline_s": 2400,
   "first_fire_s": {
-   "SirenPigstyTargetMissing": 0,
-   "SirenServiceInventoryMissing": 0,
-   "Re8chAlertingWatchdog": 0,
    "SirenNetworkTargetMissing": 0,
    "Re8chCiliumFleetDegraded": 0,
+   "Re8chAlertingWatchdog": 0,
+   "SirenServiceInventoryMissing": 0,
+   "SirenPigstyTargetMissing": 0,
    "Re8chCiliumAgentMissing": 300,
    "SirenSensingStalled": 600,
    "Re8chReadyNodeFilesystemLow": 1860
@@ -210,10 +210,10 @@
   "detected_proposed": true,
   "latency_proposed_s": 1860,
   "collateral": [
-   "SirenPigstyTargetMissing",
-   "SirenServiceInventoryMissing",
    "SirenNetworkTargetMissing",
    "Re8chCiliumFleetDegraded",
+   "SirenServiceInventoryMissing",
+   "SirenPigstyTargetMissing",
    "Re8chCiliumAgentMissing",
    "SirenSensingStalled"
   ],
@@ -229,11 +229,11 @@
   "onset_s": 300,
   "deadline_s": 1200,
   "first_fire_s": {
-   "SirenServiceInventoryMissing": 0,
+   "Re8chAlertingWatchdog": 0,
    "SirenPigstyTargetMissing": 0,
+   "SirenServiceInventoryMissing": 0,
    "Re8chCiliumFleetDegraded": 0,
    "SirenNetworkTargetMissing": 0,
-   "Re8chAlertingWatchdog": 0,
    "SirenSensingStalled": 600,
    "Re8chNodeInventoryNotReady": 660,
    "SirenNotReadyNodeFilesystemCritical": 840
@@ -243,8 +243,8 @@
   "detected_proposed": true,
   "latency_proposed_s": 840,
   "collateral": [
-   "SirenServiceInventoryMissing",
    "SirenPigstyTargetMissing",
+   "SirenServiceInventoryMissing",
    "Re8chCiliumFleetDegraded",
    "SirenNetworkTargetMissing",
    "SirenSensingStalled",
@@ -262,10 +262,10 @@
   "onset_s": 300,
   "deadline_s": 1200,
   "first_fire_s": {
-   "SirenPigstyTargetMissing": 0,
-   "SirenServiceInventoryMissing": 0,
-   "Re8chAlertingWatchdog": 0,
    "SirenNetworkTargetMissing": 0,
+   "SirenServiceInventoryMissing": 0,
+   "SirenPigstyTargetMissing": 0,
+   "Re8chAlertingWatchdog": 0,
    "SirenSensingStalled": 600,
    "Re8chPVCNearlyFull": 960
   },
@@ -274,9 +274,9 @@
   "detected_proposed": true,
   "latency_proposed_s": 960,
   "collateral": [
-   "SirenPigstyTargetMissing",
-   "SirenServiceInventoryMissing",
    "SirenNetworkTargetMissing",
+   "SirenServiceInventoryMissing",
+   "SirenPigstyTargetMissing",
    "SirenSensingStalled"
   ],
   "forbidden_fired": [],
@@ -291,9 +291,9 @@
   "onset_s": 300,
   "deadline_s": 600,
   "first_fire_s": {
-   "SirenNetworkTargetMissing": 0,
    "Re8chAlertingWatchdog": 0,
    "SirenServiceInventoryMissing": 0,
+   "SirenNetworkTargetMissing": 0,
    "SirenPigstyTargetMissing": 0,
    "Re8chPostgreSQLExporterDown": 360,
    "SirenSensingStalled": 600
@@ -303,8 +303,8 @@
   "detected_proposed": true,
   "latency_proposed_s": 360,
   "collateral": [
-   "SirenNetworkTargetMissing",
    "SirenServiceInventoryMissing",
+   "SirenNetworkTargetMissing",
    "SirenPigstyTargetMissing",
    "SirenSensingStalled"
   ],
@@ -320,11 +320,11 @@
   "onset_s": 4200,
   "deadline_s": 900,
   "first_fire_s": {
-   "SirenPigstyTargetMissing": 0,
-   "SirenSensingStalled": 0,
    "SirenServiceInventoryMissing": 0,
    "Re8chAlertingWatchdog": 0,
    "SirenNetworkTargetMissing": 0,
+   "SirenPigstyTargetMissing": 0,
+   "SirenSensingStalled": 0,
    "SirenServiceDown": 660
   },
   "detected_current": true,
@@ -332,10 +332,10 @@
   "detected_proposed": true,
   "latency_proposed_s": 660,
   "collateral": [
-   "SirenPigstyTargetMissing",
-   "SirenSensingStalled",
    "SirenServiceInventoryMissing",
-   "SirenNetworkTargetMissing"
+   "SirenNetworkTargetMissing",
+   "SirenPigstyTargetMissing",
+   "SirenSensingStalled"
   ],
   "forbidden_fired": [],
   "verdict": "ok"
@@ -349,11 +349,11 @@
   "onset_s": 26400,
   "deadline_s": 900,
   "first_fire_s": {
-   "SirenServiceDown": 0,
+   "Re8chAlertingWatchdog": 0,
    "SirenNetworkTargetMissing": 0,
    "SirenPigstyTargetMissing": 0,
+   "SirenServiceDown": 0,
    "SirenServiceInventoryMissing": 0,
-   "Re8chAlertingWatchdog": 0,
    "SirenSensingStalled": 0
   },
   "detected_current": true,
@@ -378,10 +378,10 @@
   "onset_s": 4200,
   "deadline_s": 2400,
   "first_fire_s": {
+   "Re8chAlertingWatchdog": 0,
    "SirenPigstyTargetMissing": 0,
    "SirenServiceInventoryMissing": 0,
    "SirenSensingStalled": 0,
-   "Re8chAlertingWatchdog": 0,
    "SirenNetworkTargetMissing": 0,
    "SirenServiceRedundancyReduced": 1860
   },
@@ -407,13 +407,13 @@
   "onset_s": 4200,
   "deadline_s": 900,
   "first_fire_s": {
-   "Re8chCiliumAgentMissing": 0,
-   "SirenServiceInventoryMissing": 0,
-   "Re8chCiliumFleetDegraded": 0,
-   "SirenNetworkTargetMissing": 0,
-   "SirenSensingStalled": 0,
-   "SirenPigstyTargetMissing": 0,
    "Re8chAlertingWatchdog": 0,
+   "Re8chCiliumAgentMissing": 0,
+   "Re8chCiliumFleetDegraded": 0,
+   "SirenPigstyTargetMissing": 0,
+   "SirenServiceInventoryMissing": 0,
+   "SirenSensingStalled": 0,
+   "SirenNetworkTargetMissing": 0,
    "Re8chNodeInventoryNotReady": 540,
    "SirenServiceRedundancyReduced": 1860
   },
@@ -423,11 +423,11 @@
   "latency_proposed_s": 540,
   "collateral": [
    "Re8chCiliumAgentMissing",
-   "SirenServiceInventoryMissing",
    "Re8chCiliumFleetDegraded",
-   "SirenNetworkTargetMissing",
-   "SirenSensingStalled",
    "SirenPigstyTargetMissing",
+   "SirenServiceInventoryMissing",
+   "SirenSensingStalled",
+   "SirenNetworkTargetMissing",
    "SirenServiceRedundancyReduced"
   ],
   "forbidden_fired": [],
@@ -442,12 +442,12 @@
   "onset_s": 4200,
   "deadline_s": 900,
   "first_fire_s": {
+   "Re8chCiliumFleetDegraded": 0,
+   "SirenNetworkTargetMissing": 0,
    "SirenPigstyTargetMissing": 0,
    "SirenServiceInventoryMissing": 0,
-   "Re8chCiliumFleetDegraded": 0,
-   "Re8chCiliumAgentMissing": 0,
-   "SirenNetworkTargetMissing": 0,
    "Re8chAlertingWatchdog": 0,
+   "Re8chCiliumAgentMissing": 0,
    "SirenSensingStalled": 0,
    "Re8chNodeInventoryNotReady": 540,
    "SirenNodeTookServicesDown": 840
@@ -457,11 +457,11 @@
   "detected_proposed": true,
   "latency_proposed_s": 840,
   "collateral": [
+   "Re8chCiliumFleetDegraded",
+   "SirenNetworkTargetMissing",
    "SirenPigstyTargetMissing",
    "SirenServiceInventoryMissing",
-   "Re8chCiliumFleetDegraded",
    "Re8chCiliumAgentMissing",
-   "SirenNetworkTargetMissing",
    "SirenSensingStalled",
    "Re8chNodeInventoryNotReady"
   ],
@@ -477,14 +477,14 @@
   "onset_s": 4200,
   "deadline_s": 1500,
   "first_fire_s": {
+   "SirenPigstyTargetMissing": 0,
+   "SirenNetworkTargetMissing": 0,
+   "Re8chCiliumFleetDegraded": 0,
    "SirenSensingStalled": 0,
+   "SirenServiceInventoryMissing": 0,
+   "Re8chReadyNodeStorageTelemetryMissing": 0,
    "Re8chAlertingWatchdog": 0,
    "Re8chCiliumAgentMissing": 0,
-   "Re8chCiliumFleetDegraded": 0,
-   "SirenNetworkTargetMissing": 0,
-   "SirenServiceInventoryMissing": 0,
-   "SirenPigstyTargetMissing": 0,
-   "Re8chReadyNodeStorageTelemetryMissing": 0,
    "Re8chNodeInventoryNotReady": 540,
    "SirenNodeTookServicesDown": 840
   },
@@ -493,13 +493,13 @@
   "detected_proposed": true,
   "latency_proposed_s": 840,
   "collateral": [
-   "SirenSensingStalled",
-   "Re8chCiliumAgentMissing",
-   "Re8chCiliumFleetDegraded",
-   "SirenNetworkTargetMissing",
-   "SirenServiceInventoryMissing",
    "SirenPigstyTargetMissing",
+   "SirenNetworkTargetMissing",
+   "Re8chCiliumFleetDegraded",
+   "SirenSensingStalled",
+   "SirenServiceInventoryMissing",
    "Re8chReadyNodeStorageTelemetryMissing",
+   "Re8chCiliumAgentMissing",
    "Re8chNodeInventoryNotReady"
   ],
   "forbidden_fired": [],
@@ -514,14 +514,14 @@
   "onset_s": 4200,
   "deadline_s": 1500,
   "first_fire_s": {
-   "Re8chReadyNodeStorageTelemetryMissing": 0,
-   "Re8chAlertingWatchdog": 0,
+   "SirenNetworkTargetMissing": 0,
    "SirenSensingStalled": 0,
+   "SirenServiceInventoryMissing": 0,
+   "SirenPigstyTargetMissing": 0,
+   "Re8chAlertingWatchdog": 0,
    "Re8chCiliumAgentMissing": 0,
    "Re8chCiliumFleetDegraded": 0,
-   "SirenServiceInventoryMissing": 0,
-   "SirenNetworkTargetMissing": 0,
-   "SirenPigstyTargetMissing": 0,
+   "Re8chReadyNodeStorageTelemetryMissing": 0,
    "Re8chNodeInventoryNotReady": 540,
    "SirenClusterOutputLow": 660,
    "SirenNodeTookServicesDown": 840
@@ -531,13 +531,13 @@
   "detected_proposed": true,
   "latency_proposed_s": 660,
   "collateral": [
-   "Re8chReadyNodeStorageTelemetryMissing",
+   "SirenNetworkTargetMissing",
    "SirenSensingStalled",
+   "SirenServiceInventoryMissing",
+   "SirenPigstyTargetMissing",
    "Re8chCiliumAgentMissing",
    "Re8chCiliumFleetDegraded",
-   "SirenServiceInventoryMissing",
-   "SirenNetworkTargetMissing",
-   "SirenPigstyTargetMissing",
+   "Re8chReadyNodeStorageTelemetryMissing",
    "Re8chNodeInventoryNotReady",
    "SirenNodeTookServicesDown"
   ],
@@ -553,13 +553,13 @@
   "onset_s": 4200,
   "deadline_s": 1500,
   "first_fire_s": {
-   "SirenServiceInventoryMissing": 0,
-   "Re8chCiliumAgentMissing": 0,
    "SirenNetworkTargetMissing": 0,
-   "Re8chAlertingWatchdog": 0,
-   "Re8chCiliumFleetDegraded": 0,
    "SirenPigstyTargetMissing": 0,
+   "SirenServiceInventoryMissing": 0,
+   "Re8chCiliumFleetDegraded": 0,
    "SirenSensingStalled": 0,
+   "Re8chAlertingWatchdog": 0,
+   "Re8chCiliumAgentMissing": 0,
    "Re8chNodeInventoryNotReady": 780,
    "SirenNodeTookServicesDown": 1080
   },
@@ -568,12 +568,12 @@
   "detected_proposed": true,
   "latency_proposed_s": 1080,
   "collateral": [
-   "SirenServiceInventoryMissing",
-   "Re8chCiliumAgentMissing",
    "SirenNetworkTargetMissing",
-   "Re8chCiliumFleetDegraded",
    "SirenPigstyTargetMissing",
+   "SirenServiceInventoryMissing",
+   "Re8chCiliumFleetDegraded",
    "SirenSensingStalled",
+   "Re8chCiliumAgentMissing",
    "Re8chNodeInventoryNotReady"
   ],
   "forbidden_fired": [],
@@ -588,13 +588,13 @@
   "onset_s": 4200,
   "deadline_s": 1500,
   "first_fire_s": {
+   "SirenServiceInventoryMissing": 0,
+   "Re8chCiliumAgentMissing": 0,
+   "SirenNetworkTargetMissing": 0,
+   "SirenPigstyTargetMissing": 0,
    "Re8chCiliumFleetDegraded": 0,
    "SirenSensingStalled": 0,
-   "SirenServiceInventoryMissing": 0,
-   "SirenPigstyTargetMissing": 0,
-   "Re8chCiliumAgentMissing": 0,
    "Re8chAlertingWatchdog": 0,
-   "SirenNetworkTargetMissing": 0,
    "Re8chScrapeTargetDown": 960
   },
   "detected_current": true,
@@ -602,12 +602,12 @@
   "detected_proposed": true,
   "latency_proposed_s": 960,
   "collateral": [
-   "Re8chCiliumFleetDegraded",
-   "SirenSensingStalled",
    "SirenServiceInventoryMissing",
-   "SirenPigstyTargetMissing",
    "Re8chCiliumAgentMissing",
-   "SirenNetworkTargetMissing"
+   "SirenNetworkTargetMissing",
+   "SirenPigstyTargetMissing",
+   "Re8chCiliumFleetDegraded",
+   "SirenSensingStalled"
   ],
   "forbidden_fired": [],
   "verdict": "ok"
@@ -621,11 +621,11 @@
   "onset_s": 4200,
   "deadline_s": 600,
   "first_fire_s": {
-   "Re8chAlertingWatchdog": 0,
    "SirenSensingStalled": 0,
-   "SirenServiceInventoryMissing": 0,
-   "SirenNetworkTargetMissing": 0,
    "SirenPigstyTargetMissing": 0,
+   "SirenNetworkTargetMissing": 0,
+   "SirenServiceInventoryMissing": 0,
+   "Re8chAlertingWatchdog": 0,
    "SirenServicesDownTogether": 360
   },
   "detected_current": true,
@@ -634,9 +634,9 @@
   "latency_proposed_s": 360,
   "collateral": [
    "SirenSensingStalled",
-   "SirenServiceInventoryMissing",
+   "SirenPigstyTargetMissing",
    "SirenNetworkTargetMissing",
-   "SirenPigstyTargetMissing"
+   "SirenServiceInventoryMissing"
   ],
   "forbidden_fired": [],
   "verdict": "ok"
@@ -650,13 +650,13 @@
   "onset_s": 4200,
   "deadline_s": 900,
   "first_fire_s": {
-   "Re8chCiliumAgentMissing": 0,
-   "SirenPigstyTargetMissing": 0,
-   "SirenSensingStalled": 0,
+   "Re8chAlertingWatchdog": 0,
    "Re8chCiliumFleetDegraded": 0,
    "SirenNetworkTargetMissing": 0,
+   "Re8chCiliumAgentMissing": 0,
+   "SirenPigstyTargetMissing": 0,
    "SirenServiceInventoryMissing": 0,
-   "Re8chAlertingWatchdog": 0,
+   "SirenSensingStalled": 0,
    "SirenAgentFleetDegraded": 660
   },
   "detected_current": true,
@@ -664,12 +664,12 @@
   "detected_proposed": true,
   "latency_proposed_s": 660,
   "collateral": [
-   "Re8chCiliumAgentMissing",
-   "SirenPigstyTargetMissing",
-   "SirenSensingStalled",
    "Re8chCiliumFleetDegraded",
    "SirenNetworkTargetMissing",
-   "SirenServiceInventoryMissing"
+   "Re8chCiliumAgentMissing",
+   "SirenPigstyTargetMissing",
+   "SirenServiceInventoryMissing",
+   "SirenSensingStalled"
   ],
   "forbidden_fired": [],
   "verdict": "ok"
@@ -683,22 +683,22 @@
   "onset_s": 4200,
   "deadline_s": 3600,
   "first_fire_s": {
-   "SirenPigstyTargetMissing": 0,
-   "Re8chAlertingWatchdog": 0,
+   "SirenServicesIdle": 0,
    "SirenSensingStalled": 0,
-   "SirenServiceInventoryMissing": 0,
+   "Re8chAlertingWatchdog": 0,
    "SirenNetworkTargetMissing": 0,
-   "SirenServicesIdle": 0
+   "SirenPigstyTargetMissing": 0,
+   "SirenServiceInventoryMissing": 0
   },
   "detected_current": true,
   "latency_current_s": 0,
   "detected_proposed": true,
   "latency_proposed_s": 0,
   "collateral": [
-   "SirenPigstyTargetMissing",
    "SirenSensingStalled",
-   "SirenServiceInventoryMissing",
-   "SirenNetworkTargetMissing"
+   "SirenNetworkTargetMissing",
+   "SirenPigstyTargetMissing",
+   "SirenServiceInventoryMissing"
   ],
   "forbidden_fired": [],
   "verdict": "ok"
@@ -712,11 +712,11 @@
   "onset_s": 4200,
   "deadline_s": 1200,
   "first_fire_s": {
-   "Re8chAlertingWatchdog": 0,
-   "SirenSensingStalled": 0,
-   "SirenServiceInventoryMissing": 0,
    "SirenPigstyTargetMissing": 0,
+   "SirenSensingStalled": 0,
+   "Re8chAlertingWatchdog": 0,
    "SirenNetworkTargetMissing": 0,
+   "SirenServiceInventoryMissing": 0,
    "Re8chPVCPending": 660
   },
   "detected_current": true,
@@ -724,10 +724,10 @@
   "detected_proposed": true,
   "latency_proposed_s": 660,
   "collateral": [
-   "SirenSensingStalled",
-   "SirenServiceInventoryMissing",
    "SirenPigstyTargetMissing",
-   "SirenNetworkTargetMissing"
+   "SirenSensingStalled",
+   "SirenNetworkTargetMissing",
+   "SirenServiceInventoryMissing"
   ],
   "forbidden_fired": [],
   "verdict": "ok"
@@ -741,10 +741,10 @@
   "onset_s": 300,
   "deadline_s": 600,
   "first_fire_s": {
-   "SirenServiceInventoryMissing": 0,
-   "SirenPigstyTargetMissing": 0,
-   "Re8chAlertingWatchdog": 0,
    "SirenNetworkTargetMissing": 0,
+   "Re8chAlertingWatchdog": 0,
+   "SirenPigstyTargetMissing": 0,
+   "SirenServiceInventoryMissing": 0,
    "Re8chCephOSDDown": 360,
    "SirenSensingStalled": 600
   },
@@ -753,9 +753,9 @@
   "detected_proposed": true,
   "latency_proposed_s": 360,
   "collateral": [
-   "SirenServiceInventoryMissing",
-   "SirenPigstyTargetMissing",
    "SirenNetworkTargetMissing",
+   "SirenPigstyTargetMissing",
+   "SirenServiceInventoryMissing",
    "SirenSensingStalled"
   ],
   "forbidden_fired": [],
@@ -770,12 +770,12 @@
   "onset_s": 300,
   "deadline_s": 1200,
   "first_fire_s": {
-   "SirenPigstyTargetMissing": 0,
    "SirenNetworkTargetMissing": 0,
+   "SirenPigstyTargetMissing": 0,
    "SirenServiceInventoryMissing": 0,
    "Re8chAlertingWatchdog": 0,
-   "SirenSensingStalled": 600,
    "Re8chReadyNodeStorageTelemetryMissing": 600,
+   "SirenSensingStalled": 600,
    "Re8chCiliumAgentMissing": 660
   },
   "detected_current": true,
@@ -783,11 +783,11 @@
   "detected_proposed": true,
   "latency_proposed_s": 660,
   "collateral": [
-   "SirenPigstyTargetMissing",
    "SirenNetworkTargetMissing",
+   "SirenPigstyTargetMissing",
    "SirenServiceInventoryMissing",
-   "SirenSensingStalled",
-   "Re8chReadyNodeStorageTelemetryMissing"
+   "Re8chReadyNodeStorageTelemetryMissing",
+   "SirenSensingStalled"
   ],
   "forbidden_fired": [],
   "verdict": "ok"
@@ -801,13 +801,13 @@
   "onset_s": 300,
   "deadline_s": 600,
   "first_fire_s": {
-   "SirenNetworkTargetMissing": 0,
-   "SirenServiceInventoryMissing": 0,
    "SirenPigstyTargetMissing": 0,
+   "SirenServiceInventoryMissing": 0,
    "Re8chAlertingWatchdog": 0,
+   "SirenNetworkTargetMissing": 0,
    "Re8chCiliumFleetDegraded": 360,
-   "SirenSensingStalled": 600,
    "Re8chReadyNodeStorageTelemetryMissing": 600,
+   "SirenSensingStalled": 600,
    "Re8chCiliumAgentMissing": 660
   },
   "detected_current": true,
@@ -815,12 +815,70 @@
   "detected_proposed": true,
   "latency_proposed_s": 360,
   "collateral": [
-   "SirenNetworkTargetMissing",
-   "SirenServiceInventoryMissing",
    "SirenPigstyTargetMissing",
-   "SirenSensingStalled",
+   "SirenServiceInventoryMissing",
+   "SirenNetworkTargetMissing",
    "Re8chReadyNodeStorageTelemetryMissing",
+   "SirenSensingStalled",
    "Re8chCiliumAgentMissing"
+  ],
+  "forbidden_fired": [],
+  "verdict": "ok"
+ },
+ {
+  "id": "http-latency-high",
+  "title": "应用一半以上请求慢于 5 秒",
+  "status": "covered",
+  "expect_alert": "Re8chApplicationHighLatency",
+  "proposed_alert": null,
+  "onset_s": 1200,
+  "deadline_s": 1800,
+  "first_fire_s": {
+   "SirenServiceInventoryMissing": 0,
+   "Re8chAlertingWatchdog": 0,
+   "SirenNetworkTargetMissing": 0,
+   "SirenSensingStalled": 0,
+   "SirenPigstyTargetMissing": 0,
+   "Re8chApplicationHighLatency": 1080
+  },
+  "detected_current": true,
+  "latency_current_s": 1080,
+  "detected_proposed": true,
+  "latency_proposed_s": 1080,
+  "collateral": [
+   "SirenServiceInventoryMissing",
+   "SirenNetworkTargetMissing",
+   "SirenSensingStalled",
+   "SirenPigstyTargetMissing"
+  ],
+  "forbidden_fired": [],
+  "verdict": "ok"
+ },
+ {
+  "id": "node-nic-errors",
+  "title": "节点物理网卡持续报错，隧道接口的报错不算",
+  "status": "covered",
+  "expect_alert": "Re8chNodeNetworkErrors",
+  "proposed_alert": null,
+  "onset_s": 600,
+  "deadline_s": 1200,
+  "first_fire_s": {
+   "SirenServiceInventoryMissing": 0,
+   "Re8chAlertingWatchdog": 0,
+   "SirenNetworkTargetMissing": 0,
+   "SirenPigstyTargetMissing": 0,
+   "SirenSensingStalled": 300,
+   "Re8chNodeNetworkErrors": 780
+  },
+  "detected_current": true,
+  "latency_current_s": 780,
+  "detected_proposed": true,
+  "latency_proposed_s": 780,
+  "collateral": [
+   "SirenServiceInventoryMissing",
+   "SirenNetworkTargetMissing",
+   "SirenPigstyTargetMissing",
+   "SirenSensingStalled"
   ],
   "forbidden_fired": [],
   "verdict": "ok"
@@ -834,12 +892,12 @@
   "onset_s": 600,
   "deadline_s": 1200,
   "first_fire_s": {
-   "SirenServiceInventoryMissing": 0,
-   "Re8chAlertingWatchdog": 0,
    "SirenNetworkTargetMissing": 0,
    "SirenPigstyTargetMissing": 0,
-   "SirenSensingStalled": 300,
+   "SirenServiceInventoryMissing": 0,
+   "Re8chAlertingWatchdog": 0,
    "SirenErrorBudgetBurnFast": 300,
+   "SirenSensingStalled": 300,
    "Re8chApplicationHighErrorRatio": 1020
   },
   "detected_current": true,
@@ -847,11 +905,11 @@
   "detected_proposed": true,
   "latency_proposed_s": 1020,
   "collateral": [
-   "SirenServiceInventoryMissing",
    "SirenNetworkTargetMissing",
    "SirenPigstyTargetMissing",
-   "SirenSensingStalled",
-   "SirenErrorBudgetBurnFast"
+   "SirenServiceInventoryMissing",
+   "SirenErrorBudgetBurnFast",
+   "SirenSensingStalled"
   ],
   "forbidden_fired": [],
   "verdict": "ok"
@@ -865,11 +923,11 @@
   "onset_s": 22200,
   "deadline_s": 3600,
   "first_fire_s": {
-   "SirenNetworkTargetMissing": 0,
-   "SirenServiceInventoryMissing": 0,
    "Re8chAlertingWatchdog": 0,
+   "SirenNetworkTargetMissing": 0,
    "SirenSensingStalled": 0,
    "SirenPigstyTargetMissing": 0,
+   "SirenServiceInventoryMissing": 0,
    "SirenErrorBudgetBurnFast": 2820
   },
   "detected_current": true,
@@ -878,9 +936,9 @@
   "latency_proposed_s": 2820,
   "collateral": [
    "SirenNetworkTargetMissing",
-   "SirenServiceInventoryMissing",
    "SirenSensingStalled",
-   "SirenPigstyTargetMissing"
+   "SirenPigstyTargetMissing",
+   "SirenServiceInventoryMissing"
   ],
   "forbidden_fired": [],
   "verdict": "ok"
@@ -894,11 +952,11 @@
   "onset_s": 4200,
   "deadline_s": 3600,
   "first_fire_s": {
-   "SirenNetworkTargetMissing": 0,
    "SirenSensingStalled": 0,
+   "Re8chAlertingWatchdog": 0,
    "SirenPigstyTargetMissing": 0,
    "SirenServiceInventoryMissing": 0,
-   "Re8chAlertingWatchdog": 0,
+   "SirenNetworkTargetMissing": 0,
    "SirenErrorBudgetBurnFast": 300,
    "Re8chApplicationHighErrorRatio": 1080
   },
@@ -907,10 +965,10 @@
   "detected_proposed": true,
   "latency_proposed_s": 300,
   "collateral": [
-   "SirenNetworkTargetMissing",
    "SirenSensingStalled",
    "SirenPigstyTargetMissing",
    "SirenServiceInventoryMissing",
+   "SirenNetworkTargetMissing",
    "Re8chApplicationHighErrorRatio"
   ],
   "forbidden_fired": [],
@@ -925,10 +983,10 @@
   "onset_s": 600,
   "deadline_s": 1800,
   "first_fire_s": {
+   "SirenPigstyTargetMissing": 0,
    "SirenServiceInventoryMissing": 0,
    "Re8chAlertingWatchdog": 0,
    "SirenNetworkTargetMissing": 0,
-   "SirenPigstyTargetMissing": 0,
    "SirenSensingStalled": 300,
    "SirenErrorBudgetBurnFast": 540,
    "Re8chApplicationHighErrorRatio": 1260
@@ -938,9 +996,9 @@
   "detected_proposed": true,
   "latency_proposed_s": 1260,
   "collateral": [
+   "SirenPigstyTargetMissing",
    "SirenServiceInventoryMissing",
    "SirenNetworkTargetMissing",
-   "SirenPigstyTargetMissing",
    "SirenSensingStalled",
    "SirenErrorBudgetBurnFast"
   ],
@@ -957,10 +1015,10 @@
   "deadline_s": 2700,
   "first_fire_s": {
    "SirenNetworkTargetMissing": 0,
-   "Re8chNodeConditionAbsent": 0,
    "SirenPigstyTargetMissing": 0,
-   "SirenServiceInventoryMissing": 0,
    "Re8chAlertingWatchdog": 0,
+   "Re8chNodeConditionAbsent": 0,
+   "SirenServiceInventoryMissing": 0,
    "SirenSensingStalled": 300,
    "Re8chHttpRequestCounterAbsent": 2100
   },
@@ -970,8 +1028,8 @@
   "latency_proposed_s": 2100,
   "collateral": [
    "SirenNetworkTargetMissing",
-   "Re8chNodeConditionAbsent",
    "SirenPigstyTargetMissing",
+   "Re8chNodeConditionAbsent",
    "SirenServiceInventoryMissing",
    "SirenSensingStalled"
   ],
@@ -987,10 +1045,10 @@
   "onset_s": 300,
   "deadline_s": 300,
   "first_fire_s": {
+   "Re8chAlertingWatchdog": 0,
+   "SirenServiceInventoryMissing": 0,
    "SirenNetworkTargetMissing": 0,
    "SirenPigstyTargetMissing": 0,
-   "SirenServiceInventoryMissing": 0,
-   "Re8chAlertingWatchdog": 0,
    "Re8chAlertmanagerNotificationFailures": 240,
    "SirenSensingStalled": 600
   },
@@ -999,9 +1057,9 @@
   "detected_proposed": true,
   "latency_proposed_s": 240,
   "collateral": [
+   "SirenServiceInventoryMissing",
    "SirenNetworkTargetMissing",
    "SirenPigstyTargetMissing",
-   "SirenServiceInventoryMissing",
    "SirenSensingStalled"
   ],
   "forbidden_fired": [],
@@ -1045,10 +1103,10 @@
   "onset_s": 300,
   "deadline_s": 900,
   "first_fire_s": {
+   "SirenServiceInventoryMissing": 0,
    "Re8chAlertingWatchdog": 0,
    "SirenNetworkTargetMissing": 0,
    "SirenPigstyTargetMissing": 0,
-   "SirenServiceInventoryMissing": 0,
    "Re8chVmalertRuleEvaluationFailing": 420,
    "SirenSensingStalled": 600
   },
@@ -1057,9 +1115,9 @@
   "detected_proposed": true,
   "latency_proposed_s": 420,
   "collateral": [
+   "SirenServiceInventoryMissing",
    "SirenNetworkTargetMissing",
    "SirenPigstyTargetMissing",
-   "SirenServiceInventoryMissing",
    "SirenSensingStalled"
   ],
   "forbidden_fired": [],
@@ -1074,9 +1132,9 @@
   "onset_s": 300,
   "deadline_s": 1800,
   "first_fire_s": {
+   "SirenPigstyTargetMissing": 0,
    "SirenServiceInventoryMissing": 0,
    "SirenNetworkTargetMissing": 0,
-   "SirenPigstyTargetMissing": 0,
    "Re8chAlertingWatchdog": 0,
    "SirenSensingStalled": 600,
    "SirenTerminatedPodsAccumulating": 960
@@ -1086,9 +1144,9 @@
   "detected_proposed": true,
   "latency_proposed_s": 960,
   "collateral": [
+   "SirenPigstyTargetMissing",
    "SirenServiceInventoryMissing",
    "SirenNetworkTargetMissing",
-   "SirenPigstyTargetMissing",
    "SirenSensingStalled"
   ],
   "forbidden_fired": [],

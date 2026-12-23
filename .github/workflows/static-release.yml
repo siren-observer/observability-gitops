@@ -36,6 +36,10 @@ on:
         description: Apply only the signed VLAgent, VMAlert and cilium-agent VMPodScrape without accepting the domain
         type: boolean
         default: false
+      grafana_only:
+        description: Apply only the signed Grafana dashboards and alert provisioning without accepting the domain
+        type: boolean
+        default: false
       recording_only:
         description: Publish only the signed re8ch-observability VMRule without accepting the full bundle
         type: boolean
@@ -336,9 +340,10 @@ jobs:
           [[ '${{ inputs.recording_only }}' != true ]] || stage+=custom-resources
           [[ '${{ inputs.siren_only }}' != true ]] || stage+=siren
           [[ '${{ inputs.collection_only }}' != true ]] || stage+=collection
+          [[ '${{ inputs.grafana_only }}' != true ]] || stage+=grafana
           if [[ -n "$stage" ]]; then
             # Two selected partial releases concatenate to an unknown name and stop here.
-            [[ "$stage" == custom-resources || "$stage" == siren || "$stage" == collection ]]
+            [[ "$stage" == custom-resources || "$stage" == siren || "$stage" == collection || "$stage" == grafana ]]
             [[ "$RELEASE_ID" == observability-domain-observability-system && '${{ inputs.mode }}' == publish ]]
             # Only the collection stage may take over a reviewed legacy field.
             [[ "$stage" == collection || '${{ inputs.force_takeover }}' == false ]]
@@ -369,7 +374,7 @@ jobs:
             [.spec.groups[].rules[] | select(.record == "instance:node_cpu:ratio") | .expr] as $cpu |
             ($cpu | length == 1) and ($cpu[0] | contains("container_cpu_usage_seconds_total"))'
       - name: Observe runtime health (read-only)
-        if: always() && !inputs.recording_only && !inputs.siren_only && !inputs.collection_only
+        if: always() && !inputs.recording_only && !inputs.siren_only && !inputs.collection_only && !inputs.grafana_only
         run: python operations/releases/observe_runtime.py
       - name: Preserve independent observation
         if: always()
