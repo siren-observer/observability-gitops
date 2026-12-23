@@ -2117,7 +2117,7 @@ data:
     \ os\nimport random\nimport secrets\nimport statistics as st\nimport sys\nimport\
     \ threading\nimport time\nimport urllib.parse\nimport urllib.request\nfrom http.server\
     \ import BaseHTTPRequestHandler, ThreadingHTTPServer\n\nsys.path.append(os.path.dirname(os.path.abspath(__file__)))\n\
-    import siren_plugin  # noqa: E402 - ships beside this file\n\nVERSION = \"0.7.2\"\
+    import siren_plugin  # noqa: E402 - ships beside this file\n\nVERSION = \"0.7.3\"\
     \nSIREN_PUBLIC_HOST = \"siren.service.re8ch.com\"\nSIREN_WEBSITE = \"https://srn.observer/?view=live\"\
     \nDATASOURCES = {\n    \"raw\": os.environ.get(\"OPS_LENS_RAW_URL\",\n       \
     \                   \"http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus\"\
@@ -4434,57 +4434,79 @@ data:
     \ pick, now, \"analytics\", missing, \"firing instances\")\n        hist = self._alert_history(now,\
     \ missing)\n        observed = {t for s in hist for t, _ in s[\"points\"]}\n \
     \       fired = sorted({t for s in hist if s[\"labels\"].get(\"alertname\") ==\
-    \ alertname for t, _ in s[\"points\"]})\n        if not inst and not fired:\n\
-    \            if missing:\n                raise PluginError(\"could not read:\
-    \ \" + \", \".join(missing))\n            return {\"alertname\": alertname, \"\
-    state\": \"not firing now or in the last 7 days\", \"as_of\": iso(now)}\n    \
-    \    labels = [{k: v for k, v in l.items() if k not in (\"__name__\", \"alertname\"\
-    , \"alertstate\")} for l, _ in inst]\n        common = {k: v for k, v in (labels[0]\
-    \ if labels else {}).items() if all(l.get(k) == v for l in labels)}\n        out\
-    \ = {\"alertname\": alertname, \"as_of\": iso(now), \"state\": \"firing\" if inst\
-    \ else \"not firing now\",\n               \"instances\": len(labels), \"common_labels\"\
-    : common,\n               \"affected\": [{k: v for k, v in l.items() if k not\
-    \ in common} for l in labels[:MAX_INSTANCES]],\n               \"affected_truncated\"\
-    : len(labels) > MAX_INSTANCES,\n               \"hours_firing_7d\": len(fired),\
-    \ \"hours_observed_7d\": len(observed)}\n        if inst:\n            timers\
-    \ = [v for (n, _), v in self._timers(now, missing, '{alertname=\"%s\"}' % alertname).items()\
-    \ if n == alertname]\n            timer = max(timers) if timers else None\n  \
-    \          info = classify_alert(fired, observed, now, timer)\n            start\
-    \ = info.pop(\"_start\")\n            out.update(info)\n            if info[\"\
-    class\"] != \"chronic\":\n                exact = timer is not None and not info[\"\
-    timer_reset\"]\n                onset = now - timer if exact else start\n    \
-    \            rel = self._releases(onset - 6 * HOUR, onset, missing)\n        \
-    \        near = [r for r in rel if r[\"_t\"] >= onset - CHANGE_LOOKBACK]\n   \
-    \             out[\"onset\"] = {\"at\": iso(onset), \"precision\": \"rule timer\"\
-    \ if exact else \"hourly sample\",\n                                \"releases_30m_before\"\
-    : [{k: r[k] for k in (\"at\", \"deployment\")} for r in near],\n             \
-    \                   \"chance_of_a_release_anyway\": round(coincidence([r[\"_t\"\
-    ] for r in rel], onset - 5.5 * HOUR, onset), 2)}\n        out[\"_partial\"] =\
-    \ bool(missing)\n        out[\"could_not_observe\"] = missing + [\"StatefulSet\
-    \ and DaemonSet rollouts\"]\n        out[\"reading\"] = [NOT_CAUSE, \"If chance_of_a_release_anyway\
-    \ is above 0.2, a release before the onset is weak evidence on its own.\"]\n \
-    \       return out\n\n    def timeline(self, window, end=None):\n        now,\
-    \ missing = time.time() - SETTLE, []\n        try:\n            stop = now if\
-    \ end is None else min(now, self._parse_time(end, now))\n        except Exception:\
-    \               # noqa: BLE001\n            raise PluginError(\"end must be an\
-    \ ISO 8601 time\") from None\n        span, step = WINDOWS[window]\n        stop\
-    \ -= stop % step\n        start = stop - span\n        events, compressed, already,\
-    \ shaky = [], [], [], []\n        history = self._series(FIRING % \"\", start,\
-    \ stop, step, \"analytics\", missing, \"alert history\")\n        observed = {t\
-    \ for s in history for t, _ in s[\"points\"]}\n        if history and len(observed)\
-    \ < 0.95 * (span / step + 1):\n            missing.append(\"alert state for %d%%\
-    \ of the window\" % round(100 - 100 * len(observed) / (span / step + 1)))\n  \
-    \      for s in history:\n            name = s[\"labels\"].get(\"alertname\",\
-    \ \"?\")\n            fired = {t for t, _ in s[\"points\"]}\n            flips\
-    \ = transitions(fired, observed)\n            if observed and min(observed) in\
-    \ fired and \"Watchdog\" not in name:\n                already.append({\"alertname\"\
-    : name, \"severity\": s[\"labels\"].get(\"severity\"),\n                     \
-    \           \"still_firing_at_end\": max(observed) in fired})\n            if\
-    \ len(flips) > FLAPS:\n                compressed.append({\"alertname\": name,\
-    \ \"changes\": len(flips), \"first\": iso(flips[0][0]), \"last\": iso(flips[-1][0])})\n\
-    \                continue\n            events += [{\"_t\": t, \"kind\": \"alert_started\"\
-    \ if up else \"alert_stopped\", \"what\": name,\n                        \"severity\"\
-    : s[\"labels\"].get(\"severity\")} for t, up in flips]\n        releases = self._releases(start,\
+    \ alertname for t, _ in s[\"points\"]})\n        recent = [r for r in self._series(FIRING\
+    \ % pick, now - 6 * HOUR, now, 60, \"analytics\", missing, \"last 6 hours\") if\
+    \ r[\"points\"]]\n        minutes = sorted({t for r in recent for t, _ in r[\"\
+    points\"]})\n        ruled = {t for r in self._series(\"count(ALERTS)\", now -\
+    \ 6 * HOUR, now, 60, \"analytics\", missing, \"rule results\") for t, _ in r[\"\
+    points\"]}\n        flips = transitions(minutes, ruled)\n        flapping = len(flips)\
+    \ > FLAPS\n        if not inst and not fired and not minutes:\n            if\
+    \ missing:\n                raise PluginError(\"could not read: \" + \", \".join(missing))\n\
+    \            return {\"alertname\": alertname, \"state\": \"not firing now or\
+    \ in the last 7 days\", \"as_of\": iso(now)}\n        rows, seen = inst, \"now\"\
+    \n        if minutes and (flapping or not inst):  # between two bursts nothing\
+    \ fires, but the targets are known\n            rows, seen = self._at(\"topk(%d,\
+    \ count_over_time(ALERTS{alertstate=\\\"firing\\\"%s}[6h:1m]))\" % (MAX_INSTANCES\
+    \ + 1, pick),\n                                  now, \"analytics\", missing,\
+    \ \"instances in the last 6 hours\"), \"last 6 hours\"\n        labels = [{**{k:\
+    \ v for k, v in l.items() if k not in (\"__name__\", \"alertname\", \"alertstate\"\
+    )},\n                   **({\"minutes_firing\": int(v)} if seen != \"now\" else\
+    \ {})} for l, v in rows]\n        common = {k: v for k, v in (labels[0] if labels\
+    \ else {}).items() if all(l.get(k) == v for l in labels)}\n        out = {\"alertname\"\
+    : alertname, \"as_of\": iso(now),\n               \"state\": (\"flapping, firing\
+    \ at as_of\" if inst else \"flapping, between two bursts at as_of: not recovered\"\
+    ) if flapping\n               else \"firing\" if inst else \"not firing now\"\
+    ,\n               \"severity\": sorted({r[\"labels\"].get(\"severity\") or \"\
+    none\" for r in recent + hist\n                                   if r[\"labels\"\
+    ].get(\"alertname\") == alertname}),\n               \"instances\": len(inst),\
+    \ \"affected_seen\": seen, \"common_labels\": common,\n               \"affected\"\
+    : [{k: v for k, v in l.items() if k not in common} for l in labels[:MAX_INSTANCES]],\n\
+    \               \"affected_truncated\": len(labels) > MAX_INSTANCES,\n       \
+    \        \"hours_firing_7d\": len(fired), \"hours_observed_7d\": len(observed)}\n\
+    \        if minutes:\n            out[\"last_6h\"] = {\"changes\": len(flips),\
+    \ \"firing_share\": round(len(minutes) / max(1, len(ruled)), 2),\n           \
+    \                   \"last_seen_firing\": iso(minutes[-1])}\n        if inst:\n\
+    \            timers = [v for (n, _), v in self._timers(now, missing, '{alertname=\"\
+    %s\"}' % alertname).items() if n == alertname]\n            timer = max(timers)\
+    \ if timers else None\n            info = classify_alert(fired, observed, now,\
+    \ timer)\n            start = info.pop(\"_start\")\n            out.update(info)\n\
+    \            if info[\"class\"] != \"chronic\":\n                exact = timer\
+    \ is not None and not info[\"timer_reset\"]\n                onset = now - timer\
+    \ if exact else start\n                rel = self._releases(onset - 6 * HOUR,\
+    \ onset, missing)\n                near = [r for r in rel if r[\"_t\"] >= onset\
+    \ - CHANGE_LOOKBACK]\n                out[\"onset\"] = {\"at\": iso(onset), \"\
+    precision\": \"rule timer\" if exact else \"hourly sample\",\n               \
+    \                 \"releases_30m_before\": [{k: r[k] for k in (\"at\", \"deployment\"\
+    )} for r in near],\n                                \"chance_of_a_release_anyway\"\
+    : round(coincidence([r[\"_t\"] for r in rel], onset - 5.5 * HOUR, onset), 2)}\n\
+    \        out[\"_partial\"] = bool(missing)\n        out[\"could_not_observe\"\
+    ] = missing + [\"StatefulSet and DaemonSet rollouts\"]\n        out[\"reading\"\
+    ] = [NOT_CAUSE, \"instances counts what fires at as_of. affected covers the period\
+    \ in affected_seen, at most %d rows.\" % MAX_INSTANCES,\n                    \
+    \      \"If chance_of_a_release_anyway is above 0.2, a release before the onset\
+    \ is weak evidence on its own.\"]\n        return out\n\n    def timeline(self,\
+    \ window, end=None):\n        now, missing = time.time() - SETTLE, []\n      \
+    \  try:\n            stop = now if end is None else min(now, self._parse_time(end,\
+    \ now))\n        except Exception:               # noqa: BLE001\n            raise\
+    \ PluginError(\"end must be an ISO 8601 time\") from None\n        span, step\
+    \ = WINDOWS[window]\n        stop -= stop % step\n        start = stop - span\n\
+    \        events, compressed, already, shaky = [], [], [], []\n        history\
+    \ = self._series(FIRING % \"\", start, stop, step, \"analytics\", missing, \"\
+    alert history\")\n        observed = {t for s in history for t, _ in s[\"points\"\
+    ]}\n        if history and len(observed) < 0.95 * (span / step + 1):\n       \
+    \     missing.append(\"alert state for %d%% of the window\" % round(100 - 100\
+    \ * len(observed) / (span / step + 1)))\n        for s in history:\n         \
+    \   name = s[\"labels\"].get(\"alertname\", \"?\")\n            fired = {t for\
+    \ t, _ in s[\"points\"]}\n            flips = transitions(fired, observed)\n \
+    \           if observed and min(observed) in fired and \"Watchdog\" not in name:\n\
+    \                already.append({\"alertname\": name, \"severity\": s[\"labels\"\
+    ].get(\"severity\"),\n                                \"still_firing_at_end\"\
+    : max(observed) in fired})\n            if len(flips) > FLAPS:\n             \
+    \   compressed.append({\"alertname\": name, \"changes\": len(flips), \"first\"\
+    : iso(flips[0][0]), \"last\": iso(flips[-1][0])})\n                continue\n\
+    \            events += [{\"_t\": t, \"kind\": \"alert_started\" if up else \"\
+    alert_stopped\", \"what\": name,\n                        \"severity\": s[\"labels\"\
+    ].get(\"severity\")} for t, up in flips]\n        releases = self._releases(start,\
     \ stop, missing)\n        events += [{\"_t\": r[\"_t\"], \"kind\": \"release\"\
     , \"what\": r[\"deployment\"]} for r in releases]\n        for s in self._series(NODE_READY,\
     \ start, stop, step, \"raw\", missing, \"node readiness\"):\n            node,\

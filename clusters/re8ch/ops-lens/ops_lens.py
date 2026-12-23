@@ -40,7 +40,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import siren_plugin  # noqa: E402 - ships beside this file
 
-VERSION = "0.7.2"
+VERSION = "0.7.3"
 SIREN_PUBLIC_HOST = "siren.service.re8ch.com"
 SIREN_WEBSITE = "https://srn.observer/?view=live"
 DATASOURCES = {

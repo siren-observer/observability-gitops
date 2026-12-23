@@ -468,17 +468,34 @@ class Plugin:
         hist = self._alert_history(now, missing)
         observed = {t for s in hist for t, _ in s["points"]}
         fired = sorted({t for s in hist if s["labels"].get("alertname") == alertname for t, _ in s["points"]})
-        if not inst and not fired:
+        recent = [r for r in self._series(FIRING % pick, now - 6 * HOUR, now, 60, "analytics", missing, "last 6 hours") if r["points"]]
+        minutes = sorted({t for r in recent for t, _ in r["points"]})
+        ruled = {t for r in self._series("count(ALERTS)", now - 6 * HOUR, now, 60, "analytics", missing, "rule results") for t, _ in r["points"]}
+        flips = transitions(minutes, ruled)
+        flapping = len(flips) > FLAPS
+        if not inst and not fired and not minutes:
             if missing:
                 raise PluginError("could not read: " + ", ".join(missing))
             return {"alertname": alertname, "state": "not firing now or in the last 7 days", "as_of": iso(now)}
-        labels = [{k: v for k, v in l.items() if k not in ("__name__", "alertname", "alertstate")} for l, _ in inst]
+        rows, seen = inst, "now"
+        if minutes and (flapping or not inst):  # between two bursts nothing fires, but the targets are known
+            rows, seen = self._at("topk(%d, count_over_time(ALERTS{alertstate=\"firing\"%s}[6h:1m]))" % (MAX_INSTANCES + 1, pick),
+                                  now, "analytics", missing, "instances in the last 6 hours"), "last 6 hours"
+        labels = [{**{k: v for k, v in l.items() if k not in ("__name__", "alertname", "alertstate")},
+                   **({"minutes_firing": int(v)} if seen != "now" else {})} for l, v in rows]
         common = {k: v for k, v in (labels[0] if labels else {}).items() if all(l.get(k) == v for l in labels)}
-        out = {"alertname": alertname, "as_of": iso(now), "state": "firing" if inst else "not firing now",
-               "instances": len(labels), "common_labels": common,
+        out = {"alertname": alertname, "as_of": iso(now),
+               "state": ("flapping, firing at as_of" if inst else "flapping, between two bursts at as_of: not recovered") if flapping
+               else "firing" if inst else "not firing now",
+               "severity": sorted({r["labels"].get("severity") or "none" for r in recent + hist
+                                   if r["labels"].get("alertname") == alertname}),
+               "instances": len(inst), "affected_seen": seen, "common_labels": common,
                "affected": [{k: v for k, v in l.items() if k not in common} for l in labels[:MAX_INSTANCES]],
                "affected_truncated": len(labels) > MAX_INSTANCES,
                "hours_firing_7d": len(fired), "hours_observed_7d": len(observed)}
+        if minutes:
+            out["last_6h"] = {"changes": len(flips), "firing_share": round(len(minutes) / max(1, len(ruled)), 2),
+                              "last_seen_firing": iso(minutes[-1])}
         if inst:
             timers = [v for (n, _), v in self._timers(now, missing, '{alertname="%s"}' % alertname).items() if n == alertname]
             timer = max(timers) if timers else None
@@ -495,7 +512,8 @@ class Plugin:
                                 "chance_of_a_release_anyway": round(coincidence([r["_t"] for r in rel], onset - 5.5 * HOUR, onset), 2)}
         out["_partial"] = bool(missing)
         out["could_not_observe"] = missing + ["StatefulSet and DaemonSet rollouts"]
-        out["reading"] = [NOT_CAUSE, "If chance_of_a_release_anyway is above 0.2, a release before the onset is weak evidence on its own."]
+        out["reading"] = [NOT_CAUSE, "instances counts what fires at as_of. affected covers the period in affected_seen, at most %d rows." % MAX_INSTANCES,
+                          "If chance_of_a_release_anyway is above 0.2, a release before the onset is weak evidence on its own."]
         return out
 
     def timeline(self, window, end=None):
