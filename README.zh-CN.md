@@ -12,9 +12,9 @@
 [Penrose 调度发布](https://github.com/siren-observer/penrose/actions/workflows/scheduling.yml?query=branch%3Amain) 需要私有仓库访问权限。
 <!-- gitops-status:end -->
 
-Siren 是一个独立的可观测产品：基于原生 Grafana、遥测、IncidentRelay 和 Secretary 组件构建关联与通知证据。Re8ch 和 Atlantic 是客户。产品契约与发布保持与客户无关；本仓库存放经过评审的集成与交付声明，组件实现仍归各自产品所有。
+Siren 是一个独立的可观测产品，正在基于原生 Grafana、遥测、IncidentRelay 和 Secretary 组件建设完整平台。Re8ch 和 Atlantic 是客户。产品契约与发布保持与客户无关；本仓库存放经过评审的集成与交付声明，组件实现仍归各自产品所有。
 
-Siren 专注于[关联与通知证据](docs/siren-product-boundary.md)。IncidentRelay 和 Secretary 是 Siren 的组件。通过[数据访问契约](docs/native-data-access.md)复用组件原生的 CLI、MCP 和 API 接口；Siren 不需要单独的总括 CLI。
+[产品边界](docs/siren-product-boundary.md)覆盖从第一声告警到确认结束的全过程。Secretary 是 Siren 的组件；Grafana 和 IncidentRelay 是第三方上游。通过[数据访问契约](docs/native-data-access.md)复用组件原生的 CLI、MCP 和 API 接口；Siren 不需要单独的总括 CLI。
 
 ## 客户
 
