@@ -6,7 +6,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE = (
     "registry.re8ch.com/image/re8ch-harbor-supply-chain@sha256:"
-    "afe3a1748083faa0e6bc04f4115e2c90991ca78ed697eea011cd1a79d4f9485a"
+    "0c7795d9c8ac6ef6ea9a2b73babcf0f235cee2be3d0ccf9dbf2b8be89becb8a1"
 )
 REVOKE_URL = (
     "http://re8ch-catalog-runtime.tenant-infrastructure.svc.cluster.local:19448"
@@ -67,6 +67,23 @@ def test_source_and_generated_release_use_reviewed_worker_and_egress():
         assert {m["mountPath"] for m in worker["volumeMounts"]
                 if m["name"] == "tmp" and not m.get("readOnly")} == {"/tmp", "/var/tmp"}
         assert "api-access" in volumes
+        assert env["WORKLOAD_INPUT_STORAGE_URL"] == (
+            "https://workload-inputs-reader.service.re8ch.com/v1/workload-inputs/read"
+        )
+        decision = "https://auth.re8ch.com/auth/v1/workload-input-decision"
+        assert env["WORKLOAD_INPUT_DECISION_URL"] == decision
+        assert worker_mounts["build-input-identity"] == {
+            "name": "build-input-identity", "mountPath": "/var/run/secrets/workload-inputs", "readOnly": True,
+        }
+        assert all(m["name"] != "build-input-identity" for m in buildkit["volumeMounts"])
+        assert volumes["build-input-identity"]["projected"] == {
+            "defaultMode": 288,
+            "sources": [
+                {"serviceAccountToken": {"path": "token", "expirationSeconds": 600, "audience": decision}},
+                {"configMap": {"name": "workload-input-storage-trust", "optional": True,
+                               "items": [{"key": "ca.crt", "path": "storage-ca.crt"}]}},
+            ],
+        }
         assert volumes["source-cleanup-identity"] == {
             "name": "source-cleanup-identity",
             "projected": {
