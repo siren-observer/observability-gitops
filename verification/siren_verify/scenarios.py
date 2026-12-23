@@ -1,7 +1,7 @@
 """Intent tests for the production rules, executed by the real rule engines.
 
 Each scenario states what an operator *means* by a rule ("when the cilium
-agent is gone from a node, Re8chCiliumAgentMissing fires for that node"),
+agent is gone from a Ready node, Re8chCiliumAgentMissing fires for that node"),
 feeds synthetic series that realise exactly that situation, and asks
 ``vmalert-tool unittest`` (VictoriaMetrics) and ``promtool test rules``
 (Prometheus) whether the rule, as committed, honours the intent.
@@ -55,33 +55,50 @@ def rule_groups(m: Model, sources: list[Path]) -> list[dict]:
 def scenarios() -> list[Scenario]:
     ready = lambda node: {"series": f'kube_node_status_condition{{condition="Ready",status="true",node="{node}"}}',
                           "values": "1x80"}
+    cilium = lambda node, values: [
+        {"series": 'kube_pod_info{exported_namespace="kube-system",created_by_kind="DaemonSet",'
+                   f'created_by_name="cilium",exported_pod="cilium-{node}",node="{node}"}}', "values": "1x80"},
+        {"series": 'kube_pod_status_ready{exported_namespace="kube-system",condition="true",'
+                   f'exported_pod="cilium-{node}"}}', "values": values}]
     return [
         Scenario(
-            "cilium-agent-gone-everywhere",
-            "When no cilium agent is up on a Ready node, Re8chCiliumAgentMissing fires for that node.",
-            [{"series": 'up{service="cilium-agent",node="n1"}', "values": "1x10 _x70"}, ready("n1")],
-            "30m",
-            alert={"group": "re8ch.network.alerts", "alertname": "Re8chCiliumAgentMissing",
-                   "exp": [{"node": "n1", "severity": "?"}]},
-            fix={"group": "re8ch.network.alerts", "rule": {
-                "alert": "Re8chCiliumAgentMissing",
-                "expr": 'max by (node) (kube_node_status_condition{condition="Ready",status="true"} == 1) '
-                        'unless on (node) (up{service="cilium-agent"} == 1)',
-                "for": "5m"}},
-        ),
-        Scenario(
             "cilium-agent-gone-on-one-node",
-            "An agent missing on n2 alerts for n2 even while n1 is healthy.",
-            [{"series": 'up{service="cilium-agent",node="n1"}', "values": "1x80"},
-             {"series": 'up{service="cilium-agent",node="n2"}', "values": "1x10 _x70"}, ready("n1"), ready("n2")],
+            "An agent missing on Ready node n2 warns for n2 even while n1 is healthy.",
+            [ready("n1"), ready("n2"), *cilium("n1", "1x80"), *cilium("n2", "1x10 0x70")],
             "30m",
             alert={"group": "re8ch.network.alerts", "alertname": "Re8chCiliumAgentMissing",
                    "exp": [{"node": "n2", "severity": "?"}]},
-            fix={"group": "re8ch.network.alerts", "rule": {
-                "alert": "Re8chCiliumAgentMissing",
-                "expr": 'max by (node) (kube_node_status_condition{condition="Ready",status="true"} == 1) '
-                        'unless on (node) (up{service="cilium-agent"} == 1)',
-                "for": "5m"}},
+        ),
+        Scenario(
+            "cilium-agent-lost-with-its-node",
+            "When n2 itself is NotReady, its lost agent does not alert; the node alert owns it.",
+            [ready("n1"), {**ready("n2"), "values": "1x10 0x70"},
+             *cilium("n1", "1x80"), *cilium("n2", "1x10 0x70")],
+            "30m",
+            alert={"group": "re8ch.network.alerts", "alertname": "Re8chCiliumAgentMissing", "exp": []},
+        ),
+        Scenario(
+            "cilium-agent-lost-on-flapping-node",
+            "A node that keeps dropping out owns its fault; its agent does not alert between drops.",
+            [ready("n1"), {**ready("n2"), "values": "1x10 0x4 1x24 0x4 1x40"},
+             *cilium("n1", "1x80"), *cilium("n2", "1x10 0x70")],
+            "20m",
+            alert={"group": "re8ch.network.alerts", "alertname": "Re8chCiliumAgentMissing", "exp": []},
+        ),
+        Scenario(
+            "cilium-inventory-gap-is-not-an-outage",
+            "When kube-state-metrics stops reporting, unknown agents are not reported as lost.",
+            [{**ready("n1"), "values": "1x10 _x70"}, *cilium("n1", "1x10 _x70")],
+            "28m",
+            alert={"group": "re8ch.network.alerts", "alertname": "Re8chCiliumAgentMissing", "exp": []},
+        ),
+        Scenario(
+            "cilium-one-of-three-is-tolerated",
+            "One lost agent out of three Ready nodes is not a fleet outage.",
+            [ready("n1"), ready("n2"), ready("n3"),
+             *cilium("n1", "1x80"), *cilium("n2", "1x10 0x70"), *cilium("n3", "1x80")],
+            "30m",
+            alert={"group": "re8ch.network.alerts", "alertname": "Re8chCiliumFleetDegraded", "exp": []},
         ),
         Scenario(
             "ksm-namespace-collision",
