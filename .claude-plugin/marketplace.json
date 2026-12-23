@@ -1,0 +1,12 @@
+{
+  "name": "siren-observer",
+  "owner": { "name": "Siren Observer", "url": "https://srn.observer" },
+  "metadata": { "description": "Siren Observer plugins for AI assistants" },
+  "plugins": [
+    {
+      "name": "siren-observer",
+      "source": "./plugins/siren-observer",
+      "description": "On-call triage with graded evidence: what is new, what changed around it, and which associations survive testing."
+    }
+  ]
+}

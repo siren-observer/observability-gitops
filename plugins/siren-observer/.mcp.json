@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "siren": {
+      "type": "http",
+      "url": "https://siren.service.re8ch.com/plugin/mcp"
+    }
+  }
+}

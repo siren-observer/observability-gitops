@@ -1,0 +1,10 @@
+{
+  "name": "siren-observer",
+  "displayName": "Siren Observer",
+  "version": "0.1.0",
+  "description": "On-call triage with graded evidence: what is new, what changed around it, and which associations survive testing. Read-only.",
+  "author": { "name": "Siren Observer", "url": "https://srn.observer" },
+  "homepage": "https://srn.observer",
+  "repository": "https://github.com/siren-observer/observability-gitops",
+  "keywords": ["observability", "on-call", "alerts", "incident"]
+}
