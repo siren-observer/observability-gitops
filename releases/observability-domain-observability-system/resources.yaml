@@ -5307,23 +5307,25 @@ data:
     : {\n        \"type\": \"prometheus\",\n        \"uid\": \"re8ch-analytics\"\n\
     \      },\n      \"gridPos\": {\n        \"x\": 12,\n        \"y\": 0,\n     \
     \   \"w\": 12,\n        \"h\": 4\n      },\n      \"fieldConfig\": {\n       \
-    \ \"defaults\": {\n          \"noValue\": \"None\"\n        },\n        \"overrides\"\
-    : []\n      },\n      \"targets\": [\n        {\n          \"refId\": \"A\",\n\
-    \          \"datasource\": {\n            \"type\": \"prometheus\",\n        \
-    \    \"uid\": \"re8ch-analytics\"\n          },\n          \"expr\": \"ALERTS{alertname=\\\
-    \"SirenNodeTookServicesDown\\\"}\",\n          \"legendFormat\": \"{{node}}\"\n\
-    \        }\n      ],\n      \"options\": {\n        \"textMode\": \"name\"\n \
-    \     }\n    },\n    {\n      \"id\": 4,\n      \"title\": \"Nodes fluctuate,\
-    \ output holds\",\n      \"type\": \"timeseries\",\n      \"datasource\": {\n\
-    \        \"type\": \"prometheus\",\n        \"uid\": \"re8ch-analytics\"\n   \
-    \   },\n      \"gridPos\": {\n        \"x\": 0,\n        \"y\": 4,\n        \"\
-    w\": 24,\n        \"h\": 9\n      },\n      \"fieldConfig\": {\n        \"defaults\"\
-    : {\n          \"unit\": \"percentunit\",\n          \"min\": 0,\n          \"\
-    max\": 1\n        },\n        \"overrides\": []\n      },\n      \"targets\":\
-    \ [\n        {\n          \"refId\": \"A\",\n          \"datasource\": {\n   \
+    \ \"defaults\": {\n          \"noValue\": \"None\",\n          \"color\": {\n\
+    \            \"mode\": \"fixed\",\n            \"fixedColor\": \"orange\"\n  \
+    \        }\n        },\n        \"overrides\": []\n      },\n      \"targets\"\
+    : [\n        {\n          \"refId\": \"A\",\n          \"datasource\": {\n   \
     \         \"type\": \"prometheus\",\n            \"uid\": \"re8ch-analytics\"\n\
-    \          },\n          \"expr\": \"siren:cluster:service_output:ratio\",\n \
-    \         \"legendFormat\": \"Services with output\"\n        },\n        {\n\
+    \          },\n          \"expr\": \"max by (node) (ALERTS{alertname=\\\"SirenNodeTookServicesDown\\\
+    \",alertstate=\\\"firing\\\"})\",\n          \"legendFormat\": \"{{node}}\",\n\
+    \          \"instant\": true\n        }\n      ],\n      \"options\": {\n    \
+    \    \"textMode\": \"name\"\n      }\n    },\n    {\n      \"id\": 4,\n      \"\
+    title\": \"Nodes fluctuate, output holds\",\n      \"type\": \"timeseries\",\n\
+    \      \"datasource\": {\n        \"type\": \"prometheus\",\n        \"uid\":\
+    \ \"re8ch-analytics\"\n      },\n      \"gridPos\": {\n        \"x\": 0,\n   \
+    \     \"y\": 4,\n        \"w\": 24,\n        \"h\": 9\n      },\n      \"fieldConfig\"\
+    : {\n        \"defaults\": {\n          \"unit\": \"percentunit\",\n         \
+    \ \"min\": 0,\n          \"max\": 1\n        },\n        \"overrides\": []\n \
+    \     },\n      \"targets\": [\n        {\n          \"refId\": \"A\",\n     \
+    \     \"datasource\": {\n            \"type\": \"prometheus\",\n            \"\
+    uid\": \"re8ch-analytics\"\n          },\n          \"expr\": \"siren:cluster:service_output:ratio\"\
+    ,\n          \"legendFormat\": \"Services with output\"\n        },\n        {\n\
     \          \"refId\": \"B\",\n          \"datasource\": {\n            \"type\"\
     : \"prometheus\",\n            \"uid\": \"re8ch-analytics\"\n          },\n  \
     \        \"expr\": \"avg(siren:node:healthy)\",\n          \"legendFormat\": \"\
@@ -5350,27 +5352,29 @@ data:
     : []\n      },\n      \"targets\": [\n        {\n          \"refId\": \"A\",\n\
     \          \"datasource\": {\n            \"type\": \"prometheus\",\n        \
     \    \"uid\": \"re8ch-analytics\"\n          },\n          \"expr\": \"max by\
-    \ (namespace, service) (ALERTS{alertname=\\\"SirenServiceDown\\\"})\",\n     \
-    \     \"instant\": true,\n          \"format\": \"table\"\n        }\n      ],\n\
-    \      \"transformations\": [\n        {\n          \"id\": \"organize\",\n  \
-    \        \"options\": {\n            \"excludeByName\": {\n              \"Time\"\
-    : true,\n              \"__name__\": true\n            },\n            \"indexByName\"\
+    \ (namespace, service) (ALERTS{alertname=\\\"SirenServiceDown\\\",alertstate=\\\
+    \"firing\\\"})\",\n          \"instant\": true,\n          \"format\": \"table\"\
+    \n        }\n      ],\n      \"transformations\": [\n        {\n          \"id\"\
+    : \"organize\",\n          \"options\": {\n            \"excludeByName\": {\n\
+    \              \"Time\": true,\n              \"__name__\": true,\n          \
+    \    \"Value\": true\n            },\n            \"indexByName\": {\n       \
+    \       \"namespace\": 0\n            }\n          }\n        }\n      ]\n   \
+    \ },\n    {\n      \"id\": 7,\n      \"title\": \"Serving with fewer replicas\
+    \ than wanted\",\n      \"type\": \"table\",\n      \"datasource\": {\n      \
+    \  \"type\": \"prometheus\",\n        \"uid\": \"re8ch-analytics\"\n      },\n\
+    \      \"gridPos\": {\n        \"x\": 12,\n        \"y\": 21,\n        \"w\":\
+    \ 12,\n        \"h\": 9\n      },\n      \"fieldConfig\": {\n        \"defaults\"\
+    : {},\n        \"overrides\": []\n      },\n      \"targets\": [\n        {\n\
+    \          \"refId\": \"A\",\n          \"datasource\": {\n            \"type\"\
+    : \"prometheus\",\n            \"uid\": \"re8ch-analytics\"\n          },\n  \
+    \        \"expr\": \"max by (namespace, service) (ALERTS{alertname=\\\"SirenServiceRedundancyReduced\\\
+    \",alertstate=\\\"firing\\\"})\",\n          \"instant\": true,\n          \"\
+    format\": \"table\"\n        }\n      ],\n      \"transformations\": [\n     \
+    \   {\n          \"id\": \"organize\",\n          \"options\": {\n           \
+    \ \"excludeByName\": {\n              \"Time\": true,\n              \"__name__\"\
+    : true,\n              \"Value\": true\n            },\n            \"indexByName\"\
     : {\n              \"namespace\": 0\n            }\n          }\n        }\n \
-    \     ]\n    },\n    {\n      \"id\": 7,\n      \"title\": \"Serving with fewer\
-    \ replicas than wanted\",\n      \"type\": \"table\",\n      \"datasource\": {\n\
-    \        \"type\": \"prometheus\",\n        \"uid\": \"re8ch-analytics\"\n   \
-    \   },\n      \"gridPos\": {\n        \"x\": 12,\n        \"y\": 21,\n       \
-    \ \"w\": 12,\n        \"h\": 9\n      },\n      \"fieldConfig\": {\n        \"\
-    defaults\": {},\n        \"overrides\": []\n      },\n      \"targets\": [\n \
-    \       {\n          \"refId\": \"A\",\n          \"datasource\": {\n        \
-    \    \"type\": \"prometheus\",\n            \"uid\": \"re8ch-analytics\"\n   \
-    \       },\n          \"expr\": \"max by (namespace, service) (ALERTS{alertname=\\\
-    \"SirenServiceRedundancyReduced\\\"})\",\n          \"instant\": true,\n     \
-    \     \"format\": \"table\"\n        }\n      ],\n      \"transformations\": [\n\
-    \        {\n          \"id\": \"organize\",\n          \"options\": {\n      \
-    \      \"excludeByName\": {\n              \"Time\": true,\n              \"__name__\"\
-    : true\n            },\n            \"indexByName\": {\n              \"namespace\"\
-    : 0\n            }\n          }\n        }\n      ]\n    }\n  ]\n}\n"
+    \     ]\n    }\n  ]\n}\n"
 kind: ConfigMap
 metadata:
   labels:

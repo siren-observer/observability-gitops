@@ -130,7 +130,11 @@ data:
           },
           "fieldConfig": {
             "defaults": {
-              "noValue": "None"
+              "noValue": "None",
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "orange"
+              }
             },
             "overrides": []
           },
@@ -141,8 +145,9 @@ data:
                 "type": "prometheus",
                 "uid": "re8ch-analytics"
               },
-              "expr": "ALERTS{alertname=\"SirenNodeTookServicesDown\"}",
-              "legendFormat": "{{node}}"
+              "expr": "max by (node) (ALERTS{alertname=\"SirenNodeTookServicesDown\",alertstate=\"firing\"})",
+              "legendFormat": "{{node}}",
+              "instant": true
             }
           ],
           "options": {
@@ -263,7 +268,7 @@ data:
                 "type": "prometheus",
                 "uid": "re8ch-analytics"
               },
-              "expr": "max by (namespace, service) (ALERTS{alertname=\"SirenServiceDown\"})",
+              "expr": "max by (namespace, service) (ALERTS{alertname=\"SirenServiceDown\",alertstate=\"firing\"})",
               "instant": true,
               "format": "table"
             }
@@ -274,7 +279,8 @@ data:
               "options": {
                 "excludeByName": {
                   "Time": true,
-                  "__name__": true
+                  "__name__": true,
+                  "Value": true
                 },
                 "indexByName": {
                   "namespace": 0
@@ -308,7 +314,7 @@ data:
                 "type": "prometheus",
                 "uid": "re8ch-analytics"
               },
-              "expr": "max by (namespace, service) (ALERTS{alertname=\"SirenServiceRedundancyReduced\"})",
+              "expr": "max by (namespace, service) (ALERTS{alertname=\"SirenServiceRedundancyReduced\",alertstate=\"firing\"})",
               "instant": true,
               "format": "table"
             }
@@ -319,7 +325,8 @@ data:
               "options": {
                 "excludeByName": {
                   "Time": true,
-                  "__name__": true
+                  "__name__": true,
+                  "Value": true
                 },
                 "indexByName": {
                   "namespace": 0
