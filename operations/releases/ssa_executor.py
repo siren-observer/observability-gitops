@@ -27,7 +27,7 @@ from typing import Callable
 
 import yaml
 
-from unified_bundle import SIREN_INVENTORY, SIREN_RELEASE, canonical, digest, object_identity, validate_schema
+from unified_bundle import COLLECTION_INVENTORY, SIREN_INVENTORY, SIREN_RELEASE, canonical, digest, object_identity, validate_schema
 from existing_objects import bind_existing, ExistingObjectError, resource_version_conflict
 
 PROTECTED_KINDS = {"Namespace", "CustomResourceDefinition", "PersistentVolume", "PersistentVolumeClaim", "StorageClass",
@@ -588,6 +588,10 @@ class Executor:
             if (finalize or operation["releaseId"] != SIREN_RELEASE or requested_force
                     or stages != [{"name": "siren", "inventory": list(SIREN_INVENTORY)}]):
                 raise Rejected("Siren stage requires exact partial execution without takeover")
+        if selected_stages and "collection" in selected_stages:
+            if (finalize or operation["releaseId"] != SIREN_RELEASE
+                    or stages != [{"name": "collection", "inventory": list(COLLECTION_INVENTORY)}]):
+                raise Rejected("collection stage requires exact partial execution")
         selected_objects = [by_identity[identity] for stage in stages for identity in stage["inventory"]]
         if contract["spec"]["authorization"].get("requireExisting", False):
             selected_objects = self.with_existing_versions(selected_objects)

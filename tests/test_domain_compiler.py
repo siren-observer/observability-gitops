@@ -78,6 +78,7 @@ def test_telemetry_takeover_excludes_all_unrelated_objects():
     assert spec['authorization']['requireExisting'] is True
     assert spec['lifecycle']['prune'] is False
     assert spec['authorization']['forceConflictObjects'] == [
+        'operator.victoriametrics.com/VMAlert/observability-system/re8ch',
         'operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-exporter',
         'operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-kube-state-metrics',
     ]
@@ -90,12 +91,27 @@ def test_recording_stage_excludes_other_resources():
     assert 'VMRule' not in stages[1]['kinds']
 
 
-def test_siren_partial_stage_preserves_full_inventory():
+def test_partial_stages_preserve_full_inventory():
     import subprocess
     import yaml
-    from unified_bundle import compile_bundle, SIREN_RELEASE, SIREN_INVENTORY
+    from unified_bundle import compile_bundle, COLLECTION_INVENTORY, SIREN_RELEASE, SIREN_INVENTORY
     contract = yaml.safe_load((ROOT / 'contracts' / (SIREN_RELEASE + '.yaml')).read_text())
     rendered = subprocess.check_output(['kubectl', 'kustomize', str(ROOT / 'releases' / SIREN_RELEASE)])
     _, manifest = compile_bundle(contract, rendered)
-    assert manifest['stages'][-1] == {'name': 'siren', 'inventory': list(SIREN_INVENTORY)}
+    assert manifest['stages'][-2:] == [
+        {'name': 'collection', 'inventory': list(COLLECTION_INVENTORY)},
+        {'name': 'siren', 'inventory': list(SIREN_INVENTORY)},
+    ]
     assert sorted(ref for stage in manifest['stages'] for ref in stage['inventory']) == manifest['inventory']
+
+
+def test_log_collector_and_alert_state_configuration():
+    import yaml
+    path = ROOT / 'releases/observability-domain-observability-system/resources.yaml'
+    objects = {(d['kind'], d['metadata']['name']): d['spec'] for d in yaml.safe_load_all(path.read_text())
+               if d['kind'] in {'VLAgent', 'VMAlert'}}
+    assert {t['key'] for t in objects['VLAgent', 're8ch']['tolerations']} == {
+        'node-role.kubernetes.io/control-plane', 'storage.re8ch.com/coordinator',
+        'scheduling.re8ch.com/capacity-window'}
+    alert = objects['VMAlert', 're8ch']
+    assert alert['remoteRead']['url'] == alert['remoteWrite']['url']

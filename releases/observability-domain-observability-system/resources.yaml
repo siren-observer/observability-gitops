@@ -5850,6 +5850,16 @@ spec:
     url: http://vlsingle-re8ch-logs.observability-system.svc.cluster.local:9428/insert/native
   remoteWriteSettings:
     maxDiskUsagePerURL: 1GiB
+  tolerations:
+  - effect: NoSchedule
+    key: node-role.kubernetes.io/control-plane
+    operator: Exists
+  - effect: NoSchedule
+    key: storage.re8ch.com/coordinator
+    operator: Exists
+  - effect: NoSchedule
+    key: scheduling.re8ch.com/capacity-window
+    operator: Exists
 ---
 apiVersion: operator.victoriametrics.com/v1
 kind: VLSingle
@@ -6066,7 +6076,7 @@ spec:
         - observability-system
   priorityClassName: system-cluster-critical
   remoteRead:
-    url: http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus
+    url: http://vmsingle-re8ch-analytics.observability-system.svc:8429
   remoteWrite:
     url: http://vmsingle-re8ch-analytics.observability-system.svc:8429
   replicaCount: 2
