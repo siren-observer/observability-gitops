@@ -369,19 +369,32 @@ class Plugin:
     # -- tools
     def triage(self):
         now, missing = time.time() - SETTLE, []
-        firing = self._at(FIRING % "", now, "analytics", missing, "firing alerts")
+        recent = {(s["labels"].get("alertname"), s["labels"].get("severity")): s["points"] for s in
+                  self._series(FIRING % "", now - 6 * HOUR, now, 60, "analytics", missing, "firing alerts") if s["points"]}
+        minutes = {t for pts in recent.values() for t, _ in pts}
+        end = max(minutes, default=0)
+        # Without a rule result in the last two minutes, the current state is unknown, not quiet.
+        firing = [(k, pts[-1][1]) for k, pts in recent.items() if pts[-1][0] == end >= now - 120]
+        flapping = []
+        for k, pts in recent.items():
+            changes = transitions({t for t, _ in pts}, minutes)
+            if len(changes) > FLAPS:
+                flapping.append({"alertname": k[0], "severity": k[1], "changes": len(changes), "firing_now": pts[-1][0] == end,
+                                 "firing_share_6h": round(len(pts) / len(minutes), 2), "last_change": iso(changes[-1][0])})
+        rank = {"critical": 0, "warning": 1}
+        flapping.sort(key=lambda a: (rank.get(a["severity"], 2), -a["changes"]))
         history = {(s["labels"].get("alertname"), s["labels"].get("severity")): [t for t, _ in s["points"]]
                    for s in self._alert_history(now, missing)}
         observed = {t for ts in history.values() for t in ts}
-        active = {(l.get("alertname"), l.get("severity")) for l, _ in firing}
-        resolved = [] if "firing alerts" in missing else sorted(
-            ({"alertname": k[0], "severity": k[1], "last_seen_firing": iso(max(ts)), "hours_firing_7d": len(ts)}
-             for k, ts in history.items() if ts and k not in active and max(ts) >= now - 24 * HOUR),
+        active = {k for k, _ in firing} | {(a["alertname"], a["severity"]) for a in flapping}
+        last = {k: max([t for t, _ in recent.get(k, [])] + history.get(k, [])) for k in set(recent) | {k for k, ts in history.items() if ts}}
+        resolved = [] if not firing else sorted(
+            ({"alertname": k[0], "severity": k[1], "last_seen_firing": iso(t), "hours_firing_7d": len(history.get(k, []))}
+             for k, t in last.items() if k not in active and t >= now - 24 * HOUR),
             key=lambda a: a["last_seen_firing"], reverse=True)
         timers = self._timers(now, missing)
         alerts, watchdog = [], False
-        for labels, count in firing:
-            key = (labels.get("alertname"), labels.get("severity"))
+        for key, count in firing:
             if "Watchdog" in (key[0] or ""):
                 watchdog = True
                 continue
@@ -392,7 +405,6 @@ class Plugin:
             else:
                 row["class"] = "unknown"
             alerts.append(row)
-        rank = {"critical": 0, "warning": 1}
         alerts.sort(key=lambda a: (rank.get(a["severity"], 2), a["alertname"] or ""))
         groups = {c: [a for a in alerts if a["class"] == c] for c in ("new", "recurring", "chronic", "unknown")}
         resets = [a["alertname"] for a in alerts if a.get("timer_reset")]
@@ -401,8 +413,9 @@ class Plugin:
                  self._series(NODE_READY, node_end - 6 * HOUR, node_end, 300, "raw", missing, "node readiness") if s["points"]]
         latest = [(n, pts[-1][1]) for n, pts in nodes if pts[-1][0] >= node_end]
         flips = [(n, pts, node_changes(pts)) for n, pts in nodes]
+        # Bounded: a read keeps a limited number of rows, and most ReplicaSets have no extra pods.
         before = {(l.get("exported_namespace"), l.get("created_by_name")): v for l, v in
-                  self._at(EXTRA_PODS % (" offset 1h", " offset 1h"), now, "raw", missing, "pod counts one hour ago")}
+                  self._at("topk(50, %s >= %d)" % (EXTRA_PODS % (" offset 1h", " offset 1h"), PILEUP), now, "raw", missing, "pod counts one hour ago")}
         piles = [((l.get("exported_namespace"), l.get("created_by_name")), v) for l, v in
                  self._at("topk(10, %s >= %d)" % (EXTRA_PODS % ("", ""), PILEUP), now, "raw", missing, "pod counts")]
         restarting = self._at(RESTARTING, now, "raw", missing, "restart count")
@@ -411,12 +424,14 @@ class Plugin:
             "as_of": iso(now),
             "alerts": {k: v for k, v in groups.items() if v},
             "chronic_critical": [a["alertname"] for a in groups["chronic"] if a["severity"] == "critical"],
+            "flapping_alerts_6h": flapping,
             "resolved_last_24h": resolved[:10], "resolved_last_24h_total": len(resolved),
             "nodes_not_ready": sorted(n for n, v in latest if v < 1),
             "nodes_flapping_6h": [flapping_node(n, pts, c) for n, pts, c in flips if len(c) > FLAPS],
             "nodes_total": len(latest),
             "pod_pileups": [{"replicaset": "%s/%s" % k, "pods_beyond_desired": int(v),
-                             "one_hour_ago": int(before[k]) if k in before else None}
+                             "one_hour_ago": int(before[k]) if k in before else
+                             "unknown" if "pod counts one hour ago" in missing else "below %d" % PILEUP}
                             for k, v in sorted(piles, key=lambda p: -p[1])],
             "abnormal_pressure": sorted(({"exporter": l.get("entity"), "pressure": round(v, 2)} for l, v in
                                          self._at(PRESSURE, now, "raw", missing, "node pressure")), key=lambda r: -r["pressure"]),
@@ -433,7 +448,8 @@ class Plugin:
                         "Work on new first, then recurring. Chronic alerts are background: they did not start with this incident.",
                         "pod_pileups that grew since one_hour_ago need a person even when no alert fires: no rule covers them.",
                         "restarts_last_hour lists the top 5 only; the total is in pods_restarting_3_or_more_last_hour.",
-                        "resolved_last_24h is sampled hourly, so last_seen_firing can be up to an hour early and short alerts can be missing.",
+                        "flapping_alerts_6h keep starting and stopping. firing_now false is a pause, not a recovery; look at critical ones first.",
+                        "resolved_last_24h is sampled every minute for 6 hours and hourly before that, so short alerts can be missing.",
                         "A chronic critical alert is either an unhandled fault or a wrong rule. Say so; do not page on it as news.",
                         NOT_CAUSE],
         }

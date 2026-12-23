@@ -11,7 +11,7 @@ Answer in the user's language. Everything here is read-only.
 
 1. Call `siren_triage`. It is the only tool you need for "how are things".
 2. Pick what to look into: `new` first, then `recurring`. Leave `chronic` as background, and name any `chronic_critical` alert once as "unhandled fault or wrong rule".
-   Also check `pod_pileups` and `nodes_flapping_6h`: no alert rule covers a workload that keeps adding pods, so a pileup that grew since `one_hour_ago` counts as needing a person. For "is it over?", read `resolved_last_24h`.
+   Also check `pod_pileups` and `nodes_flapping_6h`: no alert rule covers a workload that keeps adding pods, so a pileup that grew since `one_hour_ago` counts as needing a person. For "is it over?", read `flapping_alerts_6h` before `resolved_last_24h`: an alert that keeps starting and stopping is not over, and a critical one there needs a person.
 3. For one alert, call `siren_alert`. For "what happened around 14:00", call `siren_timeline` and read `firing_at_start` before `events`: an alert that ran through the whole window has no event.
 4. Call `siren_evidence` only when the question is whether cluster signals move together. Prefer range `7d`. Choose the target from the user's question, once. Do not go through the targets looking for a hit.
 5. Stop when the next call would not change what you tell the user. Three or four calls are normal.

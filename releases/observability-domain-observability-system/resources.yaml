@@ -2117,7 +2117,7 @@ data:
     \ os\nimport random\nimport secrets\nimport statistics as st\nimport sys\nimport\
     \ threading\nimport time\nimport urllib.parse\nimport urllib.request\nfrom http.server\
     \ import BaseHTTPRequestHandler, ThreadingHTTPServer\n\nsys.path.append(os.path.dirname(os.path.abspath(__file__)))\n\
-    import siren_plugin  # noqa: E402 - ships beside this file\n\nVERSION = \"0.7.1\"\
+    import siren_plugin  # noqa: E402 - ships beside this file\n\nVERSION = \"0.7.2\"\
     \nSIREN_PUBLIC_HOST = \"siren.service.re8ch.com\"\nSIREN_WEBSITE = \"https://srn.observer/?view=live\"\
     \nDATASOURCES = {\n    \"raw\": os.environ.get(\"OPS_LENS_RAW_URL\",\n       \
     \                   \"http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus\"\
@@ -4332,84 +4332,103 @@ data:
     \ - ALERTS_FOR_STATE%s)\" % extra, now, \"analytics\", missing, \"alert timers\"\
     )\n        return {(l.get(\"alertname\"), l.get(\"severity\")): v for l, v in\
     \ rows}\n\n    # -- tools\n    def triage(self):\n        now, missing = time.time()\
-    \ - SETTLE, []\n        firing = self._at(FIRING % \"\", now, \"analytics\", missing,\
-    \ \"firing alerts\")\n        history = {(s[\"labels\"].get(\"alertname\"), s[\"\
-    labels\"].get(\"severity\")): [t for t, _ in s[\"points\"]]\n                \
-    \   for s in self._alert_history(now, missing)}\n        observed = {t for ts\
-    \ in history.values() for t in ts}\n        active = {(l.get(\"alertname\"), l.get(\"\
-    severity\")) for l, _ in firing}\n        resolved = [] if \"firing alerts\" in\
-    \ missing else sorted(\n            ({\"alertname\": k[0], \"severity\": k[1],\
-    \ \"last_seen_firing\": iso(max(ts)), \"hours_firing_7d\": len(ts)}\n        \
-    \     for k, ts in history.items() if ts and k not in active and max(ts) >= now\
-    \ - 24 * HOUR),\n            key=lambda a: a[\"last_seen_firing\"], reverse=True)\n\
-    \        timers = self._timers(now, missing)\n        alerts, watchdog = [], False\n\
-    \        for labels, count in firing:\n            key = (labels.get(\"alertname\"\
-    ), labels.get(\"severity\"))\n            if \"Watchdog\" in (key[0] or \"\"):\n\
-    \                watchdog = True\n                continue\n            row =\
-    \ {\"alertname\": key[0], \"severity\": key[1], \"instances\": int(count)}\n \
-    \           if observed:\n                row.update(classify_alert(history.get(key,\
-    \ []), observed, now, timers.get(key)))\n                del row[\"_start\"]\n\
-    \            else:\n                row[\"class\"] = \"unknown\"\n           \
-    \ alerts.append(row)\n        rank = {\"critical\": 0, \"warning\": 1}\n     \
-    \   alerts.sort(key=lambda a: (rank.get(a[\"severity\"], 2), a[\"alertname\"]\
-    \ or \"\"))\n        groups = {c: [a for a in alerts if a[\"class\"] == c] for\
-    \ c in (\"new\", \"recurring\", \"chronic\", \"unknown\")}\n        resets = [a[\"\
-    alertname\"] for a in alerts if a.get(\"timer_reset\")]\n        node_end = now\
-    \ - now % 300\n        nodes = [(s[\"labels\"].get(\"node\", \"?\"), s[\"points\"\
-    ]) for s in\n                 self._series(NODE_READY, node_end - 6 * HOUR, node_end,\
-    \ 300, \"raw\", missing, \"node readiness\") if s[\"points\"]]\n        latest\
-    \ = [(n, pts[-1][1]) for n, pts in nodes if pts[-1][0] >= node_end]\n        flips\
-    \ = [(n, pts, node_changes(pts)) for n, pts in nodes]\n        before = {(l.get(\"\
-    exported_namespace\"), l.get(\"created_by_name\")): v for l, v in\n          \
-    \        self._at(EXTRA_PODS % (\" offset 1h\", \" offset 1h\"), now, \"raw\"\
-    , missing, \"pod counts one hour ago\")}\n        piles = [((l.get(\"exported_namespace\"\
-    ), l.get(\"created_by_name\")), v) for l, v in\n                 self._at(\"topk(10,\
-    \ %s >= %d)\" % (EXTRA_PODS % (\"\", \"\"), PILEUP), now, \"raw\", missing, \"\
-    pod counts\")]\n        restarting = self._at(RESTARTING, now, \"raw\", missing,\
-    \ \"restart count\")\n        releases = self._releases(now - 2 * HOUR, now, missing)\n\
-    \        out = {\n            \"as_of\": iso(now),\n            \"alerts\": {k:\
-    \ v for k, v in groups.items() if v},\n            \"chronic_critical\": [a[\"\
-    alertname\"] for a in groups[\"chronic\"] if a[\"severity\"] == \"critical\"],\n\
+    \ - SETTLE, []\n        recent = {(s[\"labels\"].get(\"alertname\"), s[\"labels\"\
+    ].get(\"severity\")): s[\"points\"] for s in\n                  self._series(FIRING\
+    \ % \"\", now - 6 * HOUR, now, 60, \"analytics\", missing, \"firing alerts\")\
+    \ if s[\"points\"]}\n        minutes = {t for pts in recent.values() for t, _\
+    \ in pts}\n        end = max(minutes, default=0)\n        # Without a rule result\
+    \ in the last two minutes, the current state is unknown, not quiet.\n        firing\
+    \ = [(k, pts[-1][1]) for k, pts in recent.items() if pts[-1][0] == end >= now\
+    \ - 120]\n        flapping = []\n        for k, pts in recent.items():\n     \
+    \       changes = transitions({t for t, _ in pts}, minutes)\n            if len(changes)\
+    \ > FLAPS:\n                flapping.append({\"alertname\": k[0], \"severity\"\
+    : k[1], \"changes\": len(changes), \"firing_now\": pts[-1][0] == end,\n      \
+    \                           \"firing_share_6h\": round(len(pts) / len(minutes),\
+    \ 2), \"last_change\": iso(changes[-1][0])})\n        rank = {\"critical\": 0,\
+    \ \"warning\": 1}\n        flapping.sort(key=lambda a: (rank.get(a[\"severity\"\
+    ], 2), -a[\"changes\"]))\n        history = {(s[\"labels\"].get(\"alertname\"\
+    ), s[\"labels\"].get(\"severity\")): [t for t, _ in s[\"points\"]]\n         \
+    \          for s in self._alert_history(now, missing)}\n        observed = {t\
+    \ for ts in history.values() for t in ts}\n        active = {k for k, _ in firing}\
+    \ | {(a[\"alertname\"], a[\"severity\"]) for a in flapping}\n        last = {k:\
+    \ max([t for t, _ in recent.get(k, [])] + history.get(k, [])) for k in set(recent)\
+    \ | {k for k, ts in history.items() if ts}}\n        resolved = [] if not firing\
+    \ else sorted(\n            ({\"alertname\": k[0], \"severity\": k[1], \"last_seen_firing\"\
+    : iso(t), \"hours_firing_7d\": len(history.get(k, []))}\n             for k, t\
+    \ in last.items() if k not in active and t >= now - 24 * HOUR),\n            key=lambda\
+    \ a: a[\"last_seen_firing\"], reverse=True)\n        timers = self._timers(now,\
+    \ missing)\n        alerts, watchdog = [], False\n        for key, count in firing:\n\
+    \            if \"Watchdog\" in (key[0] or \"\"):\n                watchdog =\
+    \ True\n                continue\n            row = {\"alertname\": key[0], \"\
+    severity\": key[1], \"instances\": int(count)}\n            if observed:\n   \
+    \             row.update(classify_alert(history.get(key, []), observed, now, timers.get(key)))\n\
+    \                del row[\"_start\"]\n            else:\n                row[\"\
+    class\"] = \"unknown\"\n            alerts.append(row)\n        alerts.sort(key=lambda\
+    \ a: (rank.get(a[\"severity\"], 2), a[\"alertname\"] or \"\"))\n        groups\
+    \ = {c: [a for a in alerts if a[\"class\"] == c] for c in (\"new\", \"recurring\"\
+    , \"chronic\", \"unknown\")}\n        resets = [a[\"alertname\"] for a in alerts\
+    \ if a.get(\"timer_reset\")]\n        node_end = now - now % 300\n        nodes\
+    \ = [(s[\"labels\"].get(\"node\", \"?\"), s[\"points\"]) for s in\n          \
+    \       self._series(NODE_READY, node_end - 6 * HOUR, node_end, 300, \"raw\",\
+    \ missing, \"node readiness\") if s[\"points\"]]\n        latest = [(n, pts[-1][1])\
+    \ for n, pts in nodes if pts[-1][0] >= node_end]\n        flips = [(n, pts, node_changes(pts))\
+    \ for n, pts in nodes]\n        # Bounded: a read keeps a limited number of rows,\
+    \ and most ReplicaSets have no extra pods.\n        before = {(l.get(\"exported_namespace\"\
+    ), l.get(\"created_by_name\")): v for l, v in\n                  self._at(\"topk(50,\
+    \ %s >= %d)\" % (EXTRA_PODS % (\" offset 1h\", \" offset 1h\"), PILEUP), now,\
+    \ \"raw\", missing, \"pod counts one hour ago\")}\n        piles = [((l.get(\"\
+    exported_namespace\"), l.get(\"created_by_name\")), v) for l, v in\n         \
+    \        self._at(\"topk(10, %s >= %d)\" % (EXTRA_PODS % (\"\", \"\"), PILEUP),\
+    \ now, \"raw\", missing, \"pod counts\")]\n        restarting = self._at(RESTARTING,\
+    \ now, \"raw\", missing, \"restart count\")\n        releases = self._releases(now\
+    \ - 2 * HOUR, now, missing)\n        out = {\n            \"as_of\": iso(now),\n\
+    \            \"alerts\": {k: v for k, v in groups.items() if v},\n           \
+    \ \"chronic_critical\": [a[\"alertname\"] for a in groups[\"chronic\"] if a[\"\
+    severity\"] == \"critical\"],\n            \"flapping_alerts_6h\": flapping,\n\
     \            \"resolved_last_24h\": resolved[:10], \"resolved_last_24h_total\"\
     : len(resolved),\n            \"nodes_not_ready\": sorted(n for n, v in latest\
     \ if v < 1),\n            \"nodes_flapping_6h\": [flapping_node(n, pts, c) for\
     \ n, pts, c in flips if len(c) > FLAPS],\n            \"nodes_total\": len(latest),\n\
     \            \"pod_pileups\": [{\"replicaset\": \"%s/%s\" % k, \"pods_beyond_desired\"\
     : int(v),\n                             \"one_hour_ago\": int(before[k]) if k\
-    \ in before else None}\n                            for k, v in sorted(piles,\
-    \ key=lambda p: -p[1])],\n            \"abnormal_pressure\": sorted(({\"exporter\"\
-    : l.get(\"entity\"), \"pressure\": round(v, 2)} for l, v in\n                \
-    \                         self._at(PRESSURE, now, \"raw\", missing, \"node pressure\"\
-    )), key=lambda r: -r[\"pressure\"]),\n            \"restarts_last_hour\": [{\"\
-    pod\": \"%s/%s\" % (l.get(\"exported_namespace\"), l.get(\"exported_pod\")), \"\
-    count\": round(v)}\n                                   for l, v in self._at(RESTARTS,\
-    \ now, \"raw\", missing, \"restarts\")],\n            \"pods_restarting_3_or_more_last_hour\"\
-    : int(restarting[0][1]) if restarting else 0,\n            \"scrape_targets_down\"\
-    : {l.get(\"job\", \"?\"): int(v) for l, v in self._at(TARGETS, now, \"raw\", missing,\
-    \ \"scrape targets\")},\n            \"releases_last_2h\": [{k: r[k] for k in\
-    \ (\"at\", \"deployment\")} for r in releases],\n            \"alert_pipeline\"\
-    : \"watchdog firing, rules are evaluated\" if watchdog else\n                \
-    \              \"WATCHDOG NOT SEEN: an absence of alerts proves nothing right\
-    \ now\",\n            \"could_not_observe\": missing + [\"StatefulSet and DaemonSet\
-    \ rollouts\", \"configuration changes that start no new Deployment revision\"\
-    ,\n                                            \"events outside the cluster\"\
-    ],\n            \"reading\": [\"as_of is two minutes behind the clock: newer rule\
-    \ results may not be written yet.\",\n                        \"Work on new first,\
-    \ then recurring. Chronic alerts are background: they did not start with this\
-    \ incident.\",\n                        \"pod_pileups that grew since one_hour_ago\
-    \ need a person even when no alert fires: no rule covers them.\",\n          \
-    \              \"restarts_last_hour lists the top 5 only; the total is in pods_restarting_3_or_more_last_hour.\"\
-    ,\n                        \"resolved_last_24h is sampled hourly, so last_seen_firing\
-    \ can be up to an hour early and short alerts can be missing.\",\n           \
-    \             \"A chronic critical alert is either an unhandled fault or a wrong\
-    \ rule. Say so; do not page on it as news.\",\n                        NOT_CAUSE],\n\
-    \        }\n        out[\"_partial\"] = bool(missing) or not watchdog\n      \
-    \  if resets:\n            out[\"timer_reset_note\"] = (\"Timers of %s restarted\
-    \ while the alerts kept firing, usually a rule engine restart. \"\n          \
-    \                             \"Their matching start times are not a shared incident.\"\
-    \ % \", \".join(sorted(set(resets))))\n        return out\n\n    def alert(self,\
-    \ alertname):\n        if not re.fullmatch(r\"[A-Za-z_][A-Za-z0-9_]{0,99}\", alertname):\n\
-    \            raise PluginError(\"alertname must be the exact rule name from siren_triage\"\
+    \ in before else\n                             \"unknown\" if \"pod counts one\
+    \ hour ago\" in missing else \"below %d\" % PILEUP}\n                        \
+    \    for k, v in sorted(piles, key=lambda p: -p[1])],\n            \"abnormal_pressure\"\
+    : sorted(({\"exporter\": l.get(\"entity\"), \"pressure\": round(v, 2)} for l,\
+    \ v in\n                                         self._at(PRESSURE, now, \"raw\"\
+    , missing, \"node pressure\")), key=lambda r: -r[\"pressure\"]),\n           \
+    \ \"restarts_last_hour\": [{\"pod\": \"%s/%s\" % (l.get(\"exported_namespace\"\
+    ), l.get(\"exported_pod\")), \"count\": round(v)}\n                          \
+    \         for l, v in self._at(RESTARTS, now, \"raw\", missing, \"restarts\")],\n\
+    \            \"pods_restarting_3_or_more_last_hour\": int(restarting[0][1]) if\
+    \ restarting else 0,\n            \"scrape_targets_down\": {l.get(\"job\", \"\
+    ?\"): int(v) for l, v in self._at(TARGETS, now, \"raw\", missing, \"scrape targets\"\
+    )},\n            \"releases_last_2h\": [{k: r[k] for k in (\"at\", \"deployment\"\
+    )} for r in releases],\n            \"alert_pipeline\": \"watchdog firing, rules\
+    \ are evaluated\" if watchdog else\n                              \"WATCHDOG NOT\
+    \ SEEN: an absence of alerts proves nothing right now\",\n            \"could_not_observe\"\
+    : missing + [\"StatefulSet and DaemonSet rollouts\", \"configuration changes that\
+    \ start no new Deployment revision\",\n                                      \
+    \      \"events outside the cluster\"],\n            \"reading\": [\"as_of is\
+    \ two minutes behind the clock: newer rule results may not be written yet.\",\n\
+    \                        \"Work on new first, then recurring. Chronic alerts are\
+    \ background: they did not start with this incident.\",\n                    \
+    \    \"pod_pileups that grew since one_hour_ago need a person even when no alert\
+    \ fires: no rule covers them.\",\n                        \"restarts_last_hour\
+    \ lists the top 5 only; the total is in pods_restarting_3_or_more_last_hour.\"\
+    ,\n                        \"flapping_alerts_6h keep starting and stopping. firing_now\
+    \ false is a pause, not a recovery; look at critical ones first.\",\n        \
+    \                \"resolved_last_24h is sampled every minute for 6 hours and hourly\
+    \ before that, so short alerts can be missing.\",\n                        \"\
+    A chronic critical alert is either an unhandled fault or a wrong rule. Say so;\
+    \ do not page on it as news.\",\n                        NOT_CAUSE],\n       \
+    \ }\n        out[\"_partial\"] = bool(missing) or not watchdog\n        if resets:\n\
+    \            out[\"timer_reset_note\"] = (\"Timers of %s restarted while the alerts\
+    \ kept firing, usually a rule engine restart. \"\n                           \
+    \            \"Their matching start times are not a shared incident.\" % \", \"\
+    .join(sorted(set(resets))))\n        return out\n\n    def alert(self, alertname):\n\
+    \        if not re.fullmatch(r\"[A-Za-z_][A-Za-z0-9_]{0,99}\", alertname):\n \
+    \           raise PluginError(\"alertname must be the exact rule name from siren_triage\"\
     )\n        now, missing = time.time() - SETTLE, []\n        pick = ',alertname=\"\
     %s\"' % alertname\n        inst = self._at('ALERTS{alertstate=\"firing\"%s}' %\
     \ pick, now, \"analytics\", missing, \"firing instances\")\n        hist = self._alert_history(now,\
