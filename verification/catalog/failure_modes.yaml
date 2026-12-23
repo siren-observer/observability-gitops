@@ -223,6 +223,31 @@ modes:
         - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="api-1",condition="true"}'
           values: '1x70 0x60'
 
+  - id: service-lost-for-hours
+    title: 服务停掉超过 1 小时后仍要继续报
+    layer: workload-infra
+    real_incident: '2026-12-23 13:10 UTC 上线回读：4 个停掉多时的服务没有出现在告警里'
+    signals: [kube_pod_status_ready]
+    expect_alert: SirenServiceDown
+    forbid_alerts: [SirenServicesIdle]
+    deadline: 15m
+    status: covered
+    test:
+      # Output stops at 370m; checking starts 70 minutes later.
+      onset: 440m
+      horizon: 460m
+      series:
+        - series: 'kube_deployment_spec_replicas{exported_namespace="app",deployment="api"}'
+          values: '1x460'
+        - series: 'kube_deployment_status_replicas_ready{exported_namespace="app",deployment="api"}'
+          values: '1x370 0x90'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="api-0",node="bg",created_by_kind="ReplicaSet",created_by_name="api-abc12"}'
+          values: '1x460'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="api-0",phase="Running"}'
+          values: '1x460'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="api-0",condition="true"}'
+          values: '1x370 0x90'
+
   - id: statefulset-redundancy-reduced
     title: StatefulSet 少一个副本，服务仍有输出
     layer: stateful
