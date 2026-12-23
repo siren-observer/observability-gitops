@@ -238,6 +238,45 @@ def test_pileups_flapping_nodes_and_resolved_alerts_are_visible(lens):
     assert not [e for e in line["events"] if e["what"] == "shaky"]
 
 
+def test_flapping_critical_alert_is_not_called_resolved(lens):
+    cluster(lens)
+    usual = lens.prom_range
+
+    def rng(expr, start, end, step, ds="raw"):
+        rows = usual(expr, start, end, step, ds)
+        if expr.startswith("count by (alertname"):
+            grid = [start + i * step for i in range(int((end - start) // step) + 1)]
+            # Off at every hourly sample and now; on for five minutes in every ten during the last 6 hours.
+            pts = [(t, 1.0) for i, t in enumerate(grid) if i % 10 in (3, 4, 5, 6, 7)] if step == 60 else [(grid[-10], 1.0)]
+            rows.append({"labels": {"alertname": "DnsDown", "severity": "critical"}, "points": pts})
+        return rows
+    lens.prom_range = rng
+    out = lens.call_plugin("siren_triage", {})
+    row = out["flapping_alerts_6h"][0]
+    assert (row["alertname"], row["firing_now"]) == ("DnsDown", False) and row["changes"] > 60
+    assert "DnsDown" not in json.dumps(out["resolved_last_24h"])
+
+
+def test_silent_rule_store_is_unknown_not_resolved(lens):
+    cluster(lens)
+    usual, stopped = lens.prom_range, time.time() - 1800
+
+    def rng(expr, start, end, step, ds="raw"):
+        rows = usual(expr, start, end, step, ds)
+        return [{**r, "points": [p for p in r["points"] if p[0] <= stopped]} for r in rows] if ds == "analytics" else rows
+    lens.prom_range = rng
+    out = lens.call_plugin("siren_triage", {})
+    assert out["alert_pipeline"].startswith("WATCHDOG NOT SEEN") and out["resolved_last_24h"] == []
+
+
+def test_every_triage_read_fits_the_row_limit(lens):
+    """The store read keeps 200 rows and drops the rest without a word, so wide queries must be bounded."""
+    seen = cluster(lens)
+    lens.call_plugin("siren_triage", {})
+    wide = [q for q in seen if "kube_pod_info" in q]
+    assert len(wide) == 2 and all(q.startswith("topk(") for q in wide)
+
+
 def test_evidence_tool_end_to_end(lens):
     rnd, store = random.Random(11), {}
 
