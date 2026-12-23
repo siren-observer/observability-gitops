@@ -85,8 +85,8 @@ modes:
     title: critical 级抓取目标不可达
     layer: collect
     signals: [up]
-    expect_alert: Re8chCriticalMetricsTargetDown
-    deadline: 10m
+    expect_alert: Re8chScrapeTargetDown
+    deadline: 20m
     status: covered
     test:
       onset: 5m
@@ -1153,6 +1153,42 @@ modes:
           values: '1x90'
         - series: 'kube_pod_status_ready{exported_namespace="kube-system",condition="true",exported_pod="cilium-n2"}'
           values: '1x5 0x85'
+
+  - id: http-latency-high
+    title: 应用一半以上请求慢于 5 秒
+    layer: application
+    signals: [re8ch_toolchain_http_request_duration_seconds_bucket]
+    expect_alert: Re8chApplicationHighLatency
+    deadline: 30m
+    status: covered
+    test:
+      onset: 20m
+      series:
+        - series: 're8ch_toolchain_http_request_duration_seconds_bucket{cluster="c",namespace="x",service="api",component="api",le="1"}'
+          values: '0+10x20 200x70'
+        - series: 're8ch_toolchain_http_request_duration_seconds_bucket{cluster="c",namespace="x",service="api",component="api",le="10"}'
+          values: '0+10x20 200x70'
+        - series: 're8ch_toolchain_http_request_duration_seconds_bucket{cluster="c",namespace="x",service="api",component="api",le="30"}'
+          values: '0+10x90'
+        - series: 're8ch_toolchain_http_request_duration_seconds_bucket{cluster="c",namespace="x",service="api",component="api",le="+Inf"}'
+          values: '0+10x90'
+        - series: 're8ch_toolchain_http_request_duration_seconds_count{cluster="c",namespace="x",service="api",component="api"}'
+          values: '0+10x90'
+
+  - id: node-nic-errors
+    title: 节点物理网卡持续报错，隧道接口的报错不算
+    layer: network
+    signals: [container_network_receive_errors_total]
+    expect_alert: Re8chNodeNetworkErrors
+    deadline: 20m
+    status: covered
+    test:
+      onset: 10m
+      series:
+        - series: 'container_network_receive_errors_total{id="/",node="bg",interface="eth0"}'
+          values: '0x10 0+300x80'
+        - series: 'container_network_transmit_errors_total{id="/",node="bg",interface="eth0"}'
+          values: '0x90'
 
   - id: http-5xx-outage
     title: 应用 50% 请求 5xx（10 rps）

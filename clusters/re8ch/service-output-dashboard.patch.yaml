@@ -1,0 +1,332 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: re8ch-observability-dashboards
+  namespace: observability-system
+data:
+  siren-service-output.json: |
+    {
+      "uid": "siren-service-output",
+      "title": "Siren · Service output",
+      "tags": [
+        "siren",
+        "health"
+      ],
+      "schemaVersion": 41,
+      "version": 1,
+      "editable": true,
+      "timezone": "browser",
+      "refresh": "1m",
+      "time": {
+        "from": "now-24h",
+        "to": "now"
+      },
+      "templating": {
+        "list": []
+      },
+      "annotations": {
+        "list": []
+      },
+      "links": [],
+      "panels": [
+        {
+          "id": 1,
+          "title": "Services with output",
+          "type": "stat",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "re8ch-analytics"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 0,
+            "w": 6,
+            "h": 4
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "min": 0,
+              "max": 1,
+              "decimals": 1,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "red",
+                    "value": null
+                  },
+                  {
+                    "color": "green",
+                    "value": 0.9
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "re8ch-analytics"
+              },
+              "expr": "siren:cluster:service_output:ratio"
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "title": "Healthy nodes",
+          "type": "stat",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "re8ch-analytics"
+          },
+          "gridPos": {
+            "x": 6,
+            "y": 0,
+            "w": 6,
+            "h": 4
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "min": 0,
+              "max": 1,
+              "decimals": 0,
+              "color": {
+                "mode": "fixed",
+                "fixedColor": "blue"
+              }
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "re8ch-analytics"
+              },
+              "expr": "avg(siren:node:healthy)"
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "title": "Services without output, by failed node",
+          "type": "stat",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "re8ch-analytics"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 0,
+            "w": 12,
+            "h": 4
+          },
+          "fieldConfig": {
+            "defaults": {
+              "noValue": "None"
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "re8ch-analytics"
+              },
+              "expr": "ALERTS{alertname=\"SirenNodeTookServicesDown\"}",
+              "legendFormat": "{{node}}"
+            }
+          ],
+          "options": {
+            "textMode": "name"
+          }
+        },
+        {
+          "id": 4,
+          "title": "Nodes fluctuate, output holds",
+          "type": "timeseries",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "re8ch-analytics"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 4,
+            "w": 24,
+            "h": 9
+          },
+          "fieldConfig": {
+            "defaults": {
+              "unit": "percentunit",
+              "min": 0,
+              "max": 1
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "re8ch-analytics"
+              },
+              "expr": "siren:cluster:service_output:ratio",
+              "legendFormat": "Services with output"
+            },
+            {
+              "refId": "B",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "re8ch-analytics"
+              },
+              "expr": "avg(siren:node:healthy)",
+              "legendFormat": "Healthy nodes"
+            }
+          ]
+        },
+        {
+          "id": 5,
+          "title": "Node health",
+          "type": "state-timeline",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "re8ch-analytics"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 13,
+            "w": 24,
+            "h": 8
+          },
+          "fieldConfig": {
+            "defaults": {
+              "mappings": [
+                {
+                  "type": "value",
+                  "options": {
+                    "0": {
+                      "text": "Unhealthy",
+                      "color": "orange"
+                    },
+                    "1": {
+                      "text": "Healthy",
+                      "color": "green"
+                    }
+                  }
+                }
+              ]
+            },
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "re8ch-analytics"
+              },
+              "expr": "siren:node:healthy",
+              "legendFormat": "{{node}}"
+            }
+          ]
+        },
+        {
+          "id": 6,
+          "title": "Services down on healthy nodes",
+          "type": "table",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "re8ch-analytics"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 21,
+            "w": 12,
+            "h": 9
+          },
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "re8ch-analytics"
+              },
+              "expr": "max by (namespace, service) (ALERTS{alertname=\"SirenServiceDown\"})",
+              "instant": true,
+              "format": "table"
+            }
+          ],
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true,
+                  "__name__": true
+                },
+                "indexByName": {
+                  "namespace": 0
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": 7,
+          "title": "Serving with fewer replicas than wanted",
+          "type": "table",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "re8ch-analytics"
+          },
+          "gridPos": {
+            "x": 12,
+            "y": 21,
+            "w": 12,
+            "h": 9
+          },
+          "fieldConfig": {
+            "defaults": {},
+            "overrides": []
+          },
+          "targets": [
+            {
+              "refId": "A",
+              "datasource": {
+                "type": "prometheus",
+                "uid": "re8ch-analytics"
+              },
+              "expr": "max by (namespace, service) (ALERTS{alertname=\"SirenServiceRedundancyReduced\"})",
+              "instant": true,
+              "format": "table"
+            }
+          ],
+          "transformations": [
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true,
+                  "__name__": true
+                },
+                "indexByName": {
+                  "namespace": 0
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }

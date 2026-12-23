@@ -176,7 +176,7 @@ def expressions() -> dict[str, str]:
             'unless on (node) node_memory_SwapTotal_bytes{job="re8ch-node-storage-exporter"}\n'
             f"unless on (node) {BAD_NODE}",
         "Re8chScrapeTargetDown":
-            f'up{{tier!="critical"}} == 0\nunless on (node) {BAD_NODE}\nunless on (namespace, pod) {pods_on_bad}',
+            f'up == 0\nunless on (node) {BAD_NODE}\nunless on (namespace, pod) {pods_on_bad}',
     }
 
 
