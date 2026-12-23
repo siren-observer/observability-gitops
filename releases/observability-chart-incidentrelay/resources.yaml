@@ -225,7 +225,7 @@ spec:
         - name: INCIDENTRELAY_WEB_WORKERS
           value: '1'
         - name: INCIDENTRELAY_WEB_THREADS
-          value: '4'
+          value: '16'
         - name: INCIDENTRELAY_WEB_TIMEOUT
           value: '120'
         - name: HTTP_PROXY
