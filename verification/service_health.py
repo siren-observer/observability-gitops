@@ -73,7 +73,9 @@ def _union(exprs) -> str:
 
 DESIRED = _union(_workload(want, label, kind) for kind, label, want, _ in _KINDS)
 # Point lookups instead of a 7-day range: the same question for a fraction of the cost.
-RECENT = _union(_workload(f"{ready} offset {o}", label, kind)
+# Filter each point on its own: `or` keeps the first match even when it is 0, so an
+# unfiltered zero from an hour ago would hide a replica that was ready yesterday.
+RECENT = _union(_workload(f"{ready} offset {o} > 0", label, kind)
                 for o in ("1h", "6h", "1d", "3d", "7d") for kind, label, _, ready in _KINDS)
 
 PODS = f"""max by ({KEY}, exported_pod, node) (
