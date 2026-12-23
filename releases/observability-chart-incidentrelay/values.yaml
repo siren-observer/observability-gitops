@@ -73,13 +73,21 @@ telegram:
 web:
   affinity:
     nodeAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - preference:
+          matchExpressions:
+          - key: kubernetes.io/hostname
+            operator: In
+            values:
+            - r640
+        weight: 100
       requiredDuringSchedulingIgnoredDuringExecution:
         nodeSelectorTerms:
         - matchExpressions:
           - key: kubernetes.io/hostname
             operator: NotIn
             values:
-            - r640
+            - amdwsl-zt
   extraEnv:
   - name: HTTP_PROXY
     value: http://mihomos-node-cn-local.egress-fabric.svc.cluster.local:17891
