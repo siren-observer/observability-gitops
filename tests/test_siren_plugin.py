@@ -257,6 +257,26 @@ def test_flapping_critical_alert_is_not_called_resolved(lens):
     assert "DnsDown" not in json.dumps(out["resolved_last_24h"])
 
 
+def test_alert_between_two_bursts_does_not_read_as_recovered(lens):
+    cluster(lens)
+    usual = lens.prom_range
+
+    def rng(expr, start, end, step, ds="raw"):
+        grid = [start + i * step for i in range(int((end - start) // step) + 1)]
+        if 'alertname="DnsDown"' in expr:
+            if expr.startswith("topk("):
+                return [{"labels": {"alertname": "DnsDown", "severity": "critical", "node": n}, "points": [(end, v)]} for n, v in (("a", 37.0), ("b", 31.0))]
+            pts = [(t, 1.0) for i, t in enumerate(grid) if i % 10 in (3, 4, 5, 6, 7)] if step == 60 and len(grid) > 1 else []
+            return [{"labels": {"alertname": "DnsDown", "severity": "critical"}, "points": pts}]
+        return usual(expr, start, end, step, ds)
+    lens.prom_range = rng
+    out = lens.call_plugin("siren_alert", {"alertname": "DnsDown"})
+    assert out["state"].startswith("flapping, between") and out["instances"] == 0 and out["severity"] == ["critical"]
+    assert out["last_6h"]["changes"] > 60 and out["affected_seen"] == "last 6 hours"
+    assert out["affected"] == [{"node": "a", "minutes_firing": 37}, {"node": "b", "minutes_firing": 31}]
+    assert lens.call_plugin("siren_alert", {"alertname": "FreshFault"})["state"] == "firing"
+
+
 def test_silent_rule_store_is_unknown_not_resolved(lens):
     cluster(lens)
     usual, stopped = lens.prom_range, time.time() - 1800
