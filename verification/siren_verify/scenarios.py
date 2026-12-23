@@ -78,6 +78,21 @@ def scenarios() -> list[Scenario]:
             alert={"group": "re8ch.network.alerts", "alertname": "Re8chCiliumAgentMissing", "exp": []},
         ),
         Scenario(
+            "cilium-agent-lost-on-flapping-node",
+            "A node that keeps dropping out owns its fault; its agent does not alert between drops.",
+            [ready("n1"), {**ready("n2"), "values": "1x10 0x4 1x24 0x4 1x40"},
+             *cilium("n1", "1x80"), *cilium("n2", "1x10 0x70")],
+            "20m",
+            alert={"group": "re8ch.network.alerts", "alertname": "Re8chCiliumAgentMissing", "exp": []},
+        ),
+        Scenario(
+            "cilium-inventory-gap-is-not-an-outage",
+            "When kube-state-metrics stops reporting, unknown agents are not reported as lost.",
+            [{**ready("n1"), "values": "1x10 _x70"}, *cilium("n1", "1x10 _x70")],
+            "28m",
+            alert={"group": "re8ch.network.alerts", "alertname": "Re8chCiliumAgentMissing", "exp": []},
+        ),
+        Scenario(
             "cilium-one-of-three-is-tolerated",
             "One lost agent out of three Ready nodes is not a fleet outage.",
             [ready("n1"), ready("n2"), ready("n3"),

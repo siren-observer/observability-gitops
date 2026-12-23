@@ -5484,13 +5484,16 @@ spec:
     rules:
     - alert: Re8chCiliumAgentMissing
       annotations:
-        description: Node {{ $labels.node }} is Ready but has no Ready Cilium agent
+        description: Node {{ $labels.node }} has stayed Ready but has no Ready Cilium agent
           Pod. Existing traffic keeps forwarding; new Pods and policy changes on this
           node wait.
         runbook_url: https://github.com/re8ch/service-backend/blob/main/runbooks/platform-history/k3s-cilium-gateway-operations-runbook-2026-08-16.md
         summary: A Ready node has no Ready Cilium agent
       expr: |-
-        max by (node) (kube_node_status_condition{condition="Ready",status="true"} == 1)
+        max by (node) (
+          (kube_node_status_condition{condition="Ready",status="true"} == 1)
+          and (min_over_time(kube_node_status_condition{condition="Ready",status="true"}[30m]) == 1)
+        )
         unless on (node) (
           max by (node) (
             kube_pod_info{exported_namespace="kube-system",created_by_kind="DaemonSet",created_by_name="cilium"}
