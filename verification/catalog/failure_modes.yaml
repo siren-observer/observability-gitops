@@ -367,7 +367,7 @@ modes:
       onset: 5m
       series_generated:
         count: 600
-        series: 'kube_pod_status_phase{namespace="batch",pod="p{i}",phase="Failed"}'
+        series: 'kube_pod_status_phase{job="re8ch-kube-state-metrics",namespace="observability-system",pod="ksm-0",exported_namespace="batch",exported_pod="p{i}",phase="Failed"}'
         values: '0x5 1x85'
 
   - id: alerting-pipeline-dead
