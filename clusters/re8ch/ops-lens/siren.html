@@ -281,7 +281,7 @@ window.dash = (() => {
     fn: (rst, ready, avail, chronic, alerts, change, corr, press) => {
       const PLATFORM = ['kube-system', 'observability-system', 'rook-ceph', 'cert-manager'], PER_HOUR = 3;
       const own = {}; for (const a of alerts) if (a.owner && !own[a.alertname]) own[a.alertname] = a.owner;
-      const nodeOwner = own.SirenNodeReadyDegraded || '未登记 owner';
+      const nodeOwner = own.Re8chNodeInventoryNotReady || '未登记 owner';
       const out = [], add = r => out.push(Object.assign({id: 'f' + out.length}, r));
       for (const r of rst) { const ph = r.v / 24; if (ph < 1) continue;
         add({action: PLATFORM.includes(r.exported_namespace) && ph >= PER_HOUR ? '叫人' : '工单', owner: `${r.exported_namespace} 负责人（未登记）`, title: `${r.exported_pod} 在崩溃循环`, evidence: '观测事实', level: 9, why: `24 小时重启 ${Math.round(r.v)} 次，约每小时 ${ph.toFixed(1)} 次` }); }

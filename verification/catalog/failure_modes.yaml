@@ -13,6 +13,9 @@
 #               passing without the catalog being updated (ratchet)
 #   external  - cannot be detected inside the ruleset by construction
 #
+# forbid_alerts lists alerts that must stay silent for the fault. A covered
+# mode fails when one of them fires, so noise is a regression too.
+#
 # Series notation follows promtool: "1x10" = 11 samples of 1, "0+5x20" =
 # counter growing by 5, "_x10" = 11 missing samples.
 version: 1
@@ -31,6 +34,8 @@ defaults:
       values: '1x600'
     - series: 'node_memory_SwapTotal_bytes{job="re8ch-node-storage-exporter",node="bg"}'
       values: '0x600'
+    - series: 'up{job="observability-system/kubelet",node="bg",instance="bg:10250"}'
+      values: '1x600'
     - series: 're8ch_toolchain_http_requests_total{cluster="c",namespace="bg",service="bg",component="bg",status_class="2xx"}'
       values: '0+60x600'
 modes:
@@ -52,7 +57,7 @@ modes:
     layer: workload-infra
     real_incident: '2026-12-10 muaya-ecs 在 NotReady 与 Ready 之间来回切换'
     signals: [kube_node_status_condition]
-    expect_alert: SirenNodeReadyDegraded
+    expect_alert: Re8chNodeInventoryNotReady
     deadline: 30m
     status: covered
     test:
@@ -189,20 +194,871 @@ modes:
         - series: 'pg_up{instance="10.0.0.1:9630",cls="pg-meta"}'
           values: '1x5 0x85'
 
-  - id: statefulset-unavailable
-    title: StatefulSet 副本未就绪
-    layer: stateful
-    signals: [kube_statefulset_status_replicas_ready]
-    expect_alert: Re8chStatefulSetUnavailable
+  - id: service-output-lost
+    title: 服务在健康节点上失去全部副本
+    layer: workload-infra
+    signals: [kube_pod_status_ready]
+    expect_alert: SirenServiceDown
+    forbid_alerts: [SirenNodeTookServicesDown, SirenServicesDownTogether]
     deadline: 15m
     status: covered
     test:
-      onset: 5m
+      onset: 70m
+      horizon: 130m
       series:
-        - series: 'kube_statefulset_replicas{namespace="db",statefulset="pg"}'
-          values: '3x90'
-        - series: 'kube_statefulset_status_replicas_ready{namespace="db",statefulset="pg"}'
-          values: '3x5 2x85'
+        - series: 'kube_deployment_spec_replicas{exported_namespace="app",deployment="api"}'
+          values: '2x130'
+        - series: 'kube_deployment_status_replicas_ready{exported_namespace="app",deployment="api"}'
+          values: '2x70 0x60'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="api-0",node="bg",created_by_kind="ReplicaSet",created_by_name="api-abc12"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="api-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="api-0",condition="true"}'
+          values: '1x70 0x60'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="api-1",node="bg",created_by_kind="ReplicaSet",created_by_name="api-abc12"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="api-1",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="api-1",condition="true"}'
+          values: '1x70 0x60'
+
+  - id: statefulset-redundancy-reduced
+    title: StatefulSet 少一个副本，服务仍有输出
+    layer: stateful
+    signals: [kube_pod_status_ready]
+    expect_alert: SirenServiceRedundancyReduced
+    forbid_alerts: [SirenClusterOutputLow, SirenServiceDown, SirenNodeTookServicesDown, SirenServicesDownTogether]
+    deadline: 40m
+    status: covered
+    test:
+      onset: 70m
+      horizon: 130m
+      series:
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="pg"}'
+          values: '3x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="pg"}'
+          values: '3x70 2x60'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="pg-0",node="bg",created_by_kind="StatefulSet",created_by_name="pg"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="pg-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="pg-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="pg-1",node="bg",created_by_kind="StatefulSet",created_by_name="pg"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="pg-1",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="pg-1",condition="true"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="pg-2",node="bg",created_by_kind="StatefulSet",created_by_name="pg"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="pg-2",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="pg-2",condition="true"}'
+          values: '1x70 0x60'
+
+  - id: node-lost-service-survives
+    title: 节点 NotReady，但服务在别的节点上仍有副本
+    layer: workload-infra
+    signals: [kube_node_status_condition, kube_pod_status_ready]
+    expect_alert: Re8chNodeInventoryNotReady
+    forbid_alerts: [SirenClusterOutputLow, SirenServiceDown, SirenNodeTookServicesDown, SirenServicesDownTogether, SirenAgentFleetDegraded, Re8chScrapeTargetDown]
+    deadline: 15m
+    status: covered
+    test:
+      onset: 70m
+      horizon: 130m
+      series:
+        - series: 'kube_node_status_condition{condition="Ready",status="true",node="n1"}'
+          values: '1x70 0x60'
+        - series: 'node_memory_SwapTotal_bytes{job="re8ch-node-storage-exporter",node="n1"}'
+          values: '0x130'
+        - series: 'up{job="observability-system/kubelet",node="n1",instance="n1:10250"}'
+          values: '1x70 0x60'
+        - series: 'kube_node_status_condition{condition="Ready",status="true",node="n2"}'
+          values: '1x130'
+        - series: 'node_memory_SwapTotal_bytes{job="re8ch-node-storage-exporter",node="n2"}'
+          values: '0x130'
+        - series: 'up{job="observability-system/kubelet",node="n2",instance="n2:10250"}'
+          values: '1x130'
+        - series: 'kube_deployment_spec_replicas{exported_namespace="app",deployment="api"}'
+          values: '2x130'
+        - series: 'kube_deployment_status_replicas_ready{exported_namespace="app",deployment="api"}'
+          values: '2x70 1x60'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="api-0",node="n1",created_by_kind="ReplicaSet",created_by_name="api-abc12"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="api-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="api-0",condition="true"}'
+          values: '1x70 0x60'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="api-1",node="n2",created_by_kind="ReplicaSet",created_by_name="api-abc12"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="api-1",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="api-1",condition="true"}'
+          values: '1x130'
+        - series: 'kube_daemonset_status_desired_number_scheduled{exported_namespace="app",daemonset="agent"}'
+          values: '2x130'
+        - series: 'kube_daemonset_status_number_ready{exported_namespace="app",daemonset="agent"}'
+          values: '2x70 1x60'
+        - series: 'kube_daemonset_created{exported_namespace="app",daemonset="agent"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="agent-0",node="n1",created_by_kind="DaemonSet",created_by_name="agent"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="agent-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="agent-0",condition="true"}'
+          values: '1x70 0x60'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="agent-1",node="n2",created_by_kind="DaemonSet",created_by_name="agent"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="agent-1",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="agent-1",condition="true"}'
+          values: '1x130'
+
+  - id: node-took-local-service
+    title: 节点 NotReady，带走只能在该节点运行的服务
+    layer: workload-infra
+    signals: [kube_node_status_condition, kube_pod_status_ready]
+    expect_alert: SirenNodeTookServicesDown
+    forbid_alerts: [SirenServiceDown, SirenServicesDownTogether]
+    deadline: 15m
+    status: covered
+    test:
+      onset: 70m
+      horizon: 130m
+      series:
+        - series: 'kube_node_status_condition{condition="Ready",status="true",node="n1"}'
+          values: '1x70 0x60'
+        - series: 'node_memory_SwapTotal_bytes{job="re8ch-node-storage-exporter",node="n1"}'
+          values: '0x130'
+        - series: 'up{job="observability-system/kubelet",node="n1",instance="n1:10250"}'
+          values: '1x70 0x60'
+        - series: 'kube_node_status_condition{condition="Ready",status="true",node="n2"}'
+          values: '1x130'
+        - series: 'node_memory_SwapTotal_bytes{job="re8ch-node-storage-exporter",node="n2"}'
+          values: '0x130'
+        - series: 'up{job="observability-system/kubelet",node="n2",instance="n2:10250"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="local"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="local"}'
+          values: '1x70 0x60'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="local-0",node="n1",created_by_kind="StatefulSet",created_by_name="local"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="local-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="local-0",condition="true"}'
+          values: '1x70 0x60'
+
+  - id: node-lost-cluster-degraded
+    title: 节点失效带走 20 个服务中的 1 个，整体只是降级
+    layer: workload-infra
+    signals: [kube_node_status_condition, kube_pod_status_ready]
+    expect_alert: SirenNodeTookServicesDown
+    forbid_alerts: [SirenClusterOutputLow, SirenServiceDown, SirenServicesDownTogether]
+    deadline: 25m
+    status: covered
+    test:
+      onset: 70m
+      horizon: 130m
+      series:
+        - series: 'kube_node_status_condition{condition="Ready",status="true",node="n1"}'
+          values: '1x70 0x60'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s0"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s0"}'
+          values: '1x70 0x60'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s0-0",node="n1",created_by_kind="StatefulSet",created_by_name="s0"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s0-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s0-0",condition="true"}'
+          values: '1x70 0x60'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s1"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s1"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s1-0",node="bg",created_by_kind="StatefulSet",created_by_name="s1"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s1-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s1-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s2"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s2"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s2-0",node="bg",created_by_kind="StatefulSet",created_by_name="s2"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s2-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s2-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s3"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s3"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s3-0",node="bg",created_by_kind="StatefulSet",created_by_name="s3"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s3-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s3-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s4"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s4"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s4-0",node="bg",created_by_kind="StatefulSet",created_by_name="s4"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s4-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s4-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s5"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s5"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s5-0",node="bg",created_by_kind="StatefulSet",created_by_name="s5"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s5-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s5-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s6"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s6"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s6-0",node="bg",created_by_kind="StatefulSet",created_by_name="s6"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s6-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s6-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s7"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s7"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s7-0",node="bg",created_by_kind="StatefulSet",created_by_name="s7"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s7-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s7-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s8"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s8"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s8-0",node="bg",created_by_kind="StatefulSet",created_by_name="s8"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s8-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s8-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s9"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s9"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s9-0",node="bg",created_by_kind="StatefulSet",created_by_name="s9"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s9-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s9-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s10"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s10"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s10-0",node="bg",created_by_kind="StatefulSet",created_by_name="s10"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s10-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s10-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s11"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s11"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s11-0",node="bg",created_by_kind="StatefulSet",created_by_name="s11"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s11-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s11-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s12"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s12"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s12-0",node="bg",created_by_kind="StatefulSet",created_by_name="s12"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s12-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s12-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s13"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s13"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s13-0",node="bg",created_by_kind="StatefulSet",created_by_name="s13"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s13-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s13-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s14"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s14"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s14-0",node="bg",created_by_kind="StatefulSet",created_by_name="s14"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s14-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s14-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s15"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s15"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s15-0",node="bg",created_by_kind="StatefulSet",created_by_name="s15"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s15-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s15-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s16"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s16"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s16-0",node="bg",created_by_kind="StatefulSet",created_by_name="s16"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s16-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s16-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s17"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s17"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s17-0",node="bg",created_by_kind="StatefulSet",created_by_name="s17"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s17-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s17-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s18"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s18"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s18-0",node="bg",created_by_kind="StatefulSet",created_by_name="s18"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s18-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s18-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s19"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s19"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s19-0",node="bg",created_by_kind="StatefulSet",created_by_name="s19"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s19-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s19-0",condition="true"}'
+          values: '1x130'
+
+  - id: cluster-output-low
+    title: 节点失效带走 20 个服务中的 3 个，整体输出不足
+    layer: workload-infra
+    signals: [kube_node_status_condition, kube_pod_status_ready]
+    expect_alert: SirenClusterOutputLow
+    forbid_alerts: [SirenServiceDown, SirenServicesDownTogether]
+    deadline: 25m
+    status: covered
+    test:
+      onset: 70m
+      horizon: 130m
+      series:
+        - series: 'kube_node_status_condition{condition="Ready",status="true",node="n1"}'
+          values: '1x70 0x60'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s0"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s0"}'
+          values: '1x70 0x60'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s0-0",node="n1",created_by_kind="StatefulSet",created_by_name="s0"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s0-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s0-0",condition="true"}'
+          values: '1x70 0x60'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s1"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s1"}'
+          values: '1x70 0x60'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s1-0",node="n1",created_by_kind="StatefulSet",created_by_name="s1"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s1-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s1-0",condition="true"}'
+          values: '1x70 0x60'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s2"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s2"}'
+          values: '1x70 0x60'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s2-0",node="n1",created_by_kind="StatefulSet",created_by_name="s2"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s2-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s2-0",condition="true"}'
+          values: '1x70 0x60'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s3"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s3"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s3-0",node="bg",created_by_kind="StatefulSet",created_by_name="s3"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s3-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s3-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s4"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s4"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s4-0",node="bg",created_by_kind="StatefulSet",created_by_name="s4"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s4-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s4-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s5"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s5"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s5-0",node="bg",created_by_kind="StatefulSet",created_by_name="s5"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s5-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s5-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s6"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s6"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s6-0",node="bg",created_by_kind="StatefulSet",created_by_name="s6"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s6-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s6-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s7"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s7"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s7-0",node="bg",created_by_kind="StatefulSet",created_by_name="s7"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s7-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s7-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s8"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s8"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s8-0",node="bg",created_by_kind="StatefulSet",created_by_name="s8"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s8-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s8-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s9"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s9"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s9-0",node="bg",created_by_kind="StatefulSet",created_by_name="s9"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s9-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s9-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s10"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s10"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s10-0",node="bg",created_by_kind="StatefulSet",created_by_name="s10"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s10-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s10-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s11"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s11"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s11-0",node="bg",created_by_kind="StatefulSet",created_by_name="s11"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s11-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s11-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s12"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s12"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s12-0",node="bg",created_by_kind="StatefulSet",created_by_name="s12"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s12-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s12-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s13"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s13"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s13-0",node="bg",created_by_kind="StatefulSet",created_by_name="s13"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s13-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s13-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s14"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s14"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s14-0",node="bg",created_by_kind="StatefulSet",created_by_name="s14"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s14-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s14-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s15"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s15"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s15-0",node="bg",created_by_kind="StatefulSet",created_by_name="s15"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s15-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s15-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s16"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s16"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s16-0",node="bg",created_by_kind="StatefulSet",created_by_name="s16"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s16-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s16-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s17"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s17"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s17-0",node="bg",created_by_kind="StatefulSet",created_by_name="s17"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s17-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s17-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s18"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s18"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s18-0",node="bg",created_by_kind="StatefulSet",created_by_name="s18"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s18-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s18-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="s19"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="s19"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s19-0",node="bg",created_by_kind="StatefulSet",created_by_name="s19"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s19-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s19-0",condition="true"}'
+          values: '1x130'
+
+  - id: ready-node-unreachable
+    title: 节点显示 Ready 但网络不通，Pod 也仍显示就绪
+    layer: network
+    real_incident: '2026-12 一台节点整周 Ready 但与其他节点不通'
+    signals: [up, kube_pod_status_ready]
+    expect_alert: SirenNodeTookServicesDown
+    forbid_alerts: [SirenServiceDown, Re8chScrapeTargetDown]
+    deadline: 25m
+    status: covered
+    test:
+      onset: 70m
+      horizon: 130m
+      series:
+        - series: 'kube_node_status_condition{condition="Ready",status="true",node="n1"}'
+          values: '1x130'
+        - series: 'node_memory_SwapTotal_bytes{job="re8ch-node-storage-exporter",node="n1"}'
+          values: '0x130'
+        - series: 'up{job="observability-system/kubelet",node="n1",instance="n1:10250"}'
+          values: '1x70 0x60'
+        - series: 'kube_node_status_condition{condition="Ready",status="true",node="n2"}'
+          values: '1x130'
+        - series: 'node_memory_SwapTotal_bytes{job="re8ch-node-storage-exporter",node="n2"}'
+          values: '0x130'
+        - series: 'up{job="observability-system/kubelet",node="n2",instance="n2:10250"}'
+          values: '1x130'
+        - series: 'kube_statefulset_replicas{exported_namespace="app",statefulset="local"}'
+          values: '1x130'
+        - series: 'kube_statefulset_status_replicas_ready{exported_namespace="app",statefulset="local"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="local-0",node="n1",created_by_kind="StatefulSet",created_by_name="local"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="local-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="local-0",condition="true"}'
+          values: '1x130'
+
+  - id: collector-lost-nodes
+    title: 采集端自己断网，抓不到任何节点
+    layer: collect
+    real_incident: '2026-12-19 02:00 UTC 采集目标从 65 降到 19，节点都正常'
+    signals: [up]
+    expect_alert: Re8chScrapeTargetDown
+    forbid_alerts: [SirenClusterOutputLow, SirenServiceDown, SirenNodeTookServicesDown, SirenServicesDownTogether, Re8chNodeInventoryNotReady]
+    deadline: 25m
+    status: covered
+    test:
+      onset: 70m
+      horizon: 130m
+      series:
+        - series: 'kube_node_status_condition{condition="Ready",status="true",node="n1"}'
+          values: '1x130'
+        - series: 'node_memory_SwapTotal_bytes{job="re8ch-node-storage-exporter",node="n1"}'
+          values: '0x130'
+        - series: 'up{job="observability-system/kubelet",node="n1",instance="n1:10250"}'
+          values: '1x70 0x60'
+        - series: 'kube_node_status_condition{condition="Ready",status="true",node="n2"}'
+          values: '1x130'
+        - series: 'node_memory_SwapTotal_bytes{job="re8ch-node-storage-exporter",node="n2"}'
+          values: '0x130'
+        - series: 'up{job="observability-system/kubelet",node="n2",instance="n2:10250"}'
+          values: '1x70 0x60'
+        - series: 'kube_node_status_condition{condition="Ready",status="true",node="n3"}'
+          values: '1x130'
+        - series: 'node_memory_SwapTotal_bytes{job="re8ch-node-storage-exporter",node="n3"}'
+          values: '0x130'
+        - series: 'up{job="observability-system/kubelet",node="n3",instance="n3:10250"}'
+          values: '1x70 0x60'
+        - series: 'kube_deployment_spec_replicas{exported_namespace="app",deployment="api"}'
+          values: '1x130'
+        - series: 'kube_deployment_status_replicas_ready{exported_namespace="app",deployment="api"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="api-0",node="n1",created_by_kind="ReplicaSet",created_by_name="api-abc12"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="api-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="api-0",condition="true"}'
+          values: '1x130'
+
+  - id: many-services-lost-together
+    title: 健康节点上 11 个服务同时失去输出
+    layer: workload-infra
+    real_incident: '2026-12-17 00:05 UTC 就绪 Pod 从 425 降到 306'
+    signals: [kube_pod_status_ready]
+    expect_alert: SirenServicesDownTogether
+    forbid_alerts: [SirenServiceDown, SirenNodeTookServicesDown]
+    deadline: 10m
+    status: covered
+    test:
+      onset: 70m
+      horizon: 130m
+      series:
+        - series: 'kube_deployment_spec_replicas{exported_namespace="app",deployment="s0"}'
+          values: '1x130'
+        - series: 'kube_deployment_status_replicas_ready{exported_namespace="app",deployment="s0"}'
+          values: '1x70 0x60'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s0-0",node="bg",created_by_kind="ReplicaSet",created_by_name="s0-abc12"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s0-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s0-0",condition="true"}'
+          values: '1x70 0x60'
+        - series: 'kube_deployment_spec_replicas{exported_namespace="app",deployment="s1"}'
+          values: '1x130'
+        - series: 'kube_deployment_status_replicas_ready{exported_namespace="app",deployment="s1"}'
+          values: '1x70 0x60'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s1-0",node="bg",created_by_kind="ReplicaSet",created_by_name="s1-abc12"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s1-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s1-0",condition="true"}'
+          values: '1x70 0x60'
+        - series: 'kube_deployment_spec_replicas{exported_namespace="app",deployment="s2"}'
+          values: '1x130'
+        - series: 'kube_deployment_status_replicas_ready{exported_namespace="app",deployment="s2"}'
+          values: '1x70 0x60'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s2-0",node="bg",created_by_kind="ReplicaSet",created_by_name="s2-abc12"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s2-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s2-0",condition="true"}'
+          values: '1x70 0x60'
+        - series: 'kube_deployment_spec_replicas{exported_namespace="app",deployment="s3"}'
+          values: '1x130'
+        - series: 'kube_deployment_status_replicas_ready{exported_namespace="app",deployment="s3"}'
+          values: '1x70 0x60'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s3-0",node="bg",created_by_kind="ReplicaSet",created_by_name="s3-abc12"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s3-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s3-0",condition="true"}'
+          values: '1x70 0x60'
+        - series: 'kube_deployment_spec_replicas{exported_namespace="app",deployment="s4"}'
+          values: '1x130'
+        - series: 'kube_deployment_status_replicas_ready{exported_namespace="app",deployment="s4"}'
+          values: '1x70 0x60'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s4-0",node="bg",created_by_kind="ReplicaSet",created_by_name="s4-abc12"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s4-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s4-0",condition="true"}'
+          values: '1x70 0x60'
+        - series: 'kube_deployment_spec_replicas{exported_namespace="app",deployment="s5"}'
+          values: '1x130'
+        - series: 'kube_deployment_status_replicas_ready{exported_namespace="app",deployment="s5"}'
+          values: '1x70 0x60'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s5-0",node="bg",created_by_kind="ReplicaSet",created_by_name="s5-abc12"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s5-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s5-0",condition="true"}'
+          values: '1x70 0x60'
+        - series: 'kube_deployment_spec_replicas{exported_namespace="app",deployment="s6"}'
+          values: '1x130'
+        - series: 'kube_deployment_status_replicas_ready{exported_namespace="app",deployment="s6"}'
+          values: '1x70 0x60'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s6-0",node="bg",created_by_kind="ReplicaSet",created_by_name="s6-abc12"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s6-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s6-0",condition="true"}'
+          values: '1x70 0x60'
+        - series: 'kube_deployment_spec_replicas{exported_namespace="app",deployment="s7"}'
+          values: '1x130'
+        - series: 'kube_deployment_status_replicas_ready{exported_namespace="app",deployment="s7"}'
+          values: '1x70 0x60'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s7-0",node="bg",created_by_kind="ReplicaSet",created_by_name="s7-abc12"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s7-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s7-0",condition="true"}'
+          values: '1x70 0x60'
+        - series: 'kube_deployment_spec_replicas{exported_namespace="app",deployment="s8"}'
+          values: '1x130'
+        - series: 'kube_deployment_status_replicas_ready{exported_namespace="app",deployment="s8"}'
+          values: '1x70 0x60'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s8-0",node="bg",created_by_kind="ReplicaSet",created_by_name="s8-abc12"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s8-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s8-0",condition="true"}'
+          values: '1x70 0x60'
+        - series: 'kube_deployment_spec_replicas{exported_namespace="app",deployment="s9"}'
+          values: '1x130'
+        - series: 'kube_deployment_status_replicas_ready{exported_namespace="app",deployment="s9"}'
+          values: '1x70 0x60'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s9-0",node="bg",created_by_kind="ReplicaSet",created_by_name="s9-abc12"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s9-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s9-0",condition="true"}'
+          values: '1x70 0x60'
+        - series: 'kube_deployment_spec_replicas{exported_namespace="app",deployment="s10"}'
+          values: '1x130'
+        - series: 'kube_deployment_status_replicas_ready{exported_namespace="app",deployment="s10"}'
+          values: '1x70 0x60'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="s10-0",node="bg",created_by_kind="ReplicaSet",created_by_name="s10-abc12"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="s10-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="s10-0",condition="true"}'
+          values: '1x70 0x60'
+
+  - id: agent-fleet-degraded
+    title: DaemonSet 在一半健康节点上不可用
+    layer: workload-infra
+    signals: [kube_pod_status_ready]
+    expect_alert: SirenAgentFleetDegraded
+    forbid_alerts: [SirenClusterOutputLow, SirenServiceDown, SirenNodeTookServicesDown, SirenServicesDownTogether]
+    deadline: 15m
+    status: covered
+    test:
+      onset: 70m
+      horizon: 130m
+      series:
+        - series: 'kube_node_status_condition{condition="Ready",status="true",node="n1"}'
+          values: '1x130'
+        - series: 'node_memory_SwapTotal_bytes{job="re8ch-node-storage-exporter",node="n1"}'
+          values: '0x130'
+        - series: 'up{job="observability-system/kubelet",node="n1",instance="n1:10250"}'
+          values: '1x130'
+        - series: 'kube_daemonset_status_desired_number_scheduled{exported_namespace="app",daemonset="agent"}'
+          values: '2x130'
+        - series: 'kube_daemonset_status_number_ready{exported_namespace="app",daemonset="agent"}'
+          values: '2x70 1x60'
+        - series: 'kube_daemonset_created{exported_namespace="app",daemonset="agent"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="agent-0",node="bg",created_by_kind="DaemonSet",created_by_name="agent"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="agent-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="agent-0",condition="true"}'
+          values: '1x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="agent-1",node="n1",created_by_kind="DaemonSet",created_by_name="agent"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="agent-1",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="agent-1",condition="true"}'
+          values: '1x70 0x60'
+
+  - id: workload-long-idle
+    title: 工作负载从未就绪，属于长期闲置
+    layer: workload-infra
+    signals: [kube_pod_status_ready]
+    expect_alert: SirenServicesIdle
+    forbid_alerts: [SirenClusterOutputLow, SirenServiceDown, SirenNodeTookServicesDown, SirenServicesDownTogether]
+    deadline: 60m
+    status: covered
+    test:
+      onset: 70m
+      horizon: 130m
+      series:
+        - series: 'kube_deployment_spec_replicas{exported_namespace="app",deployment="old"}'
+          values: '1x130'
+        - series: 'kube_deployment_status_replicas_ready{exported_namespace="app",deployment="old"}'
+          values: '0x130'
+        - series: 'kube_pod_info{exported_namespace="app",exported_pod="old-0",node="bg",created_by_kind="ReplicaSet",created_by_name="old-abc12"}'
+          values: '1x130'
+        - series: 'kube_pod_status_phase{exported_namespace="app",exported_pod="old-0",phase="Running"}'
+          values: '1x130'
+        - series: 'kube_pod_status_ready{exported_namespace="app",exported_pod="old-0",condition="true"}'
+          values: '0x130'
+
+  - id: used-pvc-pending
+    title: 正在被 Pod 使用的 PVC 一直 Pending
+    layer: stateful
+    signals: [kube_persistentvolumeclaim_status_phase]
+    expect_alert: Re8chPVCPending
+    deadline: 20m
+    status: covered
+    test:
+      onset: 70m
+      horizon: 130m
+      series:
+        - series: 'kube_persistentvolumeclaim_status_phase{exported_namespace="app",persistentvolumeclaim="data",phase="Pending"}'
+          values: '0x70 1x60'
+        - series: 'kube_pod_spec_volumes_persistentvolumeclaims_info{exported_namespace="app",exported_pod="db-0",persistentvolumeclaim="data"}'
+          values: '1x130'
 
   - id: ceph-osd-down
     title: Ceph OSD down

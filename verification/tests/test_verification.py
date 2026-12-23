@@ -116,3 +116,15 @@ def test_http_5xx_alerts_read_a_guarded_counter():
     for name in ("Re8chApplicationHighErrorRatio", "SirenErrorBudgetBurnFast"):
         for metric in metrics_in(alerts[name]):
             assert any(f"absent_over_time({metric}[" in e for e in alerts.values()), (name, metric)
+
+
+def test_service_health_rules_match_their_generator():
+    from verification import service_health
+    text = service_health.SOURCE.read_text()
+    assert service_health.apply(text) == text, "run: python -m verification.service_health --write"
+
+
+def test_service_health_queries_fit_the_datasource_limit():
+    from verification import service_health
+    # VictoriaMetrics rejects queries over 16 KiB (-search.maxQueryLen).
+    assert all(len(r["expr"]) < 16384 for r in service_health.group()["rules"])

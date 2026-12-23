@@ -63,9 +63,12 @@ def test_siren_readiness_and_customer_alerts_are_separate():
     assert all(c['jsonPointer'] == '/status/updateStatus' and c['equals'] == 'operational' for c in checks)
     groups = next(o['spec']['groups'] for o in objects if o['kind'] == 'VMRule')
     alerts = {r['alert']: r for g in groups for r in g['rules'] if 'alert' in r}
-    assert alerts['Re8chNodeInventoryNotReady']['labels']['severity'] == 'warning'
-    assert alerts['SirenCoreNodeNotReady']['labels']['severity'] == 'critical'
-    assert alerts['SirenNodeReadyDegraded']['labels']['signal_domain'] == 'customer'
+    assert alerts['Re8chNodeInventoryNotReady']['labels']['severity'] == 'info'
+    assert alerts['SirenCoreNodeNotReady']['labels']['severity'] == 'warning'
+    # A failed node is degraded, never an error; lost output is the error.
+    assert alerts['SirenNodeTookServicesDown']['labels']['severity'] == 'warning'
+    for name in ('SirenClusterOutputLow', 'SirenServiceDown', 'SirenServicesDownTogether'):
+        assert alerts[name]['labels']['severity'] == 'critical'
     assert 'unless' in alerts['SirenUnmatchedMetricsService']['expr']
     for name in ('SirenPigstyTargetMissing', 'SirenNetworkTargetMissing'):
         assert 'absent_over_time' in alerts[name]['expr']
