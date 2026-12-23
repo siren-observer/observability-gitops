@@ -25,6 +25,10 @@ defaults:
   background_series:
     - series: 'kube_node_status_condition{condition="Ready",status="true",node="bg"}'
       values: '1x600'
+    - series: 'kube_pod_info{exported_namespace="kube-system",created_by_kind="DaemonSet",created_by_name="cilium",exported_pod="cilium-bg",node="bg"}'
+      values: '1x600'
+    - series: 'kube_pod_status_ready{exported_namespace="kube-system",condition="true",exported_pod="cilium-bg"}'
+      values: '1x600'
     - series: 'node_memory_SwapTotal_bytes{job="re8ch-node-storage-exporter",node="bg"}'
       values: '0x600'
     - series: 're8ch_toolchain_http_requests_total{cluster="c",namespace="bg",service="bg",component="bg",status_class="2xx"}'
@@ -216,20 +220,58 @@ modes:
           values: '1x90'
 
   - id: cilium-agent-missing
-    title: 某节点上没有健康的 Cilium agent
+    title: 一台 Ready 节点上没有就绪的 Cilium agent
     layer: network
-    signals: [up]
+    signals: [kube_node_status_condition, kube_pod_info, kube_pod_status_ready]
     expect_alert: Re8chCiliumAgentMissing
-    deadline: 10m
+    deadline: 20m
     status: covered
-    closed: '2026-12-11 owner chose batch A; was: count by (node)(up==1) < 1 恒为假：count() 结果至少是 1，没有健康 agent 时序列直接消失。这条规则在数学上不可能触发'
+    closed: '2026-12-11 owner chose batch A; was: count by (node)(up==1) < 1 恒为假。2026-12-23 owner 要求容忍单台丢失：改看 Pod 就绪，单台降为 warning'
     test:
       onset: 5m
       series:
-        - series: 'up{service="cilium-agent",node="n2",instance="n2:9962",job="cilium-agent"}'
-          values: '1x5 0x85'
-        - series: 'kube_node_info{node="n2"}'
+        - series: 'kube_node_status_condition{condition="Ready",status="true",node="n1"}'
           values: '1x90'
+        - series: 'kube_pod_info{exported_namespace="kube-system",created_by_kind="DaemonSet",created_by_name="cilium",exported_pod="cilium-n1",node="n1"}'
+          values: '1x90'
+        - series: 'kube_pod_status_ready{exported_namespace="kube-system",condition="true",exported_pod="cilium-n1"}'
+          values: '1x90'
+        - series: 'kube_node_status_condition{condition="Ready",status="true",node="n2"}'
+          values: '1x90'
+        - series: 'kube_pod_info{exported_namespace="kube-system",created_by_kind="DaemonSet",created_by_name="cilium",exported_pod="cilium-n2",node="n2"}'
+          values: '1x90'
+        - series: 'kube_pod_status_ready{exported_namespace="kube-system",condition="true",exported_pod="cilium-n2"}'
+          values: '1x5 0x85'
+        - series: 'kube_node_status_condition{condition="Ready",status="true",node="n3"}'
+          values: '1x90'
+        - series: 'kube_pod_info{exported_namespace="kube-system",created_by_kind="DaemonSet",created_by_name="cilium",exported_pod="cilium-n3",node="n3"}'
+          values: '1x90'
+        - series: 'kube_pod_status_ready{exported_namespace="kube-system",condition="true",exported_pod="cilium-n3"}'
+          values: '1x90'
+
+  - id: cilium-fleet-degraded
+    title: 至少一半 Ready 节点上没有就绪的 Cilium agent
+    layer: network
+    signals: [kube_node_status_condition, kube_pod_info, kube_pod_status_ready]
+    expect_alert: Re8chCiliumFleetDegraded
+    deadline: 10m
+    status: covered
+    closed: '2026-12-23 owner 要求容忍单台丢失，大面积丢失仍为 critical'
+    test:
+      onset: 5m
+      series:
+        - series: 'kube_node_status_condition{condition="Ready",status="true",node="n1"}'
+          values: '1x90'
+        - series: 'kube_pod_info{exported_namespace="kube-system",created_by_kind="DaemonSet",created_by_name="cilium",exported_pod="cilium-n1",node="n1"}'
+          values: '1x90'
+        - series: 'kube_pod_status_ready{exported_namespace="kube-system",condition="true",exported_pod="cilium-n1"}'
+          values: '1x5 0x85'
+        - series: 'kube_node_status_condition{condition="Ready",status="true",node="n2"}'
+          values: '1x90'
+        - series: 'kube_pod_info{exported_namespace="kube-system",created_by_kind="DaemonSet",created_by_name="cilium",exported_pod="cilium-n2",node="n2"}'
+          values: '1x90'
+        - series: 'kube_pod_status_ready{exported_namespace="kube-system",condition="true",exported_pod="cilium-n2"}'
+          values: '1x5 0x85'
 
   - id: http-5xx-outage
     title: 应用 50% 请求 5xx（10 rps）
