@@ -100,6 +100,7 @@ spec:
     allowClusterScoped: false
     requireExisting: true
     forceConflictObjects:
+    - operator.victoriametrics.com/VMAlert/observability-system/re8ch
     - operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-exporter
     - operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-kube-state-metrics
   inventory:

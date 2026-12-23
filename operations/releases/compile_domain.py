@@ -96,8 +96,9 @@ def compile_outputs():
                 {'name': 'custom-resources', 'kinds': ['VMRule']},
                 {'name': 'runtime', 'kinds': sorted({d['kind'] for d in objects} - {'VMRule'})},
             ]
-            # Legacy shared ownership is limited to these two customer objects.
+            # Legacy shared ownership is limited to these reviewed objects.
             handoff = {
+                'operator.victoriametrics.com/VMAlert/observability-system/re8ch',
                 'operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-exporter',
                 'operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-kube-state-metrics',
             }

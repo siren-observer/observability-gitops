@@ -133,6 +133,11 @@ SIREN_INVENTORY = (
     "core/ConfigMap/observability-system/ops-lens-code",
     "apps/Deployment/observability-system/ops-lens",
 )
+COLLECTION_INVENTORY = (
+    "operator.victoriametrics.com/VLAgent/observability-system/re8ch",
+    "operator.victoriametrics.com/VMAlert/observability-system/re8ch",
+)
+PARTIAL_INVENTORIES = {"collection": COLLECTION_INVENTORY, "siren": SIREN_INVENTORY}
 
 
 def compile_bundle(contract: dict, rendered: bytes) -> tuple[bytes, dict]:
@@ -156,11 +161,12 @@ def compile_bundle(contract: dict, rendered: bytes) -> tuple[bytes, dict]:
     if missing:
         raise ValueError(f"objects are not assigned to a stage: {sorted(missing)}")
     if contract["metadata"]["name"] == SIREN_RELEASE:
-        if not set(SIREN_INVENTORY).issubset(assigned):
-            raise ValueError("missing Siren stage objects")
-        for stage in stages:
-            stage["inventory"] = [ref for ref in stage["inventory"] if ref not in SIREN_INVENTORY]
-        stages.append({"name": "siren", "inventory": list(SIREN_INVENTORY)})
+        for name, partial in PARTIAL_INVENTORIES.items():
+            if not set(partial).issubset(assigned):
+                raise ValueError(f"missing {name} stage objects")
+            for stage in stages:
+                stage["inventory"] = [ref for ref in stage["inventory"] if ref not in partial]
+            stages.append({"name": name, "inventory": list(partial)})
     manifest = {
         "schemaVersion": "delivery.re8ch.com/release-bundle/v1alpha1",
         "releaseId": contract["metadata"]["name"],
