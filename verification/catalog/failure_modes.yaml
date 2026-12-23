@@ -226,7 +226,7 @@ modes:
   - id: service-lost-for-hours
     title: 服务停掉超过 1 小时后仍要继续报
     layer: workload-infra
-    real_incident: '2026-12-23 13:10 UTC 上线回读：4 个停掉多时的服务没有出现在告警里'
+    real_incident: '2026-12-23 13:10 UTC 上线回读：3 个停掉多时的服务没有出现在告警里'
     signals: [kube_pod_status_ready]
     expect_alert: SirenServiceDown
     forbid_alerts: [SirenServicesIdle]

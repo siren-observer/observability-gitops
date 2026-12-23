@@ -41,6 +41,8 @@ Run these against the analytics store:
 - A Ready replica stands for output. Failed requests are covered by the 5xx
   and error-budget rules.
 - A service that never became ready counts as idle, not as lost.
+- Past readiness is sampled at five points. A service that is ready only for
+  short moments can miss all of them and count as idle.
 - A lost service with one Pod on an unhealthy node is blamed on that node, even
   when it also has a broken Pod elsewhere.
 - Disk rules ignore node health, because a full disk is often why a node fails.
