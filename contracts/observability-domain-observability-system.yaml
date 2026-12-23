@@ -42,7 +42,6 @@ spec:
     - operator.victoriametrics.com/VMRule
     - operator.victoriametrics.com/VMServiceScrape
     - operator.victoriametrics.com/VMSingle
-    - operator.victoriametrics.com/VMStaticScrape
     - operator.victoriametrics.com/VTCluster
     objectNames:
     - advanced-fabric-dns
@@ -55,7 +54,6 @@ spec:
     - cilium-agent
     - cilium-envoy-gateway
     - cilium-operator
-    - hubble-metrics
     - kube-state-metrics
     - kubelet
     - kubelet-cadvisor
@@ -101,10 +99,11 @@ spec:
     requireExisting: true
     forceConflictObjects:
     - operator.victoriametrics.com/VMAlert/observability-system/re8ch
+    - operator.victoriametrics.com/VMPodScrape/observability-system/cilium-agent
     - operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-exporter
     - operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-kube-state-metrics
   inventory:
-    digest: sha256:6b5f2a7e0f39bd1ffe2f93672b8b5a63b1e5739d8514faad87f1032ae8b38e64
+    digest: sha256:c598e77d7e0e96a44f9d806f5b47db3b88cab006107663f8fe36aa882eb4e98d
   lifecycle:
     prune: false
     healthTimeoutSeconds: 300
@@ -139,5 +138,4 @@ spec:
       - VMPodScrape
       - VMServiceScrape
       - VMSingle
-      - VMStaticScrape
       - VTCluster

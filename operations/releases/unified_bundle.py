@@ -136,6 +136,7 @@ SIREN_INVENTORY = (
 COLLECTION_INVENTORY = (
     "operator.victoriametrics.com/VLAgent/observability-system/re8ch",
     "operator.victoriametrics.com/VMAlert/observability-system/re8ch",
+    "operator.victoriametrics.com/VMPodScrape/observability-system/cilium-agent",
 )
 PARTIAL_INVENTORIES = {"collection": COLLECTION_INVENTORY, "siren": SIREN_INVENTORY}
 

@@ -79,6 +79,7 @@ def test_telemetry_takeover_excludes_all_unrelated_objects():
     assert spec['lifecycle']['prune'] is False
     assert spec['authorization']['forceConflictObjects'] == [
         'operator.victoriametrics.com/VMAlert/observability-system/re8ch',
+        'operator.victoriametrics.com/VMPodScrape/observability-system/cilium-agent',
         'operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-exporter',
         'operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-kube-state-metrics',
     ]
@@ -115,3 +116,16 @@ def test_log_collector_and_alert_state_configuration():
         'scheduling.re8ch.com/capacity-window'}
     alert = objects['VMAlert', 're8ch']
     assert alert['remoteRead']['url'] == alert['remoteWrite']['url']
+
+
+def test_cilium_scrape_covers_agent_and_hubble_listeners():
+    import yaml
+    path = ROOT / 'releases/observability-domain-observability-system/resources.yaml'
+    scrape, = [d for d in yaml.safe_load_all(path.read_text())
+               if d['kind'] == 'VMPodScrape' and d['metadata']['name'] == 'cilium-agent']
+    found = {}
+    for endpoint in scrape['spec']['podMetricsEndpoints']:
+        labels = {r['targetLabel']: r['replacement'] for r in endpoint['relabelConfigs'] if 'replacement' in r}
+        found[labels['service']] = (labels['__address__'], labels.get('job'))
+    # Alerts read up{service="cilium-agent"} and up{job="hubble-metrics"}.
+    assert found == {'cilium-agent': ('${1}:9962', None), 'hubble': ('${1}:9965', 'hubble-metrics')}
