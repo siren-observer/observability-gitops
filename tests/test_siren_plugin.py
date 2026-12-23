@@ -156,9 +156,9 @@ def test_triage_puts_the_new_alert_first_and_explains_the_reset(lens):
     assert "OldFault" in out["timer_reset_note"]
     assert out["nodes_not_ready"] == ["b"] and out["alert_pipeline"].startswith("watchdog firing")
     assert [r["deployment"] for r in out["releases_last_2h"]] == ["shop/cart"]
-    assert len(seen) <= 9
+    assert len(seen) <= 11
     lens.call_plugin("siren_triage", {})
-    assert len(seen) <= 9               # served from cache
+    assert len(seen) <= 11              # served from cache
 
 
 def test_failed_reads_are_reported_without_the_query(lens):
@@ -180,6 +180,62 @@ def test_alert_and_timeline_carry_the_base_rate(lens):
     assert kinds == [("release", "shop/cart"), ("alert_started", "FreshFault")]
     assert line["events"][1]["releases_30m_before"] == ["shop/cart"]
     assert "cause" in " ".join(line["reading"])
+
+
+def test_late_alert_samples_do_not_look_like_recovery(lens):
+    """Rule results reach the store up to 90 s late, so a read at the current moment misses alerts."""
+    cluster(lens)
+    complete, written = lens.prom_range, time.time() - 90
+
+    def late(expr, start, end, step, ds="raw"):
+        rows = complete(expr, start, end, step, ds)
+        if ds == "analytics":
+            rows = [{**r, "points": [p for p in r["points"] if p[0] <= written]} for r in rows]
+        return rows
+    lens.prom_range = late
+    out = lens.call_plugin("siren_triage", {})
+    assert out["alert_pipeline"].startswith("watchdog firing") and out["alerts"]["chronic"] and out["alerts"]["new"]
+    assert out["resolved_last_24h"] == []
+    assert not [e for e in lens.call_plugin("siren_timeline", {"window": "1h"})["events"] if e["kind"] == "alert_stopped"]
+
+
+def test_incomplete_triage_is_not_kept(lens, monkeypatch):
+    cluster(lens, fail=("ALERTS",))
+    assert lens.call_plugin("siren_triage", {})["alert_pipeline"].startswith("WATCHDOG NOT SEEN")
+    cluster(lens)
+    clock = time.time() + 11
+    monkeypatch.setattr(lens.siren_plugin.time, "time", lambda: clock)
+    out = lens.call_plugin("siren_triage", {})
+    assert out["alert_pipeline"].startswith("watchdog firing") and "_partial" not in out
+
+
+def test_pileups_flapping_nodes_and_resolved_alerts_are_visible(lens):
+    cluster(lens)
+    usual, gone = lens.prom_range, time.time() - 2 * HOUR
+
+    def rng(expr, start, end, step, ds="raw"):
+        grid = [start + i * step for i in range(int((end - start) // step) + 1)]
+        if "kube_pod_info" in expr:
+            n = 100.0 if "offset 1h" in expr else 112.0
+            return [{"labels": {"exported_namespace": "net", "created_by_name": "relay-1"}, "points": [(t, n) for t in grid]}]
+        if expr.startswith("count(sum by"):
+            return [{"labels": {}, "points": [(t, 18.0) for t in grid]}]
+        rows = usual(expr, start, end, step, ds)
+        if "kube_node_status_condition" in expr:
+            rows.append({"labels": {"node": "shaky"}, "points": [(t, float(i % 2)) for i, t in enumerate(grid)]})
+        if expr.startswith("count by (alertname"):
+            rows.append({"labels": {"alertname": "DiskFull", "severity": "warning"}, "points": [(t, 1.0) for t in grid if t <= gone]})
+        return [r for r in rows if r["points"]]
+    lens.prom_range = rng
+    out = lens.call_plugin("siren_triage", {})
+    assert out["pod_pileups"] == [{"replicaset": "net/relay-1", "pods_beyond_desired": 112, "one_hour_ago": 100}]
+    assert out["pods_restarting_3_or_more_last_hour"] == 18
+    assert [a["alertname"] for a in out["resolved_last_24h"]] == ["DiskFull"]
+    assert [n["node"] for n in out["nodes_flapping_6h"]] == ["shaky"] and out["nodes_flapping_6h"][0]["ready_share"] == 0.49
+    line = lens.call_plugin("siren_timeline", {"window": "6h"})
+    assert {a["alertname"]: a["still_firing_at_end"] for a in line["firing_at_start"]} == {"OldFault": True, "DiskFull": False}
+    assert [n["node"] for n in line["flapping_nodes"]] == ["shaky"]
+    assert not [e for e in line["events"] if e["what"] == "shaky"]
 
 
 def test_evidence_tool_end_to_end(lens):

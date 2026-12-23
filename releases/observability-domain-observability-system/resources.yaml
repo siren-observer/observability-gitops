@@ -2117,7 +2117,7 @@ data:
     \ os\nimport random\nimport secrets\nimport statistics as st\nimport sys\nimport\
     \ threading\nimport time\nimport urllib.parse\nimport urllib.request\nfrom http.server\
     \ import BaseHTTPRequestHandler, ThreadingHTTPServer\n\nsys.path.append(os.path.dirname(os.path.abspath(__file__)))\n\
-    import siren_plugin  # noqa: E402 - ships beside this file\n\nVERSION = \"0.7.0\"\
+    import siren_plugin  # noqa: E402 - ships beside this file\n\nVERSION = \"0.7.1\"\
     \nSIREN_PUBLIC_HOST = \"siren.service.re8ch.com\"\nSIREN_WEBSITE = \"https://srn.observer/?view=live\"\
     \nDATASOURCES = {\n    \"raw\": os.environ.get(\"OPS_LENS_RAW_URL\",\n       \
     \                   \"http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus\"\
@@ -4115,32 +4115,42 @@ data:
     \ HOUR             # or in the current run for more than a day\nWINDOWS = {\"\
     1h\": (HOUR, 60), \"6h\": (6 * HOUR, 60), \"24h\": (24 * HOUR, 300)}\nEVIDENCE_RANGES\
     \ = {\"24h\": (24 * HOUR, 300), \"7d\": (7 * 24 * HOUR, 1800)}\nALPHA = 0.05\n\
-    MAX_LAG = 3\n\nFIRING = 'count by (alertname, severity) (ALERTS{alertstate=\"\
-    firing\"%s})'\nRELEASES = ('max by (exported_namespace, owner_name, replicaset)\
-    \ (kube_replicaset_created '\n            '* on (exported_namespace, replicaset)\
-    \ group_left(owner_name) '\n            'kube_replicaset_owner{owner_kind=\"Deployment\"\
-    }) > %d')\nNODE_READY = 'max by (node) (kube_node_status_condition{condition=\"\
-    Ready\",status=\"true\"})'\nRESTARTS = 'topk(5, sum by (exported_namespace, exported_pod)\
-    \ (increase(kube_pod_container_status_restarts_total[1h])) > 0)'\nTARGETS = 'count\
-    \ by (job) (up == 0)'\nPRESSURE = 'max by (entity) (siren_entity_pressure) > 1'\n\
-    COVERAGE = 'count(up == 1)'\n\nSIGNAL_NAMES = {\n    \"api_rps\": \"Kubernetes\
-    \ API requests per second\", \"api_p99\": \"Kubernetes API p99 latency (ms)\"\
-    ,\n    \"cpu\": \"container CPU (cores)\", \"disk_w\": \"container disk writes\
-    \ (MB/s)\",\n    \"logs\": \"log rows ingested per second\", \"restarts\": \"\
-    container restarts per step\",\n    \"mem\": \"container working set (GiB)\",\
-    \ \"net_rx\": \"pod network receive (MB/s)\",\n    \"net_tx\": \"pod network transmit\
-    \ (MB/s)\", \"netpol\": \"Cilium work queue additions per second\",\n}\nLEVELS\
-    \ = {0: \"L0 unconfirmed\", 1: \"L1 robust association\", 2: \"L2 reproducible\
-    \ association\"}\nREASONS = {\n    \"low_n_eff\": \"too few independent samples\
-    \ once autocorrelation is counted\",\n    \"not_significant\": \"no stronger than\
-    \ the same two series shifted out of alignment\",\n    \"spike_driven\": \"disappears\
-    \ when the most extreme 1% of changes are clipped\",\n    \"shared_daily_cycle\"\
-    : \"disappears once each series' own daily cycle is removed\",\n    \"daily_cycle_untested\"\
-    : \"24 hours holds one daily cycle, so a shared cycle cannot be ruled out; use\
-    \ range 7d\",\n    \"collection_artifact\": \"disappears once changes in scrape\
-    \ coverage are accounted for\",\n    \"common_mode\": \"disappears once the cluster-wide\
-    \ common movement is removed\",\n    \"not_replicated\": \"does not hold with\
-    \ the same sign and lag in both halves of the window\",\n    \"no_intervention_evidence\"\
+    MAX_LAG = 3\nSETTLE = 120                        # rule results were seen up to\
+    \ 90 s late; read only what has been written\nFLAPS = 6                      \
+    \     # more state changes than this are summarised, not listed\nPILEUP = 10 \
+    \                        # pods beyond the desired count of one ReplicaSet\n\n\
+    FIRING = 'count by (alertname, severity) (ALERTS{alertstate=\"firing\"%s})'\n\
+    RELEASES = ('max by (exported_namespace, owner_name, replicaset) (kube_replicaset_created\
+    \ '\n            '* on (exported_namespace, replicaset) group_left(owner_name)\
+    \ '\n            'kube_replicaset_owner{owner_kind=\"Deployment\"}) > %d')\nNODE_READY\
+    \ = 'max by (node) (kube_node_status_condition{condition=\"Ready\",status=\"true\"\
+    })'\nRESTARTS = 'topk(5, sum by (exported_namespace, exported_pod) (increase(kube_pod_container_status_restarts_total[1h]))\
+    \ > 0)'\nRESTARTING = 'count(sum by (exported_namespace, exported_pod) (increase(kube_pod_container_status_restarts_total[1h]))\
+    \ >= 3)'\n# Includes pods that are stuck terminating or already failed: they still\
+    \ load the API server.\nEXTRA_PODS = ('count by (exported_namespace, created_by_name)\
+    \ (kube_pod_info{created_by_kind=\"ReplicaSet\"}%s) '\n              '- on (exported_namespace,\
+    \ created_by_name) label_replace(max by (exported_namespace, replicaset) '\n \
+    \             '(kube_replicaset_spec_replicas%s), \"created_by_name\", \"$1\"\
+    , \"replicaset\", \"(.+)\")')\nTARGETS = 'count by (job) (up == 0)'\nPRESSURE\
+    \ = 'max by (entity) (siren_entity_pressure) > 1'\nCOVERAGE = 'count(up == 1)'\n\
+    \nSIGNAL_NAMES = {\n    \"api_rps\": \"Kubernetes API requests per second\", \"\
+    api_p99\": \"Kubernetes API p99 latency (ms)\",\n    \"cpu\": \"container CPU\
+    \ (cores)\", \"disk_w\": \"container disk writes (MB/s)\",\n    \"logs\": \"log\
+    \ rows ingested per second\", \"restarts\": \"container restarts per step\",\n\
+    \    \"mem\": \"container working set (GiB)\", \"net_rx\": \"pod network receive\
+    \ (MB/s)\",\n    \"net_tx\": \"pod network transmit (MB/s)\", \"netpol\": \"Cilium\
+    \ work queue additions per second\",\n}\nLEVELS = {0: \"L0 unconfirmed\", 1: \"\
+    L1 robust association\", 2: \"L2 reproducible association\"}\nREASONS = {\n  \
+    \  \"low_n_eff\": \"too few independent samples once autocorrelation is counted\"\
+    ,\n    \"not_significant\": \"no stronger than the same two series shifted out\
+    \ of alignment\",\n    \"spike_driven\": \"disappears when the most extreme 1%\
+    \ of changes are clipped\",\n    \"shared_daily_cycle\": \"disappears once each\
+    \ series' own daily cycle is removed\",\n    \"daily_cycle_untested\": \"24 hours\
+    \ holds one daily cycle, so a shared cycle cannot be ruled out; use range 7d\"\
+    ,\n    \"collection_artifact\": \"disappears once changes in scrape coverage are\
+    \ accounted for\",\n    \"common_mode\": \"disappears once the cluster-wide common\
+    \ movement is removed\",\n    \"not_replicated\": \"does not hold with the same\
+    \ sign and lag in both halves of the window\",\n    \"no_intervention_evidence\"\
     : \"observation only; no change was made and measured, so this is not a cause\"\
     ,\n}\nNOT_CAUSE = \"Association and order in time only. Do not report any item\
     \ here as a cause or a root cause.\"\n\n\nclass PluginError(Exception):\n    \"\
@@ -4244,7 +4254,13 @@ data:
     \ exists.\"\"\"\n    fired, grid = set(times), sorted(observed)\n    out, prev\
     \ = [], bool(grid) and grid[0] in fired\n    for t in grid[1:]:\n        cur =\
     \ t in fired\n        if cur != prev:\n            out.append((t, cur))\n    \
-    \    prev = cur\n    return out\n\n\nclass Plugin:\n    \"\"\"Tools over injected\
+    \    prev = cur\n    return out\n\n\ndef node_changes(points):\n    \"\"\"(time,\
+    \ ready) for each change; a missing sample is a collection gap here, not NotReady.\"\
+    \"\"\n    return [(b[0], b[1] >= 1) for a, b in zip(points, points[1:]) if (a[1]\
+    \ >= 1) != (b[1] >= 1)]\n\n\ndef flapping_node(name, points, changes):\n    return\
+    \ {\"node\": name, \"changes\": len(changes), \"ready_share\": round(sum(v >=\
+    \ 1 for _, v in points) / len(points), 2),\n            \"first\": iso(changes[0][0]),\
+    \ \"last\": iso(changes[-1][0])}\n\n\nclass Plugin:\n    \"\"\"Tools over injected\
     \ read functions, so identity filters stay with the caller.\"\"\"\n\n    def __init__(self,\
     \ prom_range, parse_time, signals, scope):\n        self._range, self._parse_time,\
     \ self._signals, self._scope = prom_range, parse_time, signals, scope\n      \
@@ -4291,7 +4307,9 @@ data:
     \ filters\n            hit = self._cache.get(key)\n            if hit and hit[0]\
     \ > time.time():\n                return hit[1]\n            out = fn(**args)\n\
     \            if len(self._cache) > 200:\n                self._cache.clear()\n\
-    \            self._cache[key] = (time.time() + ttl, out)\n            return out\n\
+    \            if out.pop(\"_partial\", False):\n                ttl = 10      \
+    \          # an incomplete snapshot must not outlive the fault behind it\n   \
+    \         self._cache[key] = (time.time() + ttl, out)\n            return out\n\
     \        finally:\n            self._slots.release()\n\n    # -- reads\n    def\
     \ _at(self, expr, t, ds, missing, what):\n        \"\"\"Instant read at t: [(labels,\
     \ value)]. A failed read is reported, never treated as zero.\"\"\"\n        try:\n\
@@ -4313,58 +4331,88 @@ data:
     \ extra=\"\"):\n        rows = self._at(\"max by (alertname, severity) (time()\
     \ - ALERTS_FOR_STATE%s)\" % extra, now, \"analytics\", missing, \"alert timers\"\
     )\n        return {(l.get(\"alertname\"), l.get(\"severity\")): v for l, v in\
-    \ rows}\n\n    # -- tools\n    def triage(self):\n        now, missing = time.time(),\
-    \ []\n        firing = self._at(FIRING % \"\", now, \"analytics\", missing, \"\
-    firing alerts\")\n        history = {(s[\"labels\"].get(\"alertname\"), s[\"labels\"\
-    ].get(\"severity\")): [t for t, _ in s[\"points\"]]\n                   for s\
-    \ in self._alert_history(now, missing)}\n        observed = {t for ts in history.values()\
-    \ for t in ts}\n        timers = self._timers(now, missing)\n        alerts, watchdog\
-    \ = [], False\n        for labels, count in firing:\n            key = (labels.get(\"\
-    alertname\"), labels.get(\"severity\"))\n            if \"Watchdog\" in (key[0]\
-    \ or \"\"):\n                watchdog = True\n                continue\n     \
-    \       row = {\"alertname\": key[0], \"severity\": key[1], \"instances\": int(count)}\n\
-    \            if observed:\n                row.update(classify_alert(history.get(key,\
+    \ rows}\n\n    # -- tools\n    def triage(self):\n        now, missing = time.time()\
+    \ - SETTLE, []\n        firing = self._at(FIRING % \"\", now, \"analytics\", missing,\
+    \ \"firing alerts\")\n        history = {(s[\"labels\"].get(\"alertname\"), s[\"\
+    labels\"].get(\"severity\")): [t for t, _ in s[\"points\"]]\n                \
+    \   for s in self._alert_history(now, missing)}\n        observed = {t for ts\
+    \ in history.values() for t in ts}\n        active = {(l.get(\"alertname\"), l.get(\"\
+    severity\")) for l, _ in firing}\n        resolved = [] if \"firing alerts\" in\
+    \ missing else sorted(\n            ({\"alertname\": k[0], \"severity\": k[1],\
+    \ \"last_seen_firing\": iso(max(ts)), \"hours_firing_7d\": len(ts)}\n        \
+    \     for k, ts in history.items() if ts and k not in active and max(ts) >= now\
+    \ - 24 * HOUR),\n            key=lambda a: a[\"last_seen_firing\"], reverse=True)\n\
+    \        timers = self._timers(now, missing)\n        alerts, watchdog = [], False\n\
+    \        for labels, count in firing:\n            key = (labels.get(\"alertname\"\
+    ), labels.get(\"severity\"))\n            if \"Watchdog\" in (key[0] or \"\"):\n\
+    \                watchdog = True\n                continue\n            row =\
+    \ {\"alertname\": key[0], \"severity\": key[1], \"instances\": int(count)}\n \
+    \           if observed:\n                row.update(classify_alert(history.get(key,\
     \ []), observed, now, timers.get(key)))\n                del row[\"_start\"]\n\
     \            else:\n                row[\"class\"] = \"unknown\"\n           \
     \ alerts.append(row)\n        rank = {\"critical\": 0, \"warning\": 1}\n     \
     \   alerts.sort(key=lambda a: (rank.get(a[\"severity\"], 2), a[\"alertname\"]\
     \ or \"\"))\n        groups = {c: [a for a in alerts if a[\"class\"] == c] for\
     \ c in (\"new\", \"recurring\", \"chronic\", \"unknown\")}\n        resets = [a[\"\
-    alertname\"] for a in alerts if a.get(\"timer_reset\")]\n        nodes = self._at(NODE_READY,\
-    \ now, \"raw\", missing, \"node readiness\")\n        releases = self._releases(now\
-    \ - 2 * HOUR, now, missing)\n        out = {\n            \"as_of\": iso(now),\n\
-    \            \"alerts\": {k: v for k, v in groups.items() if v},\n           \
-    \ \"chronic_critical\": [a[\"alertname\"] for a in groups[\"chronic\"] if a[\"\
-    severity\"] == \"critical\"],\n            \"nodes_not_ready\": sorted(l.get(\"\
-    node\", \"?\") for l, v in nodes if v < 1),\n            \"nodes_total\": len(nodes),\n\
-    \            \"abnormal_pressure\": sorted(({\"exporter\": l.get(\"entity\"),\
-    \ \"pressure\": round(v, 2)} for l, v in\n                                   \
-    \      self._at(PRESSURE, now, \"raw\", missing, \"node pressure\")), key=lambda\
-    \ r: -r[\"pressure\"]),\n            \"restarts_last_hour\": [{\"pod\": \"%s/%s\"\
-    \ % (l.get(\"exported_namespace\"), l.get(\"exported_pod\")), \"count\": round(v)}\n\
-    \                                   for l, v in self._at(RESTARTS, now, \"raw\"\
-    , missing, \"restarts\")],\n            \"scrape_targets_down\": {l.get(\"job\"\
-    , \"?\"): int(v) for l, v in self._at(TARGETS, now, \"raw\", missing, \"scrape\
-    \ targets\")},\n            \"releases_last_2h\": [{k: r[k] for k in (\"at\",\
-    \ \"deployment\")} for r in releases],\n            \"alert_pipeline\": \"watchdog\
-    \ firing, rules are evaluated\" if watchdog else\n                           \
-    \   \"WATCHDOG NOT SEEN: an absence of alerts proves nothing right now\",\n  \
-    \          \"could_not_observe\": missing + [\"StatefulSet and DaemonSet rollouts\"\
-    , \"configuration changes that start no new Deployment revision\",\n         \
-    \                                   \"events outside the cluster\"],\n       \
-    \     \"reading\": [\"Work on new first, then recurring. Chronic alerts are background:\
-    \ they did not start with this incident.\",\n                        \"A chronic\
-    \ critical alert is either an unhandled fault or a wrong rule. Say so; do not\
-    \ page on it as news.\",\n                        NOT_CAUSE],\n        }\n   \
-    \     if resets:\n            out[\"timer_reset_note\"] = (\"Timers of %s restarted\
+    alertname\"] for a in alerts if a.get(\"timer_reset\")]\n        node_end = now\
+    \ - now % 300\n        nodes = [(s[\"labels\"].get(\"node\", \"?\"), s[\"points\"\
+    ]) for s in\n                 self._series(NODE_READY, node_end - 6 * HOUR, node_end,\
+    \ 300, \"raw\", missing, \"node readiness\") if s[\"points\"]]\n        latest\
+    \ = [(n, pts[-1][1]) for n, pts in nodes if pts[-1][0] >= node_end]\n        flips\
+    \ = [(n, pts, node_changes(pts)) for n, pts in nodes]\n        before = {(l.get(\"\
+    exported_namespace\"), l.get(\"created_by_name\")): v for l, v in\n          \
+    \        self._at(EXTRA_PODS % (\" offset 1h\", \" offset 1h\"), now, \"raw\"\
+    , missing, \"pod counts one hour ago\")}\n        piles = [((l.get(\"exported_namespace\"\
+    ), l.get(\"created_by_name\")), v) for l, v in\n                 self._at(\"topk(10,\
+    \ %s >= %d)\" % (EXTRA_PODS % (\"\", \"\"), PILEUP), now, \"raw\", missing, \"\
+    pod counts\")]\n        restarting = self._at(RESTARTING, now, \"raw\", missing,\
+    \ \"restart count\")\n        releases = self._releases(now - 2 * HOUR, now, missing)\n\
+    \        out = {\n            \"as_of\": iso(now),\n            \"alerts\": {k:\
+    \ v for k, v in groups.items() if v},\n            \"chronic_critical\": [a[\"\
+    alertname\"] for a in groups[\"chronic\"] if a[\"severity\"] == \"critical\"],\n\
+    \            \"resolved_last_24h\": resolved[:10], \"resolved_last_24h_total\"\
+    : len(resolved),\n            \"nodes_not_ready\": sorted(n for n, v in latest\
+    \ if v < 1),\n            \"nodes_flapping_6h\": [flapping_node(n, pts, c) for\
+    \ n, pts, c in flips if len(c) > FLAPS],\n            \"nodes_total\": len(latest),\n\
+    \            \"pod_pileups\": [{\"replicaset\": \"%s/%s\" % k, \"pods_beyond_desired\"\
+    : int(v),\n                             \"one_hour_ago\": int(before[k]) if k\
+    \ in before else None}\n                            for k, v in sorted(piles,\
+    \ key=lambda p: -p[1])],\n            \"abnormal_pressure\": sorted(({\"exporter\"\
+    : l.get(\"entity\"), \"pressure\": round(v, 2)} for l, v in\n                \
+    \                         self._at(PRESSURE, now, \"raw\", missing, \"node pressure\"\
+    )), key=lambda r: -r[\"pressure\"]),\n            \"restarts_last_hour\": [{\"\
+    pod\": \"%s/%s\" % (l.get(\"exported_namespace\"), l.get(\"exported_pod\")), \"\
+    count\": round(v)}\n                                   for l, v in self._at(RESTARTS,\
+    \ now, \"raw\", missing, \"restarts\")],\n            \"pods_restarting_3_or_more_last_hour\"\
+    : int(restarting[0][1]) if restarting else 0,\n            \"scrape_targets_down\"\
+    : {l.get(\"job\", \"?\"): int(v) for l, v in self._at(TARGETS, now, \"raw\", missing,\
+    \ \"scrape targets\")},\n            \"releases_last_2h\": [{k: r[k] for k in\
+    \ (\"at\", \"deployment\")} for r in releases],\n            \"alert_pipeline\"\
+    : \"watchdog firing, rules are evaluated\" if watchdog else\n                \
+    \              \"WATCHDOG NOT SEEN: an absence of alerts proves nothing right\
+    \ now\",\n            \"could_not_observe\": missing + [\"StatefulSet and DaemonSet\
+    \ rollouts\", \"configuration changes that start no new Deployment revision\"\
+    ,\n                                            \"events outside the cluster\"\
+    ],\n            \"reading\": [\"as_of is two minutes behind the clock: newer rule\
+    \ results may not be written yet.\",\n                        \"Work on new first,\
+    \ then recurring. Chronic alerts are background: they did not start with this\
+    \ incident.\",\n                        \"pod_pileups that grew since one_hour_ago\
+    \ need a person even when no alert fires: no rule covers them.\",\n          \
+    \              \"restarts_last_hour lists the top 5 only; the total is in pods_restarting_3_or_more_last_hour.\"\
+    ,\n                        \"resolved_last_24h is sampled hourly, so last_seen_firing\
+    \ can be up to an hour early and short alerts can be missing.\",\n           \
+    \             \"A chronic critical alert is either an unhandled fault or a wrong\
+    \ rule. Say so; do not page on it as news.\",\n                        NOT_CAUSE],\n\
+    \        }\n        out[\"_partial\"] = bool(missing) or not watchdog\n      \
+    \  if resets:\n            out[\"timer_reset_note\"] = (\"Timers of %s restarted\
     \ while the alerts kept firing, usually a rule engine restart. \"\n          \
     \                             \"Their matching start times are not a shared incident.\"\
     \ % \", \".join(sorted(set(resets))))\n        return out\n\n    def alert(self,\
     \ alertname):\n        if not re.fullmatch(r\"[A-Za-z_][A-Za-z0-9_]{0,99}\", alertname):\n\
     \            raise PluginError(\"alertname must be the exact rule name from siren_triage\"\
-    )\n        now, missing = time.time(), []\n        pick = ',alertname=\"%s\"'\
-    \ % alertname\n        inst = self._at('ALERTS{alertstate=\"firing\"%s}' % pick,\
-    \ now, \"analytics\", missing, \"firing instances\")\n        hist = self._alert_history(now,\
+    )\n        now, missing = time.time() - SETTLE, []\n        pick = ',alertname=\"\
+    %s\"' % alertname\n        inst = self._at('ALERTS{alertstate=\"firing\"%s}' %\
+    \ pick, now, \"analytics\", missing, \"firing instances\")\n        hist = self._alert_history(now,\
     \ missing)\n        observed = {t for s in hist for t, _ in s[\"points\"]}\n \
     \       fired = sorted({t for s in hist if s[\"labels\"].get(\"alertname\") ==\
     \ alertname for t, _ in s[\"points\"]})\n        if not inst and not fired:\n\
@@ -4392,83 +4440,97 @@ data:
     \ if exact else \"hourly sample\",\n                                \"releases_30m_before\"\
     : [{k: r[k] for k in (\"at\", \"deployment\")} for r in near],\n             \
     \                   \"chance_of_a_release_anyway\": round(coincidence([r[\"_t\"\
-    ] for r in rel], onset - 5.5 * HOUR, onset), 2)}\n        out[\"could_not_observe\"\
-    ] = missing + [\"StatefulSet and DaemonSet rollouts\"]\n        out[\"reading\"\
-    ] = [NOT_CAUSE, \"If chance_of_a_release_anyway is above 0.2, a release before\
-    \ the onset is weak evidence on its own.\"]\n        return out\n\n    def timeline(self,\
-    \ window, end=None):\n        now, missing = time.time(), []\n        try:\n \
-    \           stop = now if end is None else min(now, self._parse_time(end, now))\n\
-    \        except Exception:               # noqa: BLE001\n            raise PluginError(\"\
-    end must be an ISO 8601 time\") from None\n        span, step = WINDOWS[window]\n\
-    \        stop -= stop % step\n        start = stop - span\n        events, compressed\
-    \ = [], []\n        history = self._series(FIRING % \"\", start, stop, step, \"\
-    analytics\", missing, \"alert history\")\n        observed = {t for s in history\
-    \ for t, _ in s[\"points\"]}\n        if history and len(observed) < 0.95 * (span\
-    \ / step + 1):\n            missing.append(\"alert state for %d%% of the window\"\
-    \ % round(100 - 100 * len(observed) / (span / step + 1)))\n        for s in history:\n\
-    \            name = s[\"labels\"].get(\"alertname\", \"?\")\n            flips\
-    \ = transitions([t for t, _ in s[\"points\"]], observed)\n            if len(flips)\
-    \ > 6:\n                compressed.append({\"alertname\": name, \"changes\": len(flips),\
-    \ \"first\": iso(flips[0][0]), \"last\": iso(flips[-1][0])})\n               \
-    \ continue\n            events += [{\"_t\": t, \"kind\": \"alert_started\" if\
-    \ up else \"alert_stopped\", \"what\": name,\n                        \"severity\"\
+    ] for r in rel], onset - 5.5 * HOUR, onset), 2)}\n        out[\"_partial\"] =\
+    \ bool(missing)\n        out[\"could_not_observe\"] = missing + [\"StatefulSet\
+    \ and DaemonSet rollouts\"]\n        out[\"reading\"] = [NOT_CAUSE, \"If chance_of_a_release_anyway\
+    \ is above 0.2, a release before the onset is weak evidence on its own.\"]\n \
+    \       return out\n\n    def timeline(self, window, end=None):\n        now,\
+    \ missing = time.time() - SETTLE, []\n        try:\n            stop = now if\
+    \ end is None else min(now, self._parse_time(end, now))\n        except Exception:\
+    \               # noqa: BLE001\n            raise PluginError(\"end must be an\
+    \ ISO 8601 time\") from None\n        span, step = WINDOWS[window]\n        stop\
+    \ -= stop % step\n        start = stop - span\n        events, compressed, already,\
+    \ shaky = [], [], [], []\n        history = self._series(FIRING % \"\", start,\
+    \ stop, step, \"analytics\", missing, \"alert history\")\n        observed = {t\
+    \ for s in history for t, _ in s[\"points\"]}\n        if history and len(observed)\
+    \ < 0.95 * (span / step + 1):\n            missing.append(\"alert state for %d%%\
+    \ of the window\" % round(100 - 100 * len(observed) / (span / step + 1)))\n  \
+    \      for s in history:\n            name = s[\"labels\"].get(\"alertname\",\
+    \ \"?\")\n            fired = {t for t, _ in s[\"points\"]}\n            flips\
+    \ = transitions(fired, observed)\n            if observed and min(observed) in\
+    \ fired and \"Watchdog\" not in name:\n                already.append({\"alertname\"\
+    : name, \"severity\": s[\"labels\"].get(\"severity\"),\n                     \
+    \           \"still_firing_at_end\": max(observed) in fired})\n            if\
+    \ len(flips) > FLAPS:\n                compressed.append({\"alertname\": name,\
+    \ \"changes\": len(flips), \"first\": iso(flips[0][0]), \"last\": iso(flips[-1][0])})\n\
+    \                continue\n            events += [{\"_t\": t, \"kind\": \"alert_started\"\
+    \ if up else \"alert_stopped\", \"what\": name,\n                        \"severity\"\
     : s[\"labels\"].get(\"severity\")} for t, up in flips]\n        releases = self._releases(start,\
     \ stop, missing)\n        events += [{\"_t\": r[\"_t\"], \"kind\": \"release\"\
     , \"what\": r[\"deployment\"]} for r in releases]\n        for s in self._series(NODE_READY,\
-    \ start, stop, step, \"raw\", missing, \"node readiness\"):\n            pts =\
-    \ s[\"points\"]           # a missing sample is a collection gap here, not NotReady\n\
-    \            events += [{\"_t\": b[0], \"kind\": \"node_ready\" if b[1] >= 1 else\
-    \ \"node_not_ready\", \"what\": s[\"labels\"].get(\"node\", \"?\")}\n        \
-    \               for a, b in zip(pts, pts[1:]) if (a[1] >= 1) != (b[1] >= 1)]\n\
-    \        rate = coincidence([r[\"_t\"] for r in releases], start + CHANGE_LOOKBACK,\
-    \ stop)\n        for e in events:\n            if e[\"kind\"] == \"alert_started\"\
-    :\n                e[\"releases_30m_before\"] = sorted({r[\"deployment\"] for\
-    \ r in releases if e[\"_t\"] - CHANGE_LOOKBACK <= r[\"_t\"] <= e[\"_t\"]})\n \
-    \       events.sort(key=lambda e: e[\"_t\"])\n        cut = max(0, len(events)\
-    \ - MAX_EVENTS)\n        return {\"start\": iso(start), \"end\": iso(stop), \"\
-    resolution_seconds\": step,\n                \"events\": [{\"at\": iso(e.pop(\"\
-    _t\")), **e} for e in events[cut:]], \"earlier_events_omitted\": cut,\n      \
-    \          \"flapping_alerts\": compressed, \"releases\": len(releases), \"chance_of_a_release_anyway\"\
-    : round(rate, 2),\n                \"could_not_observe\": missing + [\"StatefulSet\
-    \ and DaemonSet rollouts\", \"merges that were not deployed\", \"events outside\
-    \ the cluster\"],\n                \"reading\": [NOT_CAUSE, \"chance_of_a_release_anyway\
-    \ is how often any moment here has a release in its previous 30 minutes. \"\n\
-    \                            \"Above 0.2, 'a release came first' is weak evidence\
-    \ on its own.\"]}\n\n    def evidence(self, target, range):\n        span, step\
-    \ = EVIDENCE_RANGES[range]\n        now, missing = time.time(), []\n        stop\
-    \ = now - now % step\n        start = stop - span\n        width = \"[%dm]\" %\
-    \ (step // 60)   # rate window equals the step, so neighbouring samples share\
-    \ no data\n        got = {}\n        for name, expr in list(self._signals.items())\
-    \ + [(\"_coverage\", COVERAGE)]:\n            rows = self._series(expr.replace(\"\
-    [20m]\", width), start, stop, step, \"raw\", missing, name)\n            pts =\
-    \ dict(rows[0][\"points\"]) if len(rows) == 1 else {}\n            if len(pts)\
-    \ >= 0.9 * span / step:\n                got[name] = pts\n            elif name\
-    \ not in missing:\n                missing.append(name)\n        if target not\
-    \ in got:\n            raise PluginError(\"not enough data for %s over %s\" %\
-    \ (target, range))\n        times = sorted(set.intersection(*(set(v) for v in\
-    \ got.values())))\n        pairs = [(a, b) for a, b in zip(times, times[1:]) if\
-    \ b - a == step]\n        if len(pairs) < 0.8 * span / step or len(got) < 3:\n\
-    \            raise PluginError(\"too many gaps to test associations over \" +\
-    \ range)\n        diffs = {k: [v[b] - v[a] for a, b in pairs] for k, v in got.items()}\n\
-    \        coverage = diffs.pop(\"_coverage\", None)\n        gapless = len(pairs)\
-    \ == len(times) - 1\n        period = 24 * HOUR // step if range == \"7d\" and\
-    \ gapless else None\n        rows = evidence(diffs, target, coverage, period)\n\
-    \        for row in rows:\n            lag = row.pop(\"lag_steps\")\n        \
-    \    row[\"name\"], row[\"label\"] = SIGNAL_NAMES.get(row[\"signal\"], row[\"\
-    signal\"]), LEVELS[row[\"level\"]]\n            row[\"order\"] = (\"same step\"\
-    \ if lag == 0 else \"%s moves first by about %d min\" %\n                    \
-    \        (row[\"signal\"] if lag > 0 else target, abs(lag) * step // 60))\n  \
-    \          row[\"why_not_higher\"] = [REASONS[w] for w in row[\"blocked_by\"]]\n\
-    \        return {\"target\": target, \"target_name\": SIGNAL_NAMES.get(target,\
-    \ target), \"start\": iso(start), \"end\": iso(stop),\n                \"step_seconds\"\
-    : step, \"samples\": len(pairs), \"tested\": len(rows), \"associations\": rows,\n\
-    \                \"method\": \"changes between steps; circular-shift null with\
-    \ the lag scan included; \"\n                          \"Benjamini-Hochberg over\
-    \ the signals in this call\",\n                \"could_not_observe\": missing,\n\
-    \                \"reading\": [NOT_CAUSE, \"Report only L1 and above as associations;\
-    \ L0 means not confirmed, not 'unrelated'.\",\n                            \"\
-    The correction covers one call. Asking for every target in turn raises the chance\
-    \ of a false finding.\"]}\n"
+    \ start, stop, step, \"raw\", missing, \"node readiness\"):\n            node,\
+    \ changes = s[\"labels\"].get(\"node\", \"?\"), node_changes(s[\"points\"])\n\
+    \            if len(changes) > FLAPS:\n                shaky.append(flapping_node(node,\
+    \ s[\"points\"], changes))\n                continue\n            events += [{\"\
+    _t\": t, \"kind\": \"node_ready\" if up else \"node_not_ready\", \"what\": node}\
+    \ for t, up in changes]\n        rate = coincidence([r[\"_t\"] for r in releases],\
+    \ start + CHANGE_LOOKBACK, stop)\n        for e in events:\n            if e[\"\
+    kind\"] == \"alert_started\":\n                e[\"releases_30m_before\"] = sorted({r[\"\
+    deployment\"] for r in releases if e[\"_t\"] - CHANGE_LOOKBACK <= r[\"_t\"] <=\
+    \ e[\"_t\"]})\n        events.sort(key=lambda e: e[\"_t\"])\n        cut = max(0,\
+    \ len(events) - MAX_EVENTS)\n        return {\"start\": iso(start), \"end\": iso(stop),\
+    \ \"resolution_seconds\": step,\n                \"firing_at_start\": sorted(already,\
+    \ key=lambda a: (a[\"still_firing_at_end\"], a[\"alertname\"])),\n           \
+    \     \"events\": [{\"at\": iso(e.pop(\"_t\")), **e} for e in events[cut:]], \"\
+    earlier_events_omitted\": cut,\n                \"flapping_alerts\": compressed,\
+    \ \"flapping_nodes\": shaky, \"_partial\": bool(missing), \"releases\": len(releases),\
+    \ \"chance_of_a_release_anyway\": round(rate, 2),\n                \"could_not_observe\"\
+    : missing + [\"StatefulSet and DaemonSet rollouts\", \"merges that were not deployed\"\
+    , \"events outside the cluster\"],\n                \"reading\": [NOT_CAUSE, \"\
+    events holds changes only. Alerts that were already firing are in firing_at_start.\"\
+    ,\n                            \"chance_of_a_release_anyway is how often any moment\
+    \ here has a release in its previous 30 minutes. \"\n                        \
+    \    \"Above 0.2, 'a release came first' is weak evidence on its own.\"]}\n\n\
+    \    def evidence(self, target, range):\n        span, step = EVIDENCE_RANGES[range]\n\
+    \        now, missing = time.time() - SETTLE, []\n        stop = now - now % step\n\
+    \        start = stop - span\n        width = \"[%dm]\" % (step // 60)   # rate\
+    \ window equals the step, so neighbouring samples share no data\n        got =\
+    \ {}\n        for name, expr in list(self._signals.items()) + [(\"_coverage\"\
+    , COVERAGE)]:\n            rows = self._series(expr.replace(\"[20m]\", width),\
+    \ start, stop, step, \"raw\", missing, name)\n            pts = dict(rows[0][\"\
+    points\"]) if len(rows) == 1 else {}\n            if len(pts) >= 0.9 * span /\
+    \ step:\n                got[name] = pts\n            elif name not in missing:\n\
+    \                missing.append(name)\n        if target not in got:\n       \
+    \     raise PluginError(\"not enough data for %s over %s\" % (target, range))\n\
+    \        times = sorted(set.intersection(*(set(v) for v in got.values())))\n \
+    \       pairs = [(a, b) for a, b in zip(times, times[1:]) if b - a == step]\n\
+    \        if len(pairs) < 0.8 * span / step or len(got) < 3:\n            raise\
+    \ PluginError(\"too many gaps to test associations over \" + range)\n        diffs\
+    \ = {k: [v[b] - v[a] for a, b in pairs] for k, v in got.items()}\n        coverage\
+    \ = diffs.pop(\"_coverage\", None)\n        gapless = len(pairs) == len(times)\
+    \ - 1\n        period = 24 * HOUR // step if range == \"7d\" and gapless else\
+    \ None\n        rows = evidence(diffs, target, coverage, period)\n        for\
+    \ row in rows:\n            lag = row.pop(\"lag_steps\")\n            row[\"name\"\
+    ], row[\"label\"] = SIGNAL_NAMES.get(row[\"signal\"], row[\"signal\"]), LEVELS[row[\"\
+    level\"]]\n            row[\"order\"] = (\"same step\" if lag == 0 else \"%s moves\
+    \ first by about %d min\" %\n                            (row[\"signal\"] if lag\
+    \ > 0 else target, abs(lag) * step // 60))\n            row[\"why_not_higher\"\
+    ] = [REASONS[w] for w in row[\"blocked_by\"]]\n        return {\"target\": target,\
+    \ \"target_name\": SIGNAL_NAMES.get(target, target), \"start\": iso(start), \"\
+    end\": iso(stop),\n                \"step_seconds\": step, \"samples\": len(pairs),\
+    \ \"tested\": len(rows), \"associations\": rows,\n                \"method\":\
+    \ \"changes between steps; circular-shift null with the lag scan included; \"\n\
+    \                          \"Benjamini-Hochberg over the signals in this call;\
+    \ L2 also survives removal of the strongest \"\n                          \"common\
+    \ movement (first principal component) of the other signals\",\n             \
+    \   \"could_not_observe\": missing,\n                \"reading\": [NOT_CAUSE,\
+    \ \"Only one common movement is removed. Several L2 signals in one answer can\
+    \ still share a second \"\n                            \"driver, such as one batch\
+    \ workload: report them as one group, not as separate findings.\",\n         \
+    \                   \"Report only L1 and above as associations; L0 means not confirmed,\
+    \ not 'unrelated'.\",\n                            \"The correction covers one\
+    \ call. Asking for every target in turn raises the chance of a false finding.\"\
+    ]}\n"
 kind: ConfigMap
 metadata:
   labels:

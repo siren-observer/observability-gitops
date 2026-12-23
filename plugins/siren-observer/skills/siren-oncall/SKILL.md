@@ -11,7 +11,8 @@ Answer in the user's language. Everything here is read-only.
 
 1. Call `siren_triage`. It is the only tool you need for "how are things".
 2. Pick what to look into: `new` first, then `recurring`. Leave `chronic` as background, and name any `chronic_critical` alert once as "unhandled fault or wrong rule".
-3. For one alert, call `siren_alert`. For "what happened around 14:00", call `siren_timeline`.
+   Also check `pod_pileups` and `nodes_flapping_6h`: no alert rule covers a workload that keeps adding pods, so a pileup that grew since `one_hour_ago` counts as needing a person. For "is it over?", read `resolved_last_24h`.
+3. For one alert, call `siren_alert`. For "what happened around 14:00", call `siren_timeline` and read `firing_at_start` before `events`: an alert that ran through the whole window has no event.
 4. Call `siren_evidence` only when the question is whether cluster signals move together. Prefer range `7d`. Choose the target from the user's question, once. Do not go through the targets looking for a hit.
 5. Stop when the next call would not change what you tell the user. Three or four calls are normal.
 
@@ -27,6 +28,7 @@ If the Siren tools are missing or not signed in, read `references/connector-fall
 | L0 | "not confirmed" | "unrelated" |
 | L1 | "they move together; stopped at L1 because ..." | "X drives Y" |
 | L2 | "a reproducible association, X about N minutes earlier" | "root cause" |
+| Several L2 in one answer | "these move as one group" | "N separate findings" |
 | Same start time and `timer_reset` | "the rule engine restarted" | "they failed together" |
 | `could_not_observe` entry | name the gap when it could change the answer | nothing, or "all clear" |
 

@@ -2,7 +2,7 @@
 
 Use this when the assistant has a tool that runs PromQL against the Re8ch stores, such as `grafana_query_prometheus` in the Re8ch Tenant connector. Say in the answer that this was the reduced path. There is no evidence grading here: do not correlate raw series yourself.
 
-Run these as instant queries, one at a time. Do not add others beyond the drill-down.
+Run these as instant queries, one at a time, with the evaluation time two minutes in the past: newer alert samples may not be written yet, and a missing sample looks like a resolved alert. Do not add others beyond the drill-down.
 
 ## 1. Alerts (datasource `re8ch-analytics`)
 
@@ -32,6 +32,12 @@ or label_replace(count by (job) (up == 0), "q", "targets_down", "", "")
 ```
 
 The workload is in `exported_namespace` and `exported_pod`. The plain `namespace` and `pod` labels name the exporter.
+
+Then look for workloads that keep adding pods. The value is the number of pods beyond the desired count; run it again with `offset 1h` on both metrics to see growth.
+
+```promql
+topk(10, count by (exported_namespace, created_by_name) (kube_pod_info{created_by_kind="ReplicaSet"}) - on (exported_namespace, created_by_name) label_replace(max by (exported_namespace, replicaset) (kube_replicaset_spec_replicas), "created_by_name", "$1", "replicaset", "(.+)") >= 10)
+```
 
 ## 3. Releases in the last 7 hours (datasource `ds-prometheus`)
 
