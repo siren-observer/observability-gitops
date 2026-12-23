@@ -786,47 +786,53 @@ data:
 
     '
   re8ch-fleet.json: "{\"annotations\":{\"list\":[]},\"editable\":true,\"graphTooltip\"\
-    :1,\"id\":null,\"links\":[],\"panels\":[{\"id\":1,\"title\":\"Ready nodes\",\"\
-    type\":\"stat\",\"gridPos\":{\"h\":4,\"w\":6,\"x\":0,\"y\":0},\"targets\":[{\"\
+    :1,\"id\":null,\"links\":[],\"panels\":[{\"id\":9,\"title\":\"Nodes fluctuate, output\
+    \ holds: healthy nodes vs serving services\",\"type\":\"timeseries\",\"datasource\"\
+    :{\"type\":\"prometheus\",\"uid\":\"re8ch-analytics\"},\"gridPos\":{\"h\":8,\"w\"\
+    :24,\"x\":0,\"y\":0},\"fieldConfig\":{\"defaults\":{\"unit\":\"percentunit\",\"\
+    min\":0,\"max\":1},\"overrides\":[]},\"targets\":[{\"refId\":\"A\",\"datasource\"\
+    :{\"type\":\"prometheus\",\"uid\":\"re8ch-analytics\"},\"expr\":\"avg(siren:node:healthy)\"\
+    ,\"legendFormat\":\"Healthy nodes\"},{\"refId\":\"B\",\"datasource\":{\"type\":\"\
+    prometheus\",\"uid\":\"re8ch-analytics\"},\"expr\":\"siren:cluster:service_output:ratio\"\
+    ,\"legendFormat\":\"Services with output\"}]},{\"id\":1,\"title\":\"Ready nodes\"\
+    ,\"type\":\"stat\",\"gridPos\":{\"h\":4,\"w\":6,\"x\":0,\"y\":8},\"targets\":[{\"\
     refId\":\"A\",\"expr\":\"sum(kube_node_status_condition{condition=\\\"Ready\\\"\
     ,status=\\\"true\\\"})\"}]},{\"id\":2,\"title\":\"Formal services with metrics\"\
-    ,\"type\":\"stat\",\"gridPos\":{\"h\":4,\"w\":6,\"x\":6,\"y\":0},\"targets\":[{\"\
-    refId\":\"A\",\"expr\":\"count(count by (namespace,service) (up{service!=\\\"\\\
-    \"}))\"}]},{\"id\":3,\"title\":\"Missing observability contracts\",\"type\":\"\
-    stat\",\"gridPos\":{\"h\":4,\"w\":6,\"x\":12,\"y\":0},\"targets\":[{\"refId\"\
-    :\"A\",\"expr\":\"count(up{service!=\\\"\\\",owner=\\\"\\\"} == 1)\"}]},{\"id\"\
-    :4,\"title\":\"Unavailable workloads\",\"type\":\"stat\",\"gridPos\":{\"h\":4,\"\
-    w\":6,\"x\":18,\"y\":0},\"targets\":[{\"refId\":\"A\",\"expr\":\"sum(clamp_min(kube_deployment_spec_replicas-kube_deployment_status_replicas_ready,0))+sum(clamp_min(kube_statefulset_replicas-kube_statefulset_status_replicas_ready,0))\"\
-    }]},{\"id\":5,\"title\":\"Node \u2192 Pod CPU cores\",\"type\":\"table\",\"gridPos\"\
-    :{\"h\":10,\"w\":12,\"x\":0,\"y\":4},\"targets\":[{\"refId\":\"A\",\"expr\":\"\
+    ,\"type\":\"stat\",\"gridPos\":{\"h\":4,\"w\":6,\"x\":6,\"y\":8},\"targets\":[{\"\
+    refId\":\"A\",\"expr\":\"count(count by (namespace,service) (up{service!=\\\"\\\"\
+    }))\"}]},{\"id\":3,\"title\":\"Missing observability contracts\",\"type\":\"stat\"\
+    ,\"gridPos\":{\"h\":4,\"w\":6,\"x\":12,\"y\":8},\"targets\":[{\"refId\":\"A\",\"\
+    expr\":\"count(up{service!=\\\"\\\",owner=\\\"\\\"} == 1)\"}]},{\"id\":4,\"title\"\
+    :\"Unavailable workloads\",\"type\":\"stat\",\"gridPos\":{\"h\":4,\"w\":6,\"x\"\
+    :18,\"y\":8},\"targets\":[{\"refId\":\"A\",\"expr\":\"sum(clamp_min(kube_deployment_spec_replicas-kube_deployment_status_replicas_ready,0))+sum(clamp_min(kube_statefulset_replicas-kube_statefulset_status_replicas_ready,0))\"\
+    }]},{\"id\":5,\"title\":\"Node \\u2192 Pod CPU cores\",\"type\":\"table\",\"gridPos\"\
+    :{\"h\":10,\"w\":12,\"x\":0,\"y\":12},\"targets\":[{\"refId\":\"A\",\"expr\":\"\
     topk(100,sum by (node,namespace,pod) (rate(container_cpu_usage_seconds_total{container!=\\\
     \"\\\",image!=\\\"\\\",node=~\\\"$node\\\"}[5m])))\",\"format\":\"table\",\"instant\"\
-    :true}]},{\"id\":6,\"title\":\"Node \u2192 Pod working set\",\"type\":\"table\"\
-    ,\"gridPos\":{\"h\":10,\"w\":12,\"x\":12,\"y\":4},\"targets\":[{\"refId\":\"A\"\
+    :true}]},{\"id\":6,\"title\":\"Node \\u2192 Pod working set\",\"type\":\"table\"\
+    ,\"gridPos\":{\"h\":10,\"w\":12,\"x\":12,\"y\":12},\"targets\":[{\"refId\":\"A\"\
     ,\"expr\":\"topk(100,sum by (node,namespace,pod) (container_memory_working_set_bytes{container!=\\\
     \"\\\",image!=\\\"\\\",node=~\\\"$node\\\"}))\",\"format\":\"table\",\"instant\"\
     :true}]},{\"id\":7,\"title\":\"Service inventory\",\"type\":\"table\",\"gridPos\"\
-    :{\"h\":9,\"w\":12,\"x\":0,\"y\":14},\"targets\":[{\"refId\":\"A\",\"expr\":\"\
-    count by (namespace,service) (kube_service_info{namespace=~\\\"$namespace\\\"\
-    })\",\"format\":\"table\",\"instant\":true}]},{\"id\":8,\"title\":\"Workload desired\
-    \ vs ready\",\"type\":\"timeseries\",\"gridPos\":{\"h\":9,\"w\":12,\"x\":12,\"\
-    y\":14},\"targets\":[{\"refId\":\"A\",\"expr\":\"sum by (namespace,deployment)\
-    \ (kube_deployment_spec_replicas{namespace=~\\\"$namespace\\\"}) or sum by (namespace,statefulset)\
-    \ (kube_statefulset_replicas{namespace=~\\\"$namespace\\\"})\",\"legendFormat\"\
-    :\"desired {{namespace}}/{{deployment}}{{statefulset}}\"},{\"refId\":\"B\",\"\
-    expr\":\"sum by (namespace,deployment) (kube_deployment_status_replicas_ready{namespace=~\\\
+    :{\"h\":9,\"w\":12,\"x\":0,\"y\":22},\"targets\":[{\"refId\":\"A\",\"expr\":\"count\
+    \ by (namespace,service) (kube_service_info{namespace=~\\\"$namespace\\\"})\",\"\
+    format\":\"table\",\"instant\":true}]},{\"id\":8,\"title\":\"Workload desired vs\
+    \ ready\",\"type\":\"timeseries\",\"gridPos\":{\"h\":9,\"w\":12,\"x\":12,\"y\":22},\"\
+    targets\":[{\"refId\":\"A\",\"expr\":\"sum by (namespace,deployment) (kube_deployment_spec_replicas{namespace=~\\\
+    \"$namespace\\\"}) or sum by (namespace,statefulset) (kube_statefulset_replicas{namespace=~\\\
+    \"$namespace\\\"})\",\"legendFormat\":\"desired {{namespace}}/{{deployment}}{{statefulset}}\"\
+    },{\"refId\":\"B\",\"expr\":\"sum by (namespace,deployment) (kube_deployment_status_replicas_ready{namespace=~\\\
     \"$namespace\\\"}) or sum by (namespace,statefulset) (kube_statefulset_status_replicas_ready{namespace=~\\\
     \"$namespace\\\"})\",\"legendFormat\":\"ready {{namespace}}/{{deployment}}{{statefulset}}\"\
-    }]}],\"refresh\":\"30s\",\"schemaVersion\":41,\"tags\":[\"re8ch\",\"fleet\",\"\
-    inventory\"],\"templating\":{\"list\":[{\"name\":\"node\",\"type\":\"query\",\"\
-    datasource\":{\"type\":\"prometheus\",\"uid\":\"ds-prometheus\"},\"query\":{\"\
-    query\":\"label_values(kube_node_info,node)\"},\"includeAll\":true,\"multi\":true,\"\
-    current\":{\"text\":\"All\",\"value\":\"$__all\"}},{\"name\":\"namespace\",\"\
-    type\":\"query\",\"datasource\":{\"type\":\"prometheus\",\"uid\":\"ds-prometheus\"\
-    },\"query\":{\"query\":\"label_values(kube_namespace_created,namespace)\"},\"\
-    includeAll\":true,\"multi\":true,\"current\":{\"text\":\"All\",\"value\":\"$__all\"\
-    }}]},\"time\":{\"from\":\"now-6h\",\"to\":\"now\"},\"title\":\"RE8CH Fleet: nodes\
-    \ and services\",\"uid\":\"re8ch-fleet\",\"version\":1}\n"
+    }]}],\"refresh\":\"30s\",\"schemaVersion\":41,\"tags\":[\"re8ch\",\"fleet\",\"inventory\"\
+    ],\"templating\":{\"list\":[{\"name\":\"node\",\"type\":\"query\",\"datasource\"\
+    :{\"type\":\"prometheus\",\"uid\":\"ds-prometheus\"},\"query\":{\"query\":\"label_values(kube_node_info,node)\"\
+    },\"includeAll\":true,\"multi\":true,\"current\":{\"text\":\"All\",\"value\":\"\
+    $__all\"}},{\"name\":\"namespace\",\"type\":\"query\",\"datasource\":{\"type\":\"\
+    prometheus\",\"uid\":\"ds-prometheus\"},\"query\":{\"query\":\"label_values(kube_namespace_created,namespace)\"\
+    },\"includeAll\":true,\"multi\":true,\"current\":{\"text\":\"All\",\"value\":\"\
+    $__all\"}}]},\"time\":{\"from\":\"now-6h\",\"to\":\"now\"},\"title\":\"RE8CH Fleet:\
+    \ nodes and services\",\"uid\":\"re8ch-fleet\",\"version\":1}"
   re8ch-network.json: "{\"annotations\":{\"list\":[]},\"editable\":true,\"panels\"\
     :[{\"id\":1,\"title\":\"Hubble drops / sec\",\"type\":\"stat\",\"gridPos\":{\"\
     h\":4,\"w\":6,\"x\":0,\"y\":0},\"targets\":[{\"refId\":\"A\",\"expr\":\"sum(rate(hubble_drop_total[5m]))\"\
@@ -5199,45 +5205,43 @@ spec:
         tier: critical
     - alert: Re8chNodeInventoryNotReady
       annotations:
-        description: Node {{ $labels.node }} is not Ready and every workload mapped
-          to it must be checked.
+        description: Node {{ $labels.node }} is NotReady, flapping, or Ready but unreachable.
+          Services that lost all output because of it are reported by SirenNodeTookServicesDown.
         runbook_url: https://github.com/re8ch/service-backend/blob/main/inventory/platform/generated/PLATFORM-INVENTORY.md
-        summary: Inventory node is not Ready
-      expr: kube_node_status_condition{condition="Ready",status="true"} != 1
+        summary: Node {{ $labels.node }} is unhealthy
+      expr: |-
+        (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        )
       for: 5m
       labels:
         alert_layer: prometheus
         owner: platform-infra
         policy_id: platform-default
         service: kubernetes-node
-        severity: warning
+        severity: info
         tier: standard
   - interval: 1m
     name: siren.customer.coverage
     rules:
-    - alert: SirenNodeReadyDegraded
-      expr: avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[30m])
-        < 0.8
-      for: 10m
-      labels:
-        severity: warning
-        owner: platform-infra
-        signal_domain: customer
-        tier: standard
-      annotations:
-        summary: Customer node {{ $labels.node }} was ready for less than 80% of the
-          last 30 minutes
     - alert: SirenCoreNodeNotReady
       expr: (kube_node_status_condition{condition="Ready",status="true"} != 1) and on
         (cluster, node) (kube_node_role{role=~"control-plane|etcd"} or kube_pod_info{exported_namespace="observability-system",exported_pod=~"(vmstorage-|vtstorage-|vlsingle-|re8ch-grafana-postgresql-).*"})
       for: 5m
       labels:
-        severity: critical
+        severity: warning
         owner: platform-infra
         signal_domain: customer
         tier: critical
       annotations:
-        summary: Customer control or storage node {{ $labels.node }} is not ready
+        summary: Control or storage node {{ $labels.node }} is not ready; the cluster runs degraded
     - alert: SirenServiceInventoryMissing
       expr: absent_over_time(kube_service_info{job="re8ch-kube-state-metrics"}[10m])
       for: 5m
@@ -5298,8 +5302,19 @@ spec:
       annotations:
         summary: Network provider {{ $labels.job }} returned no readiness series
     - alert: SirenFabricAgentUnobserved
-      expr: max by (cluster, node) (kube_pod_info{exported_namespace="kube-system",created_by_name="advanced-fabric-agent"})
+      expr: |-
+        max by (cluster, node) (kube_pod_info{exported_namespace="kube-system",created_by_name="advanced-fabric-agent"})
         unless on (cluster, node) advanced_fabric_tracking_ready
+        unless on (node) (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        )
       for: 10m
       labels:
         severity: warning
@@ -5322,6 +5337,543 @@ spec:
         tier: standard
       annotations:
         summary: No active target for network job {{ $labels.job }}
+  # BEGIN generated by verification/service_health.py
+  - interval: 1m
+    name: siren.service.health
+    rules:
+    - record: siren:node:healthy
+      expr: |-
+        (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) * 0 + 1)
+        unless on (node) (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        )
+        or max by (node) (kube_node_status_condition{condition="Ready",status="true"}) * 0
+    - record: siren:service:serving_replicas
+      expr: |-
+        max by (namespace, kind, service) (label_replace(label_replace((count by (exported_namespace, kind, workload) (
+          (max by (exported_namespace, kind, workload, exported_pod, node) (
+          label_replace(label_replace(kube_pod_info{node!="",created_by_kind="ReplicaSet"}, "workload", "$1", "created_by_name", "(.+)-[^-]+"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_pod_info{node!="",created_by_kind=~"StatefulSet|DaemonSet"}, "workload", "$1", "created_by_name", "(.+)"), "kind", "$1", "created_by_kind", "(.+)")
+        ) and on (exported_namespace, exported_pod) max by (exported_namespace, exported_pod) (kube_pod_status_ready{condition="true"} == 1))
+          unless on (node) (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        )
+        ) or (max by (exported_namespace, kind, workload) (
+          label_replace(label_replace(kube_deployment_spec_replicas, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_replicas, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_desired_number_scheduled, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+        ) > 0) * 0), "namespace", "$1", "exported_namespace", "(.+)"), "service", "$1", "workload", "(.+)"))
+    - record: siren:service:desired_replicas
+      expr: |-
+        max by (namespace, kind, service) (label_replace(label_replace((max by (exported_namespace, kind, workload) (
+          label_replace(label_replace(kube_deployment_spec_replicas, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_replicas, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_desired_number_scheduled, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+        ) > 0), "namespace", "$1", "exported_namespace", "(.+)"), "service", "$1", "workload", "(.+)"))
+    - record: siren:cluster:service_output:ratio
+      expr: |-
+        count(((max by (exported_namespace, kind, workload) (
+          label_replace(label_replace(kube_deployment_spec_replicas, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_replicas, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_desired_number_scheduled, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+        ) > 0) and on (exported_namespace, kind, workload) (max by (exported_namespace, kind, workload) (
+          label_replace(label_replace(kube_deployment_status_replicas_ready offset 1h, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 1h, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 1h, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 6h, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 6h, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 6h, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 1d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 1d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 1d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 3d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 3d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 3d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 7d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 7d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 7d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+        ) > 0)) and on (exported_namespace, kind, workload) count by (exported_namespace, kind, workload) (
+          (max by (exported_namespace, kind, workload, exported_pod, node) (
+          label_replace(label_replace(kube_pod_info{node!="",created_by_kind="ReplicaSet"}, "workload", "$1", "created_by_name", "(.+)-[^-]+"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_pod_info{node!="",created_by_kind=~"StatefulSet|DaemonSet"}, "workload", "$1", "created_by_name", "(.+)"), "kind", "$1", "created_by_kind", "(.+)")
+        ) and on (exported_namespace, exported_pod) max by (exported_namespace, exported_pod) (kube_pod_status_ready{condition="true"} == 1))
+          unless on (node) (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        )
+        )) / count(((max by (exported_namespace, kind, workload) (
+          label_replace(label_replace(kube_deployment_spec_replicas, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_replicas, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_desired_number_scheduled, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+        ) > 0) and on (exported_namespace, kind, workload) (max by (exported_namespace, kind, workload) (
+          label_replace(label_replace(kube_deployment_status_replicas_ready offset 1h, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 1h, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 1h, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 6h, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 6h, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 6h, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 1d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 1d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 1d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 3d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 3d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 3d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 7d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 7d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 7d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+        ) > 0)))
+    - alert: SirenClusterOutputLow
+      annotations:
+        summary: 'Only {{ $value | humanizePercentage }} of the services in use still serve'
+        description: 'The cluster no longer absorbs its faults. SirenNodeTookServicesDown and SirenServicesDownTogether show the cause; siren:service:serving_replicas == 0 lists the services.'
+        runbook_url: 'https://github.com/siren-observer/observability-gitops/blob/main/verification/SERVICE-HEALTH.md'
+      expr: |-
+        count(((max by (exported_namespace, kind, workload) (
+          label_replace(label_replace(kube_deployment_spec_replicas, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_replicas, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_desired_number_scheduled, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+        ) > 0) and on (exported_namespace, kind, workload) (max by (exported_namespace, kind, workload) (
+          label_replace(label_replace(kube_deployment_status_replicas_ready offset 1h, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 1h, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 1h, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 6h, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 6h, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 6h, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 1d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 1d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 1d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 3d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 3d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 3d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 7d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 7d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 7d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+        ) > 0)) and on (exported_namespace, kind, workload) count by (exported_namespace, kind, workload) (
+          (max by (exported_namespace, kind, workload, exported_pod, node) (
+          label_replace(label_replace(kube_pod_info{node!="",created_by_kind="ReplicaSet"}, "workload", "$1", "created_by_name", "(.+)-[^-]+"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_pod_info{node!="",created_by_kind=~"StatefulSet|DaemonSet"}, "workload", "$1", "created_by_name", "(.+)"), "kind", "$1", "created_by_kind", "(.+)")
+        ) and on (exported_namespace, exported_pod) max by (exported_namespace, exported_pod) (kube_pod_status_ready{condition="true"} == 1))
+          unless on (node) (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        )
+        )) / count(((max by (exported_namespace, kind, workload) (
+          label_replace(label_replace(kube_deployment_spec_replicas, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_replicas, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_desired_number_scheduled, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+        ) > 0) and on (exported_namespace, kind, workload) (max by (exported_namespace, kind, workload) (
+          label_replace(label_replace(kube_deployment_status_replicas_ready offset 1h, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 1h, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 1h, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 6h, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 6h, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 6h, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 1d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 1d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 1d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 3d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 3d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 3d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 7d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 7d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 7d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+        ) > 0))) < 0.9
+      for: 10m
+      labels:
+        alert_layer: prometheus
+        owner: platform-infra
+        policy_id: platform-default
+        severity: critical
+        signal_domain: service-output
+    - alert: SirenServiceDown
+      annotations:
+        summary: '{{ $labels.namespace }}/{{ $labels.service }} has no serving replica'
+        description: '{{ $labels.kind }} {{ $labels.namespace }}/{{ $labels.service }} wants {{ $value }} replicas and none serves. Its nodes are healthy, so look at the workload: crash, image, scheduling or quota.'
+        runbook_url: 'https://github.com/siren-observer/observability-gitops/blob/main/verification/SERVICE-HEALTH.md'
+      expr: |-
+        max by (namespace, kind, service) (label_replace(label_replace(((((max by (exported_namespace, kind, workload) (
+          label_replace(label_replace(kube_deployment_spec_replicas, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_replicas, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_desired_number_scheduled, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+        ) > 0) unless on (exported_namespace, kind, workload) count by (exported_namespace, kind, workload) (
+          (max by (exported_namespace, kind, workload, exported_pod, node) (
+          label_replace(label_replace(kube_pod_info{node!="",created_by_kind="ReplicaSet"}, "workload", "$1", "created_by_name", "(.+)-[^-]+"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_pod_info{node!="",created_by_kind=~"StatefulSet|DaemonSet"}, "workload", "$1", "created_by_name", "(.+)"), "kind", "$1", "created_by_kind", "(.+)")
+        ) and on (exported_namespace, exported_pod) max by (exported_namespace, exported_pod) (kube_pod_status_ready{condition="true"} == 1))
+          unless on (node) (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        )
+        )) and on (exported_namespace, kind, workload) (max by (exported_namespace, kind, workload) (
+          label_replace(label_replace(kube_deployment_status_replicas_ready offset 1h, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 1h, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 1h, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 6h, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 6h, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 6h, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 1d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 1d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 1d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 3d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 3d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 3d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 7d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 7d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 7d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+        ) > 0)) unless on (exported_namespace, kind, workload) (max by (exported_namespace, kind, workload, exported_pod, node) (
+          label_replace(label_replace(kube_pod_info{node!="",created_by_kind="ReplicaSet"}, "workload", "$1", "created_by_name", "(.+)-[^-]+"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_pod_info{node!="",created_by_kind=~"StatefulSet|DaemonSet"}, "workload", "$1", "created_by_name", "(.+)"), "kind", "$1", "created_by_kind", "(.+)")
+        ) and on (exported_namespace, exported_pod) max by (exported_namespace, exported_pod) (kube_pod_status_phase{phase=~"Pending|Running|Unknown"} == 1) and on (node) (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        ))), "namespace", "$1", "exported_namespace", "(.+)"), "service", "$1", "workload", "(.+)"))
+        unless on () (count(((((max by (exported_namespace, kind, workload) (
+          label_replace(label_replace(kube_deployment_spec_replicas, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_replicas, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_desired_number_scheduled, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+        ) > 0) unless on (exported_namespace, kind, workload) count by (exported_namespace, kind, workload) (
+          (max by (exported_namespace, kind, workload, exported_pod, node) (
+          label_replace(label_replace(kube_pod_info{node!="",created_by_kind="ReplicaSet"}, "workload", "$1", "created_by_name", "(.+)-[^-]+"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_pod_info{node!="",created_by_kind=~"StatefulSet|DaemonSet"}, "workload", "$1", "created_by_name", "(.+)"), "kind", "$1", "created_by_kind", "(.+)")
+        ) and on (exported_namespace, exported_pod) max by (exported_namespace, exported_pod) (kube_pod_status_ready{condition="true"} == 1))
+          unless on (node) (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        )
+        )) and on (exported_namespace, kind, workload) (max by (exported_namespace, kind, workload) (
+          label_replace(label_replace(kube_deployment_status_replicas_ready offset 1h, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 1h, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 1h, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 6h, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 6h, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 6h, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 1d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 1d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 1d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 3d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 3d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 3d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 7d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 7d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 7d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+        ) > 0)) unless on (exported_namespace, kind, workload) (max by (exported_namespace, kind, workload, exported_pod, node) (
+          label_replace(label_replace(kube_pod_info{node!="",created_by_kind="ReplicaSet"}, "workload", "$1", "created_by_name", "(.+)-[^-]+"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_pod_info{node!="",created_by_kind=~"StatefulSet|DaemonSet"}, "workload", "$1", "created_by_name", "(.+)"), "kind", "$1", "created_by_kind", "(.+)")
+        ) and on (exported_namespace, exported_pod) max by (exported_namespace, exported_pod) (kube_pod_status_phase{phase=~"Pending|Running|Unknown"} == 1) and on (node) (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        )))) > 10)
+      for: 10m
+      labels:
+        alert_layer: prometheus
+        owner: platform-infra
+        policy_id: platform-default
+        severity: critical
+        signal_domain: service-output
+    - alert: SirenNodeTookServicesDown
+      annotations:
+        summary: 'Node {{ $labels.node }} took {{ $value }} services down with it'
+        description: '{{ $value }} services have no serving replica left and are bound to {{ $labels.node }}, which is NotReady, flapping or unreachable. siren:service:serving_replicas == 0 lists them.'
+        runbook_url: 'https://github.com/siren-observer/observability-gitops/blob/main/verification/SERVICE-HEALTH.md'
+      expr: |-
+        count by (node) (max by (node, exported_namespace, kind, workload) (max by (exported_namespace, kind, workload, exported_pod, node) (
+          label_replace(label_replace(kube_pod_info{node!="",created_by_kind="ReplicaSet"}, "workload", "$1", "created_by_name", "(.+)-[^-]+"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_pod_info{node!="",created_by_kind=~"StatefulSet|DaemonSet"}, "workload", "$1", "created_by_name", "(.+)"), "kind", "$1", "created_by_kind", "(.+)")
+        ) and on (exported_namespace, exported_pod) max by (exported_namespace, exported_pod) (kube_pod_status_phase{phase=~"Pending|Running|Unknown"} == 1) and on (node) (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        )) and on (exported_namespace, kind, workload) (((max by (exported_namespace, kind, workload) (
+          label_replace(label_replace(kube_deployment_spec_replicas, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_replicas, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_desired_number_scheduled, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+        ) > 0) unless on (exported_namespace, kind, workload) count by (exported_namespace, kind, workload) (
+          (max by (exported_namespace, kind, workload, exported_pod, node) (
+          label_replace(label_replace(kube_pod_info{node!="",created_by_kind="ReplicaSet"}, "workload", "$1", "created_by_name", "(.+)-[^-]+"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_pod_info{node!="",created_by_kind=~"StatefulSet|DaemonSet"}, "workload", "$1", "created_by_name", "(.+)"), "kind", "$1", "created_by_kind", "(.+)")
+        ) and on (exported_namespace, exported_pod) max by (exported_namespace, exported_pod) (kube_pod_status_ready{condition="true"} == 1))
+          unless on (node) (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        )
+        )) and on (exported_namespace, kind, workload) (max by (exported_namespace, kind, workload) (
+          label_replace(label_replace(kube_deployment_status_replicas_ready offset 1h, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 1h, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 1h, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 6h, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 6h, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 6h, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 1d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 1d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 1d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 3d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 3d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 3d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 7d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 7d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 7d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+        ) > 0)))
+      for: 10m
+      labels:
+        alert_layer: prometheus
+        owner: platform-infra
+        policy_id: platform-default
+        severity: warning
+        signal_domain: service-output
+    - alert: SirenServicesDownTogether
+      annotations:
+        summary: '{{ $value }} services lost all output at the same time'
+        description: 'The services failed together while their nodes look healthy. Look for a shared cause first: control plane, storage, network or an eviction. siren:service:serving_replicas == 0 lists them.'
+        runbook_url: 'https://github.com/siren-observer/observability-gitops/blob/main/verification/SERVICE-HEALTH.md'
+      expr: |-
+        count(((((max by (exported_namespace, kind, workload) (
+          label_replace(label_replace(kube_deployment_spec_replicas, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_replicas, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_desired_number_scheduled, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+        ) > 0) unless on (exported_namespace, kind, workload) count by (exported_namespace, kind, workload) (
+          (max by (exported_namespace, kind, workload, exported_pod, node) (
+          label_replace(label_replace(kube_pod_info{node!="",created_by_kind="ReplicaSet"}, "workload", "$1", "created_by_name", "(.+)-[^-]+"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_pod_info{node!="",created_by_kind=~"StatefulSet|DaemonSet"}, "workload", "$1", "created_by_name", "(.+)"), "kind", "$1", "created_by_kind", "(.+)")
+        ) and on (exported_namespace, exported_pod) max by (exported_namespace, exported_pod) (kube_pod_status_ready{condition="true"} == 1))
+          unless on (node) (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        )
+        )) and on (exported_namespace, kind, workload) (max by (exported_namespace, kind, workload) (
+          label_replace(label_replace(kube_deployment_status_replicas_ready offset 1h, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 1h, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 1h, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 6h, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 6h, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 6h, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 1d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 1d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 1d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 3d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 3d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 3d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 7d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 7d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 7d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+        ) > 0)) unless on (exported_namespace, kind, workload) (max by (exported_namespace, kind, workload, exported_pod, node) (
+          label_replace(label_replace(kube_pod_info{node!="",created_by_kind="ReplicaSet"}, "workload", "$1", "created_by_name", "(.+)-[^-]+"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_pod_info{node!="",created_by_kind=~"StatefulSet|DaemonSet"}, "workload", "$1", "created_by_name", "(.+)"), "kind", "$1", "created_by_kind", "(.+)")
+        ) and on (exported_namespace, exported_pod) max by (exported_namespace, exported_pod) (kube_pod_status_phase{phase=~"Pending|Running|Unknown"} == 1) and on (node) (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        )))) > 10
+      for: 5m
+      labels:
+        alert_layer: prometheus
+        owner: platform-infra
+        policy_id: platform-default
+        severity: critical
+        signal_domain: service-output
+    - alert: SirenAgentFleetDegraded
+      annotations:
+        summary: '{{ $labels.namespace }}/{{ $labels.service }} is missing on most healthy nodes'
+        description: 'Only {{ $value | humanizePercentage }} of the {{ $labels.service }} agents on healthy nodes serve.'
+        runbook_url: 'https://github.com/siren-observer/observability-gitops/blob/main/verification/SERVICE-HEALTH.md'
+      expr: |-
+        min by (namespace, kind, service) (label_replace(label_replace(((count by (exported_namespace, kind, workload) (
+          (max by (exported_namespace, kind, workload, exported_pod, node) (
+          label_replace(label_replace(kube_pod_info{node!="",created_by_kind="ReplicaSet"}, "workload", "$1", "created_by_name", "(.+)-[^-]+"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_pod_info{node!="",created_by_kind=~"StatefulSet|DaemonSet"}, "workload", "$1", "created_by_name", "(.+)"), "kind", "$1", "created_by_kind", "(.+)")
+        ) and on (exported_namespace, exported_pod) max by (exported_namespace, exported_pod) (kube_pod_status_ready{condition="true"} == 1))
+          unless on (node) (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        )
+        ) or (max by (exported_namespace, kind, workload) (
+          label_replace(label_replace(kube_deployment_spec_replicas, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_replicas, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_desired_number_scheduled, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+        ) > 0) * 0) / on (exported_namespace, kind, workload) count by (exported_namespace, kind, workload) (max by (exported_namespace, kind, workload, exported_pod, node) (
+          label_replace(label_replace(kube_pod_info{node!="",created_by_kind="ReplicaSet"}, "workload", "$1", "created_by_name", "(.+)-[^-]+"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_pod_info{node!="",created_by_kind=~"StatefulSet|DaemonSet"}, "workload", "$1", "created_by_name", "(.+)"), "kind", "$1", "created_by_kind", "(.+)")
+        ) and on (exported_namespace, exported_pod) max by (exported_namespace, exported_pod) (kube_pod_status_phase{phase=~"Pending|Running|Unknown"} == 1) unless on (node) (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        )) <= 0.5 and on (exported_namespace, kind, workload) (max by (exported_namespace, kind, workload) (
+          label_replace(label_replace(kube_deployment_spec_replicas, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_replicas, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_desired_number_scheduled, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+        ) > 1)) and on (exported_namespace, kind, workload) label_replace(label_replace(kube_daemonset_created{daemonset!="cilium"}, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", ""), "namespace", "$1", "exported_namespace", "(.+)"), "service", "$1", "workload", "(.+)"))
+      for: 10m
+      labels:
+        alert_layer: prometheus
+        owner: platform-infra
+        policy_id: platform-default
+        severity: warning
+        signal_domain: service-output
+    - alert: SirenServiceRedundancyReduced
+      annotations:
+        summary: '{{ $labels.namespace }}/{{ $labels.service }} still serves, with fewer replicas than wanted'
+        description: '{{ $value }} replicas serve. Output continues; the next fault may stop it.'
+        runbook_url: 'https://github.com/siren-observer/observability-gitops/blob/main/verification/SERVICE-HEALTH.md'
+      expr: |-
+        max by (namespace, kind, service) (label_replace(label_replace((count by (exported_namespace, kind, workload) (
+          (max by (exported_namespace, kind, workload, exported_pod, node) (
+          label_replace(label_replace(kube_pod_info{node!="",created_by_kind="ReplicaSet"}, "workload", "$1", "created_by_name", "(.+)-[^-]+"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_pod_info{node!="",created_by_kind=~"StatefulSet|DaemonSet"}, "workload", "$1", "created_by_name", "(.+)"), "kind", "$1", "created_by_kind", "(.+)")
+        ) and on (exported_namespace, exported_pod) max by (exported_namespace, exported_pod) (kube_pod_status_ready{condition="true"} == 1))
+          unless on (node) (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        )
+        ) < on (exported_namespace, kind, workload) (max by (exported_namespace, kind, workload) (
+          label_replace(label_replace(kube_deployment_spec_replicas, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_replicas, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_desired_number_scheduled, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+        ) > 0)) unless on (exported_namespace, kind, workload) label_replace(label_replace(kube_daemonset_created, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", ""), "namespace", "$1", "exported_namespace", "(.+)"), "service", "$1", "workload", "(.+)"))
+      for: 30m
+      labels:
+        alert_layer: prometheus
+        owner: platform-infra
+        policy_id: platform-default
+        severity: info
+        signal_domain: service-output
+    - alert: SirenServicesIdle
+      annotations:
+        summary: '{{ $value }} workloads want replicas but had none for a week'
+        description: 'They are likely abandoned. Repair them or scale them to zero so that real losses stand out.'
+        runbook_url: 'https://github.com/siren-observer/observability-gitops/blob/main/verification/SERVICE-HEALTH.md'
+      expr: |-
+        count((((max by (exported_namespace, kind, workload) (
+          label_replace(label_replace(kube_deployment_spec_replicas, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_replicas, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_desired_number_scheduled, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+        ) > 0) unless on (exported_namespace, kind, workload) count by (exported_namespace, kind, workload) (
+          (max by (exported_namespace, kind, workload, exported_pod, node) (
+          label_replace(label_replace(kube_pod_info{node!="",created_by_kind="ReplicaSet"}, "workload", "$1", "created_by_name", "(.+)-[^-]+"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_pod_info{node!="",created_by_kind=~"StatefulSet|DaemonSet"}, "workload", "$1", "created_by_name", "(.+)"), "kind", "$1", "created_by_kind", "(.+)")
+        ) and on (exported_namespace, exported_pod) max by (exported_namespace, exported_pod) (kube_pod_status_ready{condition="true"} == 1))
+          unless on (node) (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        )
+        )) unless on (exported_namespace, kind, workload) (max by (exported_namespace, kind, workload) (
+          label_replace(label_replace(kube_deployment_status_replicas_ready offset 1h, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 1h, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 1h, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 6h, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 6h, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 6h, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 1d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 1d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 1d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 3d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 3d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 3d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+          or label_replace(label_replace(kube_deployment_status_replicas_ready offset 7d, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 7d, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
+          or label_replace(label_replace(kube_daemonset_status_number_ready offset 7d, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
+        ) > 0))) > 0
+      for: 1h
+      labels:
+        alert_layer: prometheus
+        owner: platform-infra
+        policy_id: platform-default
+        severity: info
+        signal_domain: service-output
+  # END generated by verification/service_health.py
   - interval: 1m
     name: re8ch.storage.alerts
     rules:
@@ -5331,8 +5883,19 @@ spec:
           exporter has not reported for 15 minutes. Capacity is unknown, not zero.
         runbook_url: https://github.com/re8ch/service-backend/blob/main/runbooks/observability/ready-node-storage.md
         summary: Ready node has no storage capacity telemetry
-      expr: (kube_node_status_condition{condition="Ready",status="true"} == 1) unless
-        on (node) node_memory_SwapTotal_bytes{job="re8ch-node-storage-exporter"}
+      expr: |-
+        (kube_node_status_condition{condition="Ready",status="true"} == 1)
+        unless on (node) node_memory_SwapTotal_bytes{job="re8ch-node-storage-exporter"}
+        unless on (node) (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        )
       for: 15m
       labels:
         alert_layer: prometheus
@@ -5465,11 +6028,14 @@ spec:
         tier: high
     - alert: Re8chPVCPending
       annotations:
-        description: PVC {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim
-          }} has not bound.
+        description: PVC {{ $labels.exported_namespace }}/{{ $labels.persistentvolumeclaim
+          }} is used by a Pod and has not bound.
         runbook_url: https://github.com/re8ch/service-backend/blob/main/platform/observability/README.md
         summary: PersistentVolumeClaim remains Pending
-      expr: kube_persistentvolumeclaim_status_phase{phase="Pending"} == 1
+      # A claim no Pod mounts affects no service; WaitForFirstConsumer keeps it Pending by design.
+      expr: |-
+        (kube_persistentvolumeclaim_status_phase{phase="Pending"} == 1)
+        and on (exported_namespace, persistentvolumeclaim) kube_pod_spec_volumes_persistentvolumeclaims_info
       for: 10m
       labels:
         alert_layer: prometheus
@@ -5656,22 +6222,6 @@ spec:
         severity: warning
         signal_domain: stateful
         tier: critical
-    - alert: Re8chStatefulSetUnavailable
-      annotations:
-        description: '{{ $labels.namespace }}/{{ $labels.statefulset }} is missing
-          ready replicas.'
-        runbook_url: https://github.com/re8ch/service-backend/blob/main/platform/observability/README.md
-        summary: StatefulSet has unavailable replicas
-      expr: kube_statefulset_replicas - kube_statefulset_status_replicas_ready > 0
-      for: 10m
-      labels:
-        alert_layer: prometheus
-        owner: platform-data
-        policy_id: platform-default
-        service: kubernetes-statefulset
-        severity: warning
-        signal_domain: stateful
-        tier: high
   - interval: 30s
     name: re8ch.stateless.alerts
     rules:
@@ -5942,7 +6492,31 @@ spec:
         description: '{{ $labels.job }}/{{ $labels.instance }} has not been scrapeable for 15 minutes; alerts reading its metrics are silent.'
         runbook_url: https://github.com/siren-observer/observability-gitops/blob/main/verification/README.md
         summary: Scrape target is unreachable
-      expr: up{tier!="critical"} == 0
+      expr: |-
+        up{tier!="critical"} == 0
+        unless on (node) (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        )
+        unless on (namespace, pod) max by (namespace, pod) (label_replace(label_replace((max by (exported_namespace, kind, workload, exported_pod, node) (
+          label_replace(label_replace(kube_pod_info{node!="",created_by_kind="ReplicaSet"}, "workload", "$1", "created_by_name", "(.+)-[^-]+"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_pod_info{node!="",created_by_kind=~"StatefulSet|DaemonSet"}, "workload", "$1", "created_by_name", "(.+)"), "kind", "$1", "created_by_kind", "(.+)")
+        ) and on (exported_namespace, exported_pod) max by (exported_namespace, exported_pod) (kube_pod_status_phase{phase=~"Pending|Running|Unknown"} == 1) and on (node) (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        )), "namespace", "$1", "exported_namespace", "(.+)"), "pod", "$1", "exported_pod", "(.+)"))
       for: 15m
       labels:
         alert_layer: prometheus

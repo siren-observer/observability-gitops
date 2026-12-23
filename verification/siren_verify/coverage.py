@@ -77,6 +77,7 @@ class ModeResult:
     detected_proposed: bool = False
     latency_proposed_s: float | None = None
     collateral: list = field(default_factory=list)
+    forbidden_fired: list = field(default_factory=list)
     verdict: str = ""
 
 
@@ -147,8 +148,9 @@ def evaluate(tool: str, catalog: Path = CATALOG, proposed: Path = PROPOSED,
             if pa and pa in fired_all and fired_all[pa] - r.onset_s <= r.deadline_s:
                 r.detected_proposed, r.latency_proposed_s = True, fired_all[pa] - r.onset_s
             r.collateral = [k for k in fired_cur if k not in (exp, "Re8chAlertingWatchdog")]
+            r.forbidden_fired = [k for k in mode.get("forbid_alerts", []) if k in fired_cur]
             if mode["status"] == "covered":
-                r.verdict = "ok" if r.detected_current else "REGRESSION"
+                r.verdict = "ok" if r.detected_current and not r.forbidden_fired else "REGRESSION"
             elif mode["status"] == "known_gap":
                 r.verdict = "UNEXPECTED_PASS" if r.detected_current else "gap_confirmed"
             results.append(r)
@@ -166,7 +168,8 @@ def main() -> int:
     for r in res:
         lc = "-" if r.latency_current_s is None else f"{r.latency_current_s/60:.0f}m"
         lp = "-" if r.latency_proposed_s is None else f"{r.latency_proposed_s/60:.0f}m"
-        print(f"{r.verdict:22s} {r.id:32s} current={lc:5s} proposed={lp:5s} collateral={','.join(r.collateral) or '-'}")
+        print(f"{r.verdict:22s} {r.id:32s} current={lc:5s} proposed={lp:5s} collateral={','.join(r.collateral) or '-'}"
+              + (f" FORBIDDEN={','.join(r.forbidden_fired)}" if r.forbidden_fired else ""))
     if a.json:
         a.json.write_text(json.dumps([asdict(r) for r in res], ensure_ascii=False, indent=1))
     return 1 if bad else 0
