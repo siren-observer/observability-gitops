@@ -30,6 +30,10 @@ spec:
           value: http://core.harbor.svc.cluster.local:8080/api/v2.0
         - name: HARBOR_REGISTRY
           value: registry.re8ch.com
+        - name: WORKLOAD_INPUT_DECISION_URL
+          value: https://auth.re8ch.com/auth/v1/workload-input-decision
+        - name: WORKLOAD_INPUT_STORAGE_URL
+          value: https://workload-inputs-reader.service.re8ch.com/v1/workload-inputs/read
         - name: SOURCE_CREDENTIAL_REVOKE_URL
           value: http://re8ch-catalog-runtime.tenant-infrastructure.svc.cluster.local:19448/internal/source-credentials/revoke
         - name: SOURCE_CREDENTIAL_REVOKE_TOKEN_FILE
@@ -62,7 +66,7 @@ spec:
             name: tenant-registry-supply-chain
         - secretRef:
             name: harbor-supply-chain-provider
-        image: registry.re8ch.com/image/re8ch-harbor-supply-chain@sha256:afe3a1748083faa0e6bc04f4115e2c90991ca78ed697eea011cd1a79d4f9485a
+        image: registry.re8ch.com/image/re8ch-harbor-supply-chain@sha256:0c7795d9c8ac6ef6ea9a2b73babcf0f235cee2be3d0ccf9dbf2b8be89becb8a1
         livenessProbe:
           httpGet:
             path: /livez
@@ -116,6 +120,9 @@ spec:
           readOnly: true
         - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
           name: api-access
+          readOnly: true
+        - mountPath: /var/run/secrets/workload-inputs
+          name: build-input-identity
           readOnly: true
         - mountPath: /var/run/secrets/re8ch-source-cleanup
           name: source-cleanup-identity
@@ -206,6 +213,20 @@ spec:
               - key: ca.crt
                 path: ca.crt
               name: kube-root-ca.crt
+      - name: build-input-identity
+        projected:
+          defaultMode: 288
+          sources:
+          - serviceAccountToken:
+              audience: https://auth.re8ch.com/auth/v1/workload-input-decision
+              expirationSeconds: 600
+              path: token
+          - configMap:
+              items:
+              - key: ca.crt
+                path: storage-ca.crt
+              name: workload-input-storage-trust
+              optional: true
       - name: source-cleanup-identity
         projected:
           defaultMode: 288
