@@ -12,6 +12,7 @@ configMapGenerator:
     files:
       - ops-lens/ops_lens.py
       - ops-lens/siren_plugin.py
+      - ops-lens/siren_strands.py
       - ops-lens/index.html
       - ops-lens/siren.html
       - ops-lens/siren-verify.js
