@@ -21,6 +21,8 @@ spec:
         app.kubernetes.io/name: ops-lens
         app.kubernetes.io/part-of: re8ch-observability
     spec:
+      # Bootstrap this dedicated, unprivileged account before release.
+      serviceAccountName: ops-lens-siren-provider
       automountServiceAccountToken: false
       # The platform owns the base image. Stage only the signed verification
       # dependencies from the same Python ABI without a network installer.
@@ -63,6 +65,8 @@ spec:
         - python3
         - /app/ops_lens.py
         env:
+        - name: OPS_LENS_PROVIDER_TOKEN_FILE
+          value: /var/run/siren-provider/token
         - name: PYTHONPATH
           value: /dependencies
         - name: OPS_LENS_PORT
@@ -138,6 +142,9 @@ spec:
         - name: dependencies
           mountPath: /dependencies
           readOnly: true
+        - name: siren-provider
+          mountPath: /var/run/siren-provider
+          readOnly: true
         - mountPath: /app
           name: code
           readOnly: true
@@ -146,6 +153,14 @@ spec:
       nodeSelector:
         kubernetes.io/hostname: r640
       volumes:
+      - name: siren-provider
+        projected:
+          defaultMode: 256
+          sources:
+          - serviceAccountToken:
+              path: token
+              audience: re8ch-siren-provider
+              expirationSeconds: 600
       - name: dependencies
         emptyDir:
           sizeLimit: 64Mi

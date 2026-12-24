@@ -187,13 +187,16 @@ def test_supplier_bearer_never_uses_invocation_or_follows_redirects(api, tmp_pat
     import io
     lens, _ = api
     token = tmp_path / "provider"
-    token.write_text("supplier")
+    projected = projection()
+    token.write_text(projected)
     monkeypatch.setenv("OPS_LENS_PROVIDER_TOKEN_FILE", str(token))
 
     class Opener:
         def open(self, req, timeout):
             assert req.full_url == "https://api.re8ch.com/payment/v1/software-access/provider"
-            assert req.get_header("Authorization") == "Bearer supplier"
+            assert req.get_header("Authorization") == "Bearer " + projected
+            assert req.get_header("X-siren-provider") == "workload"
+            assert not req.has_header("Cookie")
             response = io.BytesIO(b'{"allowed":false}')
             response.status = 200
             return response
@@ -202,3 +205,75 @@ def test_supplier_bearer_never_uses_invocation_or_follows_redirects(api, tmp_pat
     assert lens.billing_post("software-access/provider", {}) == {"allowed": False}
     with pytest.raises(lens.BillingUnavailable):
         lens.NoBillingRedirect().redirect_request()
+
+
+def projection(**changes):
+    import base64
+    import time
+    now = int(time.time())
+    claims = {"sub": "system:serviceaccount:observability-system:ops-lens-siren-provider",
+              "iss": "https://kubernetes.default.svc.cluster.local", "aud": ["re8ch-siren-provider"],
+              "iat": now, "exp": now + 600, "kubernetes.io": {"pod": {"uid": "test"}}}
+    claims.update(changes)
+    payload = base64.urlsafe_b64encode(json.dumps(claims).encode()).rstrip(b"=").decode()
+    return "header." + payload + ".signature"
+
+
+def test_workload_auth_is_independent_and_rotation_is_immediate(api, tmp_path, monkeypatch):
+    import io
+    lens, request = api
+    token = tmp_path / "provider"
+    monkeypatch.setenv("OPS_LENS_PROVIDER_TOKEN_FILE", str(token))
+    seen = []
+
+    class Probe:
+        def open(self, req, timeout):
+            assert req.full_url == "https://api.re8ch.com/payment/v1/software-access/provider/ready"
+            assert req.get_method() == "GET" and req.data is None
+            assert req.get_header("X-siren-provider") == "workload"
+            assert not req.has_header("Cookie")
+            seen.append(req.get_header("Authorization"))
+            response = io.BytesIO(b'{"ready":true}')
+            response.status = 200 if len(seen) == 1 else 401
+            return response
+
+    monkeypatch.setattr(lens.urllib.request, "build_opener", lambda *_: Probe())
+    assert request("/provider-readyz") == (503, {"ready": False})
+    for invalid in ["", "customer", projection(aud=["re8ch-usage"]), projection(aud=["re8ch-siren-provider", "extra"]),
+                    projection(sub="re8ch:user:123"), projection(iss="foreign"), projection(exp=1),
+                    projection(iat=1), projection(**{"kubernetes.io": {}})]:
+        token.write_text(invalid)
+        assert request("/provider-readyz", token="ignored") == (503, {"ready": False})
+        with pytest.raises(lens.BillingUnavailable):
+            lens.billing_post("software-access/provider", {})
+    assert not seen
+    first, second = projection(jti="first"), projection(jti="second")
+    token.write_text(first)
+    assert request("/provider-readyz") == (200, {"ready": True})
+    assert request("/provider-readyz") == (200, {"ready": True})
+    replacement = tmp_path / "next"
+    replacement.write_text(second)
+    replacement.replace(token)
+    assert request("/provider-readyz") == (503, {"ready": False})
+    assert seen == ["Bearer " + first, "Bearer " + second]
+    assert request("/healthz")[0] == 200
+
+
+def test_only_siren_container_gets_a_dedicated_read_only_projection():
+    import yaml
+    from test_ops_lens_siren import LENS
+    spec = next(yaml.safe_load_all((LENS.parent / "ops-lens.yaml").read_text()))["spec"]["template"]["spec"]
+    assert spec["serviceAccountName"] == "ops-lens-siren-provider"
+    assert spec["automountServiceAccountToken"] is False
+    token = next(v for v in spec["volumes"] if v["name"] == "siren-provider")
+    assert token["projected"] == {"defaultMode": 0o400, "sources": [{"serviceAccountToken": {
+        "path": "token", "audience": "re8ch-siren-provider", "expirationSeconds": 600}}]}
+    for container in spec["initContainers"] + spec["containers"]:
+        assert container["securityContext"]["runAsUser"] == 65532
+        mounts = [m for m in container["volumeMounts"] if m["name"] == "siren-provider"]
+        if container["name"] == "ops-lens":
+            assert mounts == [{"mountPath": "/var/run/siren-provider", "name": "siren-provider", "readOnly": True}]
+            assert container["readinessProbe"]["httpGet"]["path"] == "/healthz"
+            assert {"name": "OPS_LENS_PROVIDER_TOKEN_FILE", "value": "/var/run/siren-provider/token"} in container["env"]
+        else:
+            assert mounts == []
