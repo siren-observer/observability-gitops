@@ -2128,10 +2128,10 @@ data:
     \ Alert rules are\nreturned as YAML for review through GitOps; only opt-in paid\
     \ reads submit usage to Billing.\n\"\"\"\nimport base64\nimport hashlib\nimport\
     \ http.client\nimport http.cookies\nimport uuid\nimport json\nimport math\nimport\
-    \ os\nimport random\nimport secrets\nimport statistics as st\nimport sys\nimport\
-    \ threading\nimport time\nimport urllib.parse\nimport urllib.request\nfrom http.server\
-    \ import BaseHTTPRequestHandler, ThreadingHTTPServer\n\nsys.path.append(os.path.dirname(os.path.abspath(__file__)))\n\
-    import siren_plugin  # noqa: E402 - ships beside this file\n\nVERSION = \"0.7.4\"\
+    \ os\nimport random\nimport re\nimport secrets\nimport statistics as st\nimport\
+    \ sys\nimport threading\nimport time\nimport urllib.parse\nimport urllib.request\n\
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\nsys.path.append(os.path.dirname(os.path.abspath(__file__)))\n\
+    import siren_plugin  # noqa: E402 - ships beside this file\n\nVERSION = \"0.7.5\"\
     \nSIREN_PUBLIC_HOST = \"siren.service.re8ch.com\"\nSIREN_WEBSITE = \"https://srn.observer/?view=live\"\
     \nDATASOURCES = {\n    \"raw\": os.environ.get(\"OPS_LENS_RAW_URL\",\n       \
     \                   \"http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus\"\
@@ -3039,8 +3039,9 @@ data:
     https://api.re8ch.com/payment/v1/\" + path,\n            data=None if data is\
     \ None else json.dumps(data).encode(), headers=headers)\n        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}),\
     \ NoBillingRedirect())\n        with opener.open(req, timeout=5) as response:\n\
-    \            body = json.loads(response.read(16384))\n            if response.status\
-    \ != 200 or not isinstance(body, dict):\n                raise BillingUnavailable()\n\
+    \            body = json.loads(response.read(16384))\n            expected = 201\
+    \ if path == \"bifurcate/measurements\" else 200\n            if response.status\
+    \ != expected or not isinstance(body, dict):\n                raise BillingUnavailable()\n\
     \            return body\n    except (OSError, ValueError, KeyError, http.client.HTTPException,\
     \ RecursionError):\n        raise BillingUnavailable() from None\n\n\ndef billing_post(path,\
     \ data):\n    return provider_request(path, provider_token(), data)\n\n\n_ready_lock\
@@ -3079,56 +3080,56 @@ data:
     \        raise BillingUnavailable()\n    for attempt in range(2):\n        if\
     \ (row.get(\"id\") != measurement or row.get(\"quota_id\") != grant[\"quota_id\"\
     ]\n                or row.get(\"event_id\") != event or row.get(\"evidence_sha256\"\
-    ) != evidence\n                or str(row.get(\"quantity\")) not in (\"1\", \"\
-    1.0\") or str(row.get(\"charge_atoms\")) != \"0\"):\n            raise BillingUnavailable()\n\
-    \        if row.get(\"state\") == \"settled\":\n            return\n        if\
-    \ attempt or row.get(\"state\") != \"recorded\":\n            raise BillingUnavailable()\n\
-    \        row = billing_post(\"bifurcate/measurements/\" + measurement + \"/settle\"\
-    , {})\n\n\ndef openapi_document():\n    paths = {}\n    for path, (name, summary,\
-    \ fields) in SIREN_API.items():\n        body = {\"type\": \"object\", \"additionalProperties\"\
-    : False, \"required\": list(fields),\n                \"properties\": {k: {\"\
-    type\": \"string\", \"enum\": v} for k, v in fields.items()}}\n        paths[path]\
-    \ = {\"post\": {\n            \"operationId\": name, \"summary\": summary, \"\
-    x-re8ch-scopes\": [\"siren.read\"],\n            \"requestBody\": {\"required\"\
-    : True, \"content\": {\"application/json\": {\"schema\": body}}},\n          \
-    \  \"responses\": {\"200\": {\"description\": summary, \"content\": {\n      \
-    \          \"application/json\": {\"schema\": {\"type\": \"object\"}}}},\n   \
-    \             \"400\": {\"description\": \"Invalid selection\"}, \"401\": {\"\
-    description\": \"Sign in\"},\n                \"403\": {\"description\": \"Access\
-    \ denied\"}, \"503\": {\"description\": \"Data unavailable\"}},\n        }}\n\
-    \    return {\"openapi\": \"3.1.0\", \"info\": {\"title\": \"Siren Observer\"\
-    , \"version\": VERSION},\n            \"servers\": [{\"url\": PUBLIC_URL}], \"\
-    paths\": paths, \"security\": [{\"bearerAuth\": []}],\n            \"components\"\
-    : {\"securitySchemes\": {\"bearerAuth\": {\"type\": \"http\", \"scheme\": \"bearer\"\
-    }}}}\n\n\ndef siren_read(path, args):\n    fields = SIREN_API[path][2]\n    if\
-    \ not isinstance(args, dict) or args.keys() != fields.keys() or any(\n       \
-    \     args[k] not in allowed for k, allowed in fields.items()):\n        raise\
-    \ ValueError(\"invalid selection\")\n    if path == \"/v1/panel\":\n        result\
-    \ = call_tool(\"get_panel\", args)\n        result.pop(\"query\", None)\n    \
-    \    return result\n    if args[\"left\"] == args[\"right\"]:\n        raise ValueError(\"\
-    select two different signals\")\n    result = call_tool(\"get_correlations\",\
-    \ {\n        \"exprs\": {args[k]: SIGNALS[args[k]] for k in (\"left\", \"right\"\
-    )}, \"range\": args[\"range\"]})\n    result.pop(\"exprs\", None)\n    return\
-    \ result\n\n\ndef call_tool(name, args):\n    if name not in TOOLS:\n        raise\
-    \ ToolError(\"unknown tool %r\" % name)\n    _STATS[\"calls\"][name] = _STATS[\"\
-    calls\"].get(name, 0) + 1\n    allowed = TOOLS[name][2][\"properties\"]\n    unknown\
-    \ = sorted(set(args or {}) - set(allowed))\n    if unknown:\n        _STATS[\"\
-    errors\"][name] = _STATS[\"errors\"].get(name, 0) + 1\n        raise ToolError(\"\
-    unknown argument(s) %s; allowed: %s\" % (\", \".join(unknown), \", \".join(sorted(allowed))))\n\
-    \    try:\n        return TOOLS[name][0](args or {})\n    except ToolError:\n\
+    ) != evidence\n                or not re.fullmatch(r\"1(?:\\.0{1,9})?\", str(row.get(\"\
+    quantity\")))\n                or str(row.get(\"charge_atoms\")) != \"0\"):\n\
+    \            raise BillingUnavailable()\n        if row.get(\"state\") == \"settled\"\
+    :\n            return\n        if attempt or row.get(\"state\") != \"recorded\"\
+    :\n            raise BillingUnavailable()\n        row = billing_post(\"bifurcate/measurements/\"\
+    \ + measurement + \"/settle\", {})\n\n\ndef openapi_document():\n    paths = {}\n\
+    \    for path, (name, summary, fields) in SIREN_API.items():\n        body = {\"\
+    type\": \"object\", \"additionalProperties\": False, \"required\": list(fields),\n\
+    \                \"properties\": {k: {\"type\": \"string\", \"enum\": v} for k,\
+    \ v in fields.items()}}\n        paths[path] = {\"post\": {\n            \"operationId\"\
+    : name, \"summary\": summary, \"x-re8ch-scopes\": [\"siren.read\"],\n        \
+    \    \"requestBody\": {\"required\": True, \"content\": {\"application/json\"\
+    : {\"schema\": body}}},\n            \"responses\": {\"200\": {\"description\"\
+    : summary, \"content\": {\n                \"application/json\": {\"schema\":\
+    \ {\"type\": \"object\"}}}},\n                \"400\": {\"description\": \"Invalid\
+    \ selection\"}, \"401\": {\"description\": \"Sign in\"},\n                \"403\"\
+    : {\"description\": \"Access denied\"}, \"503\": {\"description\": \"Data unavailable\"\
+    }},\n        }}\n    return {\"openapi\": \"3.1.0\", \"info\": {\"title\": \"\
+    Siren Observer\", \"version\": VERSION},\n            \"servers\": [{\"url\":\
+    \ PUBLIC_URL}], \"paths\": paths, \"security\": [{\"bearerAuth\": []}],\n    \
+    \        \"components\": {\"securitySchemes\": {\"bearerAuth\": {\"type\": \"\
+    http\", \"scheme\": \"bearer\"}}}}\n\n\ndef siren_read(path, args):\n    fields\
+    \ = SIREN_API[path][2]\n    if not isinstance(args, dict) or args.keys() != fields.keys()\
+    \ or any(\n            args[k] not in allowed for k, allowed in fields.items()):\n\
+    \        raise ValueError(\"invalid selection\")\n    if path == \"/v1/panel\"\
+    :\n        result = call_tool(\"get_panel\", args)\n        result.pop(\"query\"\
+    , None)\n        return result\n    if args[\"left\"] == args[\"right\"]:\n  \
+    \      raise ValueError(\"select two different signals\")\n    result = call_tool(\"\
+    get_correlations\", {\n        \"exprs\": {args[k]: SIGNALS[args[k]] for k in\
+    \ (\"left\", \"right\")}, \"range\": args[\"range\"]})\n    result.pop(\"exprs\"\
+    , None)\n    return result\n\n\ndef call_tool(name, args):\n    if name not in\
+    \ TOOLS:\n        raise ToolError(\"unknown tool %r\" % name)\n    _STATS[\"calls\"\
+    ][name] = _STATS[\"calls\"].get(name, 0) + 1\n    allowed = TOOLS[name][2][\"\
+    properties\"]\n    unknown = sorted(set(args or {}) - set(allowed))\n    if unknown:\n\
     \        _STATS[\"errors\"][name] = _STATS[\"errors\"].get(name, 0) + 1\n    \
-    \    raise\n    except Exception as e:  # noqa: BLE001 - report, never crash the\
-    \ server\n        _STATS[\"errors\"][name] = _STATS[\"errors\"].get(name, 0) +\
-    \ 1\n        raise ToolError(\"%s: %s\" % (type(e).__name__, e))\n\n\nPLUGIN =\
-    \ siren_plugin.Plugin(lambda *a: prom_range(*a), parse_time, VIEW_SIGNALS,\n \
-    \                            lambda: getattr(_REQ, \"filters\", None))\n\n\ndef\
-    \ call_plugin(name, args):\n    known = name if name in PLUGIN.tools else \"siren_unknown\"\
-    \n    _STATS[\"calls\"][known] = _STATS[\"calls\"].get(known, 0) + 1\n    try:\n\
-    \        return PLUGIN.call(name, args)\n    except siren_plugin.PluginError as\
-    \ e:\n        _STATS[\"errors\"][known] = _STATS[\"errors\"].get(known, 0) + 1\n\
-    \        raise ToolError(str(e)) from None\n    except Exception as e:  # noqa:\
-    \ BLE001 - report, never crash the server\n        _STATS[\"errors\"][known] =\
-    \ _STATS[\"errors\"].get(known, 0) + 1\n        raise ToolError(\"internal error\
+    \    raise ToolError(\"unknown argument(s) %s; allowed: %s\" % (\", \".join(unknown),\
+    \ \", \".join(sorted(allowed))))\n    try:\n        return TOOLS[name][0](args\
+    \ or {})\n    except ToolError:\n        _STATS[\"errors\"][name] = _STATS[\"\
+    errors\"].get(name, 0) + 1\n        raise\n    except Exception as e:  # noqa:\
+    \ BLE001 - report, never crash the server\n        _STATS[\"errors\"][name] =\
+    \ _STATS[\"errors\"].get(name, 0) + 1\n        raise ToolError(\"%s: %s\" % (type(e).__name__,\
+    \ e))\n\n\nPLUGIN = siren_plugin.Plugin(lambda *a: prom_range(*a), parse_time,\
+    \ VIEW_SIGNALS,\n                             lambda: getattr(_REQ, \"filters\"\
+    , None))\n\n\ndef call_plugin(name, args):\n    known = name if name in PLUGIN.tools\
+    \ else \"siren_unknown\"\n    _STATS[\"calls\"][known] = _STATS[\"calls\"].get(known,\
+    \ 0) + 1\n    try:\n        return PLUGIN.call(name, args)\n    except siren_plugin.PluginError\
+    \ as e:\n        _STATS[\"errors\"][known] = _STATS[\"errors\"].get(known, 0)\
+    \ + 1\n        raise ToolError(str(e)) from None\n    except Exception as e: \
+    \ # noqa: BLE001 - report, never crash the server\n        _STATS[\"errors\"][known]\
+    \ = _STATS[\"errors\"].get(known, 0) + 1\n        raise ToolError(\"internal error\
     \ (%s)\" % type(e).__name__) from None\n\n\n# ===================================================================\
     \ MCP\nOPS_MCP = {\"name\": \"re8ch-ops-lens\", \"call\": call_tool, \"list\"\
     : lambda: [\n    {\"name\": n, \"description\": d, \"inputSchema\": s, \"annotations\"\

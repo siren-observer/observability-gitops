@@ -277,3 +277,47 @@ def test_only_siren_container_gets_a_dedicated_read_only_projection():
             assert {"name": "OPS_LENS_PROVIDER_TOKEN_FILE", "value": "/var/run/siren-provider/token"} in container["env"]
         else:
             assert mounts == []
+
+
+@pytest.mark.parametrize("quantity,accepted", [
+    ("1.000000000", True), ("1", True), ("1.000000001", False), ("10", False), ("1e0", False)])
+def test_wire_measurement_creation_then_settlement(monkeypatch, tmp_path, quantity, accepted):
+    import io
+    lens = load()
+    token = tmp_path / "provider"
+    token.write_text(projection())
+    monkeypatch.setenv("OPS_LENS_PROVIDER_TOKEN_FILE", str(token))
+    measurement = "11111111-1111-4111-8111-111111111111"
+    quota = "22222222-2222-4222-8222-222222222222"
+    grant = dict(tenant="buyer", payer="user", quota_id=quota, obligation_id="purchase")
+    replies = []
+
+    class Payment:
+        def open(self, req, timeout):
+            assert req.get_header("X-siren-provider") == "workload"
+            path = "https://api.re8ch.com/payment/v1/bifurcate/measurements"
+            body = json.loads(req.data)
+            if not replies:
+                assert req.full_url == path and body["quantity"] == "1"
+                row = dict(id=measurement, quota_id=quota, event_id=body["event_id"],
+                           evidence_sha256=body["evidence_sha256"], charge_atoms="0",
+                           quantity=quantity, state="recorded")
+                status = 201
+            else:
+                assert req.full_url == path + "/" + measurement + "/settle" and body == {}
+                row = dict(replies[0], state="settled")
+                status = 200
+            replies.append(row)
+            response = io.BytesIO(json.dumps(row).encode())
+            response.status = status
+            return response
+
+    monkeypatch.setattr(lens.urllib.request, "build_opener", lambda *_: Payment())
+    args = (dict(jti="invocation", iat=1700000000), grant, "/panel", {"id": "targets"})
+    if accepted:
+        lens.record_paid_read(*args)
+        assert [r["state"] for r in replies] == ["recorded", "settled"]
+    else:
+        with pytest.raises(lens.BillingUnavailable):
+            lens.record_paid_read(*args)
+        assert len(replies) == 1
