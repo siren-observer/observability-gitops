@@ -40,7 +40,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import siren_plugin  # noqa: E402 - ships beside this file
 
-VERSION = "0.7.3"
+VERSION = "0.7.4"
 SIREN_PUBLIC_HOST = "siren.service.re8ch.com"
 SIREN_WEBSITE = "https://srn.observer/?view=live"
 DATASOURCES = {
@@ -1516,24 +1516,77 @@ class NoBillingRedirect(urllib.request.HTTPRedirectHandler):
         raise BillingUnavailable()
 
 
-def billing_post(path, data):
-    # The consumer's invocation token is audience-bound to Siren. Use only the
-    # independently provisioned supplier identity with the fixed payment origin.
+def provider_token():
+    # Reopen after every kubelet rotation. These local checks only reject a
+    # wrong projection. Payment authenticates the token with TokenReview.
     try:
         with open(os.environ["OPS_LENS_PROVIDER_TOKEN_FILE"], encoding="ascii") as stream:
-            bearer = stream.read().strip()
-        if not bearer:
+            token = stream.read(16385).strip()
+        if not 0 < len(token) < 16384 or token.count(".") != 2 or not all(
+                part and all(c.isalnum() or c in "-_" for c in part) for part in token.split(".")):
             raise BillingUnavailable()
+        claims = _jwt_claims(token)
+        now = time.time()
+        if (claims["sub"] != "system:serviceaccount:observability-system:ops-lens-siren-provider"
+                or claims["aud"] != ["re8ch-siren-provider"]
+                or claims["iss"] != "https://kubernetes.default.svc.cluster.local"
+                or not claims["kubernetes.io"]["pod"]["uid"]
+                or type(claims["iat"]) is not int or type(claims["exp"]) is not int
+                or not claims["iat"] <= now < claims["exp"] - 10
+                or claims["exp"] - claims["iat"] > 600):
+            raise BillingUnavailable()
+        return token
+    except (OSError, ValueError, KeyError, TypeError, RecursionError):
+        raise BillingUnavailable() from None
+
+
+def provider_request(path, bearer, data=None):
+    try:
+        headers = {"Authorization": "Bearer " + bearer, "X-Siren-Provider": "workload"}
+        if data is not None:
+            headers["Content-Type"] = "application/json"
         req = urllib.request.Request("https://api.re8ch.com/payment/v1/" + path,
-            data=json.dumps(data).encode(), headers={"Authorization": "Bearer " + bearer,
-                                                     "Content-Type": "application/json"})
-        with urllib.request.build_opener(NoBillingRedirect()).open(req, timeout=5) as response:
+            data=None if data is None else json.dumps(data).encode(), headers=headers)
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoBillingRedirect())
+        with opener.open(req, timeout=5) as response:
             body = json.loads(response.read(16384))
             if response.status != 200 or not isinstance(body, dict):
                 raise BillingUnavailable()
             return body
-    except (OSError, ValueError, KeyError, http.client.HTTPException):
+    except (OSError, ValueError, KeyError, http.client.HTTPException, RecursionError):
         raise BillingUnavailable() from None
+
+
+def billing_post(path, data):
+    return provider_request(path, provider_token(), data)
+
+
+_ready_lock = threading.Lock()
+_ready_result = (None, 0, False)
+
+
+def provider_ready():
+    # A public probe cannot trigger one TokenReview per caller. Never cache
+    # bearer material or let readiness authorize a real payment request.
+    global _ready_result
+    try:
+        token = provider_token()
+    except BillingUnavailable:
+        return False
+    key = hashlib.sha256(token.encode("ascii")).digest()
+    if not _ready_lock.acquire(blocking=False):
+        return False
+    try:
+        previous, expiry, ready = _ready_result
+        if previous != key or time.monotonic() >= expiry:
+            try:
+                ready = provider_request("software-access/provider/ready", token).get("ready") is True
+            except BillingUnavailable:
+                ready = False
+            _ready_result = (key, time.monotonic() + 10, ready)
+        return ready
+    finally:
+        _ready_lock.release()
 
 
 def paid_access(ident, plan):
@@ -1833,6 +1886,9 @@ class Handler(BaseHTTPRequestHandler):
         path = urllib.parse.urlparse(self.path)
         if path.path == "/openapi.json":
             return self._send(200, openapi_document())
+        if path.path == "/provider-readyz":
+            ready = provider_ready()
+            return self._send(200 if ready else 503, {"ready": ready})
         if path.path == "/healthz":
             return self._send(200, {"ok": True, "version": VERSION})
         if path.path == "/metrics" and self.headers.get("X-Forwarded-For"):

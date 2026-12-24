@@ -24,6 +24,8 @@ spec:
         - python3
         - /app/ops_lens.py
         env:
+        - name: OPS_LENS_PROVIDER_TOKEN_FILE
+          value: /var/run/siren-provider/token
         - name: PYTHONPATH
           value: /dependencies
         - name: OPS_LENS_PORT
@@ -90,6 +92,9 @@ spec:
         - mountPath: /dependencies
           name: dependencies
           readOnly: true
+        - mountPath: /var/run/siren-provider
+          name: siren-provider
+          readOnly: true
         - mountPath: /app
           name: code
           readOnly: true
@@ -133,7 +138,16 @@ spec:
           name: dependencies
       nodeSelector:
         kubernetes.io/hostname: r640
+      serviceAccountName: ops-lens-siren-provider
       volumes:
+      - name: siren-provider
+        projected:
+          defaultMode: 256
+          sources:
+          - serviceAccountToken:
+              audience: re8ch-siren-provider
+              expirationSeconds: 600
+              path: token
       - emptyDir:
           sizeLimit: 64Mi
         name: dependencies
@@ -2117,7 +2131,7 @@ data:
     \ os\nimport random\nimport secrets\nimport statistics as st\nimport sys\nimport\
     \ threading\nimport time\nimport urllib.parse\nimport urllib.request\nfrom http.server\
     \ import BaseHTTPRequestHandler, ThreadingHTTPServer\n\nsys.path.append(os.path.dirname(os.path.abspath(__file__)))\n\
-    import siren_plugin  # noqa: E402 - ships beside this file\n\nVERSION = \"0.7.3\"\
+    import siren_plugin  # noqa: E402 - ships beside this file\n\nVERSION = \"0.7.4\"\
     \nSIREN_PUBLIC_HOST = \"siren.service.re8ch.com\"\nSIREN_WEBSITE = \"https://srn.observer/?view=live\"\
     \nDATASOURCES = {\n    \"raw\": os.environ.get(\"OPS_LENS_RAW_URL\",\n       \
     \                   \"http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus\"\
@@ -3002,34 +3016,60 @@ data:
     \              for plan in PAID_PLANS for path in SIREN_API}\n\n\nclass BillingUnavailable(Exception):\n\
     \    pass\n\n\nclass NoBillingRedirect(urllib.request.HTTPRedirectHandler):\n\
     \    def redirect_request(self, *args, **kwargs):\n        raise BillingUnavailable()\n\
-    \n\ndef billing_post(path, data):\n    # The consumer's invocation token is audience-bound\
-    \ to Siren. Use only the\n    # independently provisioned supplier identity with\
-    \ the fixed payment origin.\n    try:\n        with open(os.environ[\"OPS_LENS_PROVIDER_TOKEN_FILE\"\
-    ], encoding=\"ascii\") as stream:\n            bearer = stream.read().strip()\n\
-    \        if not bearer:\n            raise BillingUnavailable()\n        req =\
-    \ urllib.request.Request(\"https://api.re8ch.com/payment/v1/\" + path,\n     \
-    \       data=json.dumps(data).encode(), headers={\"Authorization\": \"Bearer \"\
-    \ + bearer,\n                                                     \"Content-Type\"\
-    : \"application/json\"})\n        with urllib.request.build_opener(NoBillingRedirect()).open(req,\
-    \ timeout=5) as response:\n            body = json.loads(response.read(16384))\n\
-    \            if response.status != 200 or not isinstance(body, dict):\n      \
-    \          raise BillingUnavailable()\n            return body\n    except (OSError,\
-    \ ValueError, KeyError, http.client.HTTPException):\n        raise BillingUnavailable()\
-    \ from None\n\n\ndef paid_access(ident, plan):\n    org, = ident[\"orgs\"]\n \
-    \   payer = \"re8ch:user:\" + str(uuid.UUID(ident[\"sub\"].removeprefix(\"re8ch:user:\"\
-    )))\n    fields = {\"tenant\": org, \"payer\": payer, \"plan\": plan, \"service\"\
-    : \"siren-observer/observability.v1\"}\n    grant = billing_post(\"software-access/provider\"\
-    , fields)\n    if grant.get(\"allowed\") is False:\n        return None\n    if\
-    \ grant.get(\"allowed\") is not True or any(grant.get(k) != v for k, v in fields.items()):\n\
-    \        raise BillingUnavailable()\n    for key in (\"quota_id\", \"obligation_id\"\
-    ):\n        if not valid_billing_id(grant.get(key)):\n            raise BillingUnavailable()\n\
-    \    return grant\n\n\ndef valid_billing_id(value):\n    try:\n        return\
-    \ isinstance(value, str) and str(uuid.UUID(value)) == value\n    except ValueError:\n\
-    \        return False\n\n\ndef record_paid_read(ident, grant, path, args):\n \
-    \   # Replays of the same signed invocation must send the exact same evidence\n\
-    \    # and time window, including after a lost settlement response.\n    event\
-    \ = hashlib.sha256(json.dumps([grant[\"tenant\"], grant[\"payer\"], ident[\"jti\"\
-    ]]).encode()).hexdigest()\n    evidence = hashlib.sha256(json.dumps([grant[\"\
+    \n\ndef provider_token():\n    # Reopen after every kubelet rotation. These local\
+    \ checks only reject a\n    # wrong projection. Payment authenticates the token\
+    \ with TokenReview.\n    try:\n        with open(os.environ[\"OPS_LENS_PROVIDER_TOKEN_FILE\"\
+    ], encoding=\"ascii\") as stream:\n            token = stream.read(16385).strip()\n\
+    \        if not 0 < len(token) < 16384 or token.count(\".\") != 2 or not all(\n\
+    \                part and all(c.isalnum() or c in \"-_\" for c in part) for part\
+    \ in token.split(\".\")):\n            raise BillingUnavailable()\n        claims\
+    \ = _jwt_claims(token)\n        now = time.time()\n        if (claims[\"sub\"\
+    ] != \"system:serviceaccount:observability-system:ops-lens-siren-provider\"\n\
+    \                or claims[\"aud\"] != [\"re8ch-siren-provider\"]\n          \
+    \      or claims[\"iss\"] != \"https://kubernetes.default.svc.cluster.local\"\n\
+    \                or not claims[\"kubernetes.io\"][\"pod\"][\"uid\"]\n        \
+    \        or type(claims[\"iat\"]) is not int or type(claims[\"exp\"]) is not int\n\
+    \                or not claims[\"iat\"] <= now < claims[\"exp\"] - 10\n      \
+    \          or claims[\"exp\"] - claims[\"iat\"] > 600):\n            raise BillingUnavailable()\n\
+    \        return token\n    except (OSError, ValueError, KeyError, TypeError, RecursionError):\n\
+    \        raise BillingUnavailable() from None\n\n\ndef provider_request(path,\
+    \ bearer, data=None):\n    try:\n        headers = {\"Authorization\": \"Bearer\
+    \ \" + bearer, \"X-Siren-Provider\": \"workload\"}\n        if data is not None:\n\
+    \            headers[\"Content-Type\"] = \"application/json\"\n        req = urllib.request.Request(\"\
+    https://api.re8ch.com/payment/v1/\" + path,\n            data=None if data is\
+    \ None else json.dumps(data).encode(), headers=headers)\n        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}),\
+    \ NoBillingRedirect())\n        with opener.open(req, timeout=5) as response:\n\
+    \            body = json.loads(response.read(16384))\n            if response.status\
+    \ != 200 or not isinstance(body, dict):\n                raise BillingUnavailable()\n\
+    \            return body\n    except (OSError, ValueError, KeyError, http.client.HTTPException,\
+    \ RecursionError):\n        raise BillingUnavailable() from None\n\n\ndef billing_post(path,\
+    \ data):\n    return provider_request(path, provider_token(), data)\n\n\n_ready_lock\
+    \ = threading.Lock()\n_ready_result = (None, 0, False)\n\n\ndef provider_ready():\n\
+    \    # A public probe cannot trigger one TokenReview per caller. Never cache\n\
+    \    # bearer material or let readiness authorize a real payment request.\n  \
+    \  global _ready_result\n    try:\n        token = provider_token()\n    except\
+    \ BillingUnavailable:\n        return False\n    key = hashlib.sha256(token.encode(\"\
+    ascii\")).digest()\n    if not _ready_lock.acquire(blocking=False):\n        return\
+    \ False\n    try:\n        previous, expiry, ready = _ready_result\n        if\
+    \ previous != key or time.monotonic() >= expiry:\n            try:\n         \
+    \       ready = provider_request(\"software-access/provider/ready\", token).get(\"\
+    ready\") is True\n            except BillingUnavailable:\n                ready\
+    \ = False\n            _ready_result = (key, time.monotonic() + 10, ready)\n \
+    \       return ready\n    finally:\n        _ready_lock.release()\n\n\ndef paid_access(ident,\
+    \ plan):\n    org, = ident[\"orgs\"]\n    payer = \"re8ch:user:\" + str(uuid.UUID(ident[\"\
+    sub\"].removeprefix(\"re8ch:user:\")))\n    fields = {\"tenant\": org, \"payer\"\
+    : payer, \"plan\": plan, \"service\": \"siren-observer/observability.v1\"}\n \
+    \   grant = billing_post(\"software-access/provider\", fields)\n    if grant.get(\"\
+    allowed\") is False:\n        return None\n    if grant.get(\"allowed\") is not\
+    \ True or any(grant.get(k) != v for k, v in fields.items()):\n        raise BillingUnavailable()\n\
+    \    for key in (\"quota_id\", \"obligation_id\"):\n        if not valid_billing_id(grant.get(key)):\n\
+    \            raise BillingUnavailable()\n    return grant\n\n\ndef valid_billing_id(value):\n\
+    \    try:\n        return isinstance(value, str) and str(uuid.UUID(value)) ==\
+    \ value\n    except ValueError:\n        return False\n\n\ndef record_paid_read(ident,\
+    \ grant, path, args):\n    # Replays of the same signed invocation must send the\
+    \ exact same evidence\n    # and time window, including after a lost settlement\
+    \ response.\n    event = hashlib.sha256(json.dumps([grant[\"tenant\"], grant[\"\
+    payer\"], ident[\"jti\"]]).encode()).hexdigest()\n    evidence = hashlib.sha256(json.dumps([grant[\"\
     obligation_id\"], path, args], sort_keys=True).encode()).hexdigest()\n    start\
     \ = time.strftime(\"%Y-%m-%dT%H:%M:%S\", time.gmtime(ident[\"iat\"]))\n    body\
     \ = {\"quota\": grant[\"quota_id\"], \"event_id\": event, \"quantity\": \"1\"\
@@ -3210,6 +3250,8 @@ data:
     X-Siren-Mode\", \"public\" if public else \"private\")])\n\n    def do_GET(self):\n\
     \        path = urllib.parse.urlparse(self.path)\n        if path.path == \"/openapi.json\"\
     :\n            return self._send(200, openapi_document())\n        if path.path\
+    \ == \"/provider-readyz\":\n            ready = provider_ready()\n           \
+    \ return self._send(200 if ready else 503, {\"ready\": ready})\n        if path.path\
     \ == \"/healthz\":\n            return self._send(200, {\"ok\": True, \"version\"\
     : VERSION})\n        if path.path == \"/metrics\" and self.headers.get(\"X-Forwarded-For\"\
     ):\n            return self._send(404, {\"error\": \"not found\"})\n        if\
