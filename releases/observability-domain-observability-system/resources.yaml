@@ -2131,8 +2131,9 @@ data:
     \ os\nimport random\nimport re\nimport secrets\nimport statistics as st\nimport\
     \ sys\nimport threading\nimport time\nimport urllib.parse\nimport urllib.request\n\
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\nsys.path.append(os.path.dirname(os.path.abspath(__file__)))\n\
-    import siren_plugin  # noqa: E402 - ships beside this file\n\nVERSION = \"0.7.5\"\
-    \nSIREN_PUBLIC_HOST = \"siren.service.re8ch.com\"\nSIREN_WEBSITE = \"https://srn.observer/?view=live\"\
+    import siren_plugin  # noqa: E402 - ships beside this file\nimport siren_strands\
+    \  # noqa: E402 - ships beside this file\n\nVERSION = \"0.8.0\"\nSIREN_PUBLIC_HOST\
+    \ = \"siren.service.re8ch.com\"\nSIREN_WEBSITE = \"https://srn.observer/?view=live\"\
     \nDATASOURCES = {\n    \"raw\": os.environ.get(\"OPS_LENS_RAW_URL\",\n       \
     \                   \"http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus\"\
     ),\n    \"analytics\": os.environ.get(\"OPS_LENS_ANALYTICS_URL\",\n          \
@@ -2950,61 +2951,75 @@ data:
     provider-cluster\", \"handleEpoch\": epoch, **doc}\n        assert_public_safe(doc)\n\
     \    else:\n        doc[\"evidenceClass\"] = \"authenticated\"\n    doc[\"failed\"\
     ] = failed          # metric ids only, never query text\n    return doc\n\n\n\
-    def cached_view(view, rng, public):\n    key = (view, rng, public, None if public\
-    \ else json.dumps(getattr(_REQ, \"filters\", None)))\n    hit = _VIEW_CACHE.get(key)\n\
-    \    if hit and hit[0] > time.time():\n        return hit[1]\n    doc = build_view(view,\
-    \ rng, public)\n    if len(_VIEW_CACHE) > 200:\n        _VIEW_CACHE.clear()\n\
-    \    _VIEW_CACHE[key] = (time.time() + _VIEW_TTL, doc)\n    return doc\n\n\nTOOLS\
-    \ = {\n    \"get_series_summary\": (tool_get_series_summary, \"Describe one metric\
-    \ series: distribution stats, trend (Theil-Sen, Mann-Kendall), level shifts, robust\
-    \ anomalies, gaps and daily autocorrelation.\",\n                           schema({\"\
-    expr\": EXPR}, [\"expr\"])),\n    \"get_candles\": (tool_get_candles, \"Aggregate\
-    \ one series into interval bars (first/max/min/last/mean) for multi-scale charts,\
-    \ e.g. interval 1h, 4h, 1d.\",\n                    schema({\"expr\": EXPR, \"\
-    interval\": {\"type\": \"string\", \"description\": \"bar width, e.g. 1h\"}},\
-    \ [\"expr\"])),\n    \"get_correlations\": (tool_get_correlations, \"Correlate\
-    \ 2-12 series on levels and first differences, with lag scan, effective sample\
-    \ size and a plain reading of each pair.\",\n                         schema({\"\
-    exprs\": EXPRS, \"max_lag_steps\": {\"type\": \"integer\"}}, [\"exprs\"])),\n\
-    \    \"get_distribution_fit\": (tool_get_distribution_fit, \"Test which distribution\
-    \ (normal, lognormal, gamma, exponential, uniform) and which trend model (constant,\
-    \ linear, exponential, step, daily seasonal) best describe a series.\",\n    \
-    \                         schema({\"expr\": EXPR}, [\"expr\"])),\n    \"search_change_points\"\
-    : (tool_search_change_points, \"Find level shifts in one or more series and report\
-    \ shifts that coincide across series.\",\n                             schema({\"\
-    exprs\": EXPRS, \"coincidence\": {\"type\": \"string\"}, \"max_per_series\": {\"\
-    type\": \"integer\"}}, [\"exprs\"])),\n    \"get_peer_comparison\": (tool_compare_peers,\
-    \ \"Compare one signal across peers (customers, databases, nodes): level, tail,\
-    \ variability and trend, scored against the peer median.\",\n                \
-    \            schema({\"expr\": {\"type\": \"string\", \"description\": \"expression\
-    \ returning one series per peer\"},\n                                    \"by\"\
-    : {\"type\": \"string\", \"description\": \"label that names the peer, e.g. datname\
-    \ or tenant\"},\n                                    \"limit\": {\"type\": \"\
-    integer\", \"description\": \"peers to return, most unusual first (default 15)\"\
-    }}, [\"expr\", \"by\"])),\n    \"search_root_cause\": (tool_search_root_cause,\
-    \ \"Rank candidate signals by association with a target's anomalies: lagged change\
-    \ correlation, lift during anomalies and shared change points.\",\n          \
-    \                schema({\"target\": EXPR, \"candidates\": EXPRS, \"z\": {\"type\"\
-    : \"number\"}, \"max_lag_steps\": {\"type\": \"integer\"}}, [\"target\", \"candidates\"\
-    ])),\n    \"generate_alert_rule\": (tool_generate_alert_rule, \"Backtest a threshold\
-    \ or range alert (above, below, outside, inside) over history and return a VMRule\
-    \ YAML for GitOps review.\",\n                            schema({\"expr\": EXPR,\
-    \ \"mode\": {\"type\": \"string\", \"enum\": [\"above\", \"below\", \"outside\"\
-    , \"inside\"]},\n                                    \"low\": {\"type\": \"number\"\
-    }, \"high\": {\"type\": \"number\"}, \"for\": {\"type\": \"string\"},\n      \
-    \                              \"name\": {\"type\": \"string\"}, \"severity\"\
-    : {\"type\": \"string\"}, \"summary\": {\"type\": \"string\"},\n             \
-    \                       \"merge_gap\": {\"type\": \"string\", \"description\"\
-    : \"firings closer than this count as one incident (default max(for, 30m))\"}},\
-    \ [\"expr\", \"mode\"])),\n    \"get_panel\": (tool_get_panel, \"One of the fixed\
-    \ read-only queries behind the /siren triage page, by id: \" + \", \".join(sorted(PANELS))\
-    \ + \".\",\n                  schema({\"id\": {\"type\": \"string\", \"enum\"\
-    : sorted(PANELS)}}, [\"id\"])),\n    \"get_sensing\": (tool_get_sensing, \"Siren\
-    \ sensing: current calibrated pressure, fingerprint (most deviant signals) and\
-    \ per-signal deviation for every node. Pressure > 1 pages as warning, > 2 as critical.\"\
-    ,\n                    schema({}, [])),\n}\n\n\n# Catalog only accepts fixed paths\
-    \ with inline JSON inputs. Keep query text server-side.\nSIGNALS = {\n    \"cpu\"\
-    : '1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))',\n    \"memory\"\
+    def _strand_query(expr, start, end, step):\n    # One store serves every caller,\
+    \ so no caller's own filters may shape it.\n    held = getattr(_REQ, \"filters\"\
+    , None)\n    _REQ.filters = None\n    try:\n        return prom_range(expr, start,\
+    \ end, step)\n    finally:\n        _REQ.filters = held\n\n\nSTRANDS = siren_strands.Strands(_strand_query,\
+    \ lambda kind, real: subject_handle(kind, real, handle_epoch()), PROVIDER_TENANT)\n\
+    \n\ndef strands_view(rng):\n    \"\"\"Anonymous for everyone: shapes without names\
+    \ or measured values (siren_strands.py).\"\"\"\n    if not HANDLE_KEY:\n     \
+    \   raise ToolError(\"anonymous views are disabled: no handle key\")\n    window,\
+    \ series, drops = STRANDS.view(rng)\n    doc = {\"version\": 1, \"evidenceClass\"\
+    : \"live-anonymized\", \"origin\": LIVE_ORIGIN, \"scope\": \"provider-cluster\"\
+    ,\n           \"handleEpoch\": handle_epoch(), \"view\": \"strands\",\n      \
+    \     \"generatedAt\": time.strftime(\"%Y-%m-%dT%H:%M:%SZ\", time.gmtime()),\n\
+    \           \"window\": window, \"series\": series, \"drops\": drops, \"failed\"\
+    : []}\n    assert_public_safe(doc)\n    return doc\n\n\ndef cached_view(view,\
+    \ rng, public):\n    key = (view, rng, public, None if public else json.dumps(getattr(_REQ,\
+    \ \"filters\", None)))\n    hit = _VIEW_CACHE.get(key)\n    if hit and hit[0]\
+    \ > time.time():\n        return hit[1]\n    doc = build_view(view, rng, public)\n\
+    \    if len(_VIEW_CACHE) > 200:\n        _VIEW_CACHE.clear()\n    _VIEW_CACHE[key]\
+    \ = (time.time() + _VIEW_TTL, doc)\n    return doc\n\n\nTOOLS = {\n    \"get_series_summary\"\
+    : (tool_get_series_summary, \"Describe one metric series: distribution stats,\
+    \ trend (Theil-Sen, Mann-Kendall), level shifts, robust anomalies, gaps and daily\
+    \ autocorrelation.\",\n                           schema({\"expr\": EXPR}, [\"\
+    expr\"])),\n    \"get_candles\": (tool_get_candles, \"Aggregate one series into\
+    \ interval bars (first/max/min/last/mean) for multi-scale charts, e.g. interval\
+    \ 1h, 4h, 1d.\",\n                    schema({\"expr\": EXPR, \"interval\": {\"\
+    type\": \"string\", \"description\": \"bar width, e.g. 1h\"}}, [\"expr\"])),\n\
+    \    \"get_correlations\": (tool_get_correlations, \"Correlate 2-12 series on\
+    \ levels and first differences, with lag scan, effective sample size and a plain\
+    \ reading of each pair.\",\n                         schema({\"exprs\": EXPRS,\
+    \ \"max_lag_steps\": {\"type\": \"integer\"}}, [\"exprs\"])),\n    \"get_distribution_fit\"\
+    : (tool_get_distribution_fit, \"Test which distribution (normal, lognormal, gamma,\
+    \ exponential, uniform) and which trend model (constant, linear, exponential,\
+    \ step, daily seasonal) best describe a series.\",\n                         \
+    \    schema({\"expr\": EXPR}, [\"expr\"])),\n    \"search_change_points\": (tool_search_change_points,\
+    \ \"Find level shifts in one or more series and report shifts that coincide across\
+    \ series.\",\n                             schema({\"exprs\": EXPRS, \"coincidence\"\
+    : {\"type\": \"string\"}, \"max_per_series\": {\"type\": \"integer\"}}, [\"exprs\"\
+    ])),\n    \"get_peer_comparison\": (tool_compare_peers, \"Compare one signal across\
+    \ peers (customers, databases, nodes): level, tail, variability and trend, scored\
+    \ against the peer median.\",\n                            schema({\"expr\": {\"\
+    type\": \"string\", \"description\": \"expression returning one series per peer\"\
+    },\n                                    \"by\": {\"type\": \"string\", \"description\"\
+    : \"label that names the peer, e.g. datname or tenant\"},\n                  \
+    \                  \"limit\": {\"type\": \"integer\", \"description\": \"peers\
+    \ to return, most unusual first (default 15)\"}}, [\"expr\", \"by\"])),\n    \"\
+    search_root_cause\": (tool_search_root_cause, \"Rank candidate signals by association\
+    \ with a target's anomalies: lagged change correlation, lift during anomalies\
+    \ and shared change points.\",\n                          schema({\"target\":\
+    \ EXPR, \"candidates\": EXPRS, \"z\": {\"type\": \"number\"}, \"max_lag_steps\"\
+    : {\"type\": \"integer\"}}, [\"target\", \"candidates\"])),\n    \"generate_alert_rule\"\
+    : (tool_generate_alert_rule, \"Backtest a threshold or range alert (above, below,\
+    \ outside, inside) over history and return a VMRule YAML for GitOps review.\"\
+    ,\n                            schema({\"expr\": EXPR, \"mode\": {\"type\": \"\
+    string\", \"enum\": [\"above\", \"below\", \"outside\", \"inside\"]},\n      \
+    \                              \"low\": {\"type\": \"number\"}, \"high\": {\"\
+    type\": \"number\"}, \"for\": {\"type\": \"string\"},\n                      \
+    \              \"name\": {\"type\": \"string\"}, \"severity\": {\"type\": \"string\"\
+    }, \"summary\": {\"type\": \"string\"},\n                                    \"\
+    merge_gap\": {\"type\": \"string\", \"description\": \"firings closer than this\
+    \ count as one incident (default max(for, 30m))\"}}, [\"expr\", \"mode\"])),\n\
+    \    \"get_panel\": (tool_get_panel, \"One of the fixed read-only queries behind\
+    \ the /siren triage page, by id: \" + \", \".join(sorted(PANELS)) + \".\",\n \
+    \                 schema({\"id\": {\"type\": \"string\", \"enum\": sorted(PANELS)}},\
+    \ [\"id\"])),\n    \"get_sensing\": (tool_get_sensing, \"Siren sensing: current\
+    \ calibrated pressure, fingerprint (most deviant signals) and per-signal deviation\
+    \ for every node. Pressure > 1 pages as warning, > 2 as critical.\",\n       \
+    \             schema({}, [])),\n}\n\n\n# Catalog only accepts fixed paths with\
+    \ inline JSON inputs. Keep query text server-side.\nSIGNALS = {\n    \"cpu\":\
+    \ '1 - avg(rate(node_cpu_seconds_total{mode=\"idle\"}[5m]))',\n    \"memory\"\
     : '1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes)',\n\
     \    \"ready_nodes\": 'sum(kube_node_status_condition{condition=\"Ready\",status=\"\
     true\"})',\n    \"scrape_success\": 'avg(up)',\n}\nSIREN_API = {\n    \"/v1/panel\"\
@@ -3244,12 +3259,14 @@ data:
     \       try:\n                ident = resolve_identity(self._token())\n      \
     \          _REQ.filters, _REQ.ident, public = ident[\"filters\"], ident, False\n\
     \            except AuthError:\n                public = True          # an expired\
-    \ session falls back to the anonymous view\n        try:\n            doc = cached_view(view,\
-    \ rng, public)\n        except ValueError as e:\n            return self._send(400,\
-    \ {\"error\": str(e)})\n        except ToolError:\n            return self._send(503,\
-    \ {\"error\": \"view unavailable\"})\n        return self._send(200, doc, headers=[(\"\
-    X-Siren-Mode\", \"public\" if public else \"private\")])\n\n    def do_GET(self):\n\
-    \        path = urllib.parse.urlparse(self.path)\n        if path.path == \"/openapi.json\"\
+    \ session falls back to the anonymous view\n        try:\n            if view\
+    \ == \"strands\":\n                public, doc = True, strands_view(rng)\n   \
+    \         else:\n                doc = cached_view(view, rng, public)\n      \
+    \  except ValueError as e:\n            return self._send(400, {\"error\": str(e)})\n\
+    \        except ToolError:\n            return self._send(503, {\"error\": \"\
+    view unavailable\"})\n        return self._send(200, doc, headers=[(\"X-Siren-Mode\"\
+    , \"public\" if public else \"private\")])\n\n    def do_GET(self):\n        path\
+    \ = urllib.parse.urlparse(self.path)\n        if path.path == \"/openapi.json\"\
     :\n            return self._send(200, openapi_document())\n        if path.path\
     \ == \"/provider-readyz\":\n            ready = provider_ready()\n           \
     \ return self._send(200 if ready else 503, {\"ready\": ready})\n        if path.path\
@@ -4615,6 +4632,111 @@ data:
     \ not 'unrelated'.\",\n                            \"The correction covers one\
     \ call. Asking for every target in turn raises the chance of a false finding.\"\
     ]}\n"
+  siren_strands.py: "\"\"\"The \"strands\" view: the parts the four moment signals\
+    \ are made of, one point a minute.\n\nThe moments screen on srn.observer draws\
+    \ each strand as one line. A strand says\nonly how far a series is from its own\
+    \ usual level: asinh(z) * 20, where z counts\nrobust deviations (median / MAD\
+    \ over the window). No measured value and no name\nleaves this module, whoever\
+    \ asks. Handles use a scope of their own, so a strand\ncannot be matched to the\
+    \ same namespace in the other views, and strands are\nsorted by handle, so their\
+    \ order does not say which is the largest.\n\nHistory is read once, three hours\
+    \ at a time, one piece with each refresh; after\nthat a refresh reads only the\
+    \ newest minutes.\n\"\"\"\nimport math\nimport statistics\nimport threading\n\
+    import time\n\nSTEP = 60\nSPAN = 24 * 60                       # minutes kept\n\
+    CHUNK = 180                          # minutes of history read at once\nFRESH\
+    \ = 8                            # newest minutes read again: some targets report\
+    \ late\nSETTLE = 30                          # seconds; a younger sample is still\
+    \ the last one repeated\nTTL = 30\nRANGES = {\"1h\": 60, \"24h\": SPAN}\nSTEADY\
+    \ = 60                          # minutes a machine must be up before going away\
+    \ counts\nFLAPPING = 5                         # a machine that goes away more\
+    \ often than this is not news\n\n_OWN = 'tenant=~\"%s|\"'\n_CPU = 'rate(container_cpu_usage_seconds_total{container!=\"\
+    \",%s}[2m])'\n_NET = 'rate(cilium_k8s_workqueue_adds_total{%s}[2m])'\n_RST = 'increase(kube_pod_container_status_restarts_total{%s}[2m])'\n\
+    _LOG = 'rate(vl_rows_ingested_total{%s}[2m])'\n# signal -> rate, grouping labels,\
+    \ smallest deviation that counts for a part and for the total,\n# most parts kept,\
+    \ samples a part needs, whether a missing part means zero\nSIGNALS = {\n    \"\
+    cpu\": (_CPU, (\"namespace\",), .01, .05, 22, 60, False),\n    \"netpol\": (_NET,\
+    \ (\"name\",), .02, .02, 10, 1, True),\n    \"restarts\": (_RST, (\"exported_namespace\"\
+    ,), 1, 1, 12, 1, True),\n    \"logs\": (_LOG, (\"pod\", \"type\"), .5, 5, 12,\
+    \ 30, False),\n}\n\n\ndef expression(tenant):\n    own, parts = _OWN % tenant,\
+    \ []\n    for sid, (rate, by, _, _, _, _, zero) in SIGNALS.items():\n        q\
+    \ = rate % own\n        parts.append('label_set(sum(%s), \"strand\", \"=%s\")'\
+    \ % (q, sid))\n        parts.append('label_set(sum by (%s) (%s)%s, \"strand\"\
+    , \"%s\")' % (\", \".join(by), q, \" > 0\" if zero else \"\", sid))\n    parts.append('label_set(max\
+    \ by (node) (kube_node_status_condition{condition=\"Ready\",status=\"true\",%s})\
+    \ == 0, '\n                 '\"strand\", \"away\")' % own)\n    return \" or \"\
+    .join(parts)\n\n\ndef gauge(values, floor):\n    \"\"\"How far each value is from\
+    \ the usual level, compressed; None where there is no reading.\"\"\"\n    have\
+    \ = [v for v in values if v is not None]\n    if not have:\n        return [None]\
+    \ * len(values)\n    mid = statistics.median(have)\n    spread = max(floor, abs(mid)\
+    \ * .02, 1.4826 * statistics.median(abs(v - mid) for v in have))\n    return [None\
+    \ if v is None else max(-127, min(127, round(math.asinh((v - mid) / spread) *\
+    \ 20))) for v in values]\n\n\ndef absences(seen, away):\n    \"\"\"Runs of minutes\
+    \ in which a machine that had been steady was gone. `away`: machine -> set of\
+    \ minutes.\"\"\"\n    found = []\n    for gone in away.values():\n        runs,\
+    \ up = [], 0\n        for i, m in enumerate(seen):\n            if m not in gone:\n\
+    \                up += 1\n                continue\n            if up or not i:\n\
+    \                runs.append([m, m, up])\n            runs[-1][1], up = m, 0\n\
+    \        if len(runs) <= FLAPPING:\n            found += [r for r in runs if r[2]\
+    \ >= STEADY]\n    merged = []\n    for start, end, _ in sorted(found):\n     \
+    \   if merged and start - merged[-1][\"at\"] <= 3 * STEP:\n            merged[-1][\"\
+    end\"] = max(merged[-1][\"end\"], end)\n            merged[-1][\"machines\"] +=\
+    \ 1\n        else:\n            merged.append({\"at\": start, \"end\": end, \"\
+    machines\": 1})\n    return merged\n\n\nclass Strands:\n    def __init__(self,\
+    \ query, handle, tenant, clock=time.time):\n        self._query, self._handle,\
+    \ self._clock = query, handle, clock\n        self._expr = expression(tenant)\n\
+    \        self._lock = threading.Lock()\n        self._parts, self._away, self._seen\
+    \ = {}, {}, set()\n        self._read, self._oldest, self._docs = 0, None, {}\n\
+    \n    def _load(self, first, last):\n        for r in self._query(self._expr,\
+    \ first, last, STEP):\n            labels = dict(r[\"labels\"])\n            sid\
+    \ = labels.pop(\"strand\", None)\n            points = {int(t) - int(t) % STEP:\
+    \ v for t, v in r[\"points\"] if math.isfinite(v)}\n            if sid == \"away\"\
+    :\n                self._away.setdefault(labels.get(\"node\", \"\"), set()).update(points)\n\
+    \                continue\n            if sid is None or sid.lstrip(\"=\") not\
+    \ in SIGNALS:\n                continue\n            key = sid if sid[0] == \"\
+    =\" else \"\\0\".join([sid] + [labels.get(k, \"\") for k in SIGNALS[sid][1]])\n\
+    \            self._parts.setdefault(key, {}).update(points)\n            if sid\
+    \ == \"=cpu\":\n                self._seen.update(points)\n\n    def _refresh(self,\
+    \ now):\n        last = int(now - SETTLE)\n        last -= last % STEP\n     \
+    \   first = last - (SPAN - 1) * STEP\n        start = last - (CHUNK - 1) * STEP\
+    \ if self._oldest is None else min(last - FRESH * STEP, max(self._seen or {first}))\n\
+    \        self._load(max(first, start), last)\n        if self._oldest is None:\n\
+    \            self._oldest = max(first, start)\n        elif self._oldest > first:\n\
+    \            older = max(first, self._oldest - CHUNK * STEP)\n            self._load(older,\
+    \ self._oldest - STEP)\n            self._oldest = older\n        for store in\
+    \ (self._parts, self._away):\n            for key, points in list(store.items()):\n\
+    \                kept = {t: v for t, v in points.items() if t >= first} if store\
+    \ is self._parts else {t for t in points if t >= first}\n                if kept:\n\
+    \                    store[key] = kept\n                else:\n              \
+    \      del store[key]\n        self._seen = {t for t in self._seen if t >= first}\n\
+    \        self._read = now\n\n    def _shape(self, points, minutes, zero, floor):\n\
+    \        return gauge([points.get(m, 0 if zero else None) if m in self._seen else\
+    \ None for m in minutes], floor)\n\n    def _build(self, minutes):\n        series\
+    \ = []\n        for sid, (_, _, floor, total, most, need, zero) in SIGNALS.items():\n\
+    \            series.append({\"metric\": sid, \"labels\": {\"kind\": \"cluster\"\
+    },\n                           \"shape\": self._shape(self._parts.get(\"=\" +\
+    \ sid, {}), minutes, zero, total)})\n            pool = [(max(p.values()) if zero\
+    \ else sum(p.values()) / len(p), key, p)\n                    for key, p in self._parts.items()\
+    \ if key.startswith(sid + \"\\0\") and len(p) >= need and max(p.values()) > 0]\n\
+    \            kept = sorted(pool, key=lambda x: (-x[0], x[1]))[:most]\n       \
+    \     strands = [{\"metric\": sid, \"labels\": {\"kind\": \"strand\", \"subject\"\
+    : self._handle(\"strand\", key)},\n                        \"shape\": self._shape(p,\
+    \ minutes, zero, floor)} for _, key, p in kept]\n            series += sorted(strands,\
+    \ key=lambda s: s[\"labels\"][\"subject\"])\n        return series, absences(sorted(self._seen),\
+    \ self._away)\n\n    def view(self, rng):\n        \"\"\"(window, series, drops)\
+    \ for one of RANGES. Raises what the query raises when there is nothing to show.\"\
+    \"\"\n        if rng not in RANGES:\n            raise ValueError(\"unknown range\"\
+    )\n        with self._lock:\n            now = self._clock()\n            if now\
+    \ - self._read >= TTL:\n                try:\n                    self._refresh(now)\n\
+    \                except Exception:\n                    if not self._docs:\n \
+    \                       raise\n                    self._read = now     # keep\
+    \ the last answer; its window shows its age\n                else:\n         \
+    \           minutes = sorted(self._seen)\n                    minutes = list(range(minutes[0],\
+    \ minutes[-1] + STEP, STEP)) if minutes else []\n                    self._docs\
+    \ = {\"full\": (minutes, *self._build(minutes))}\n            minutes, series,\
+    \ drops = self._docs[\"full\"]\n        keep = RANGES[rng]\n        window = {\"\
+    start\": minutes[-keep:][0], \"end\": minutes[-1], \"stepSeconds\": STEP} if minutes\
+    \ else None\n        return window, [{**s, \"shape\": s[\"shape\"][-keep:]} for\
+    \ s in series], drops\n"
 kind: ConfigMap
 metadata:
   labels:

@@ -40,8 +40,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import siren_plugin  # noqa: E402 - ships beside this file
+import siren_strands  # noqa: E402 - ships beside this file
 
-VERSION = "0.7.5"
+VERSION = "0.8.0"
 SIREN_PUBLIC_HOST = "siren.service.re8ch.com"
 SIREN_WEBSITE = "https://srn.observer/?view=live"
 DATASOURCES = {
@@ -1448,6 +1449,32 @@ def build_view(view, rng, public, now=None):
     return doc
 
 
+def _strand_query(expr, start, end, step):
+    # One store serves every caller, so no caller's own filters may shape it.
+    held = getattr(_REQ, "filters", None)
+    _REQ.filters = None
+    try:
+        return prom_range(expr, start, end, step)
+    finally:
+        _REQ.filters = held
+
+
+STRANDS = siren_strands.Strands(_strand_query, lambda kind, real: subject_handle(kind, real, handle_epoch()), PROVIDER_TENANT)
+
+
+def strands_view(rng):
+    """Anonymous for everyone: shapes without names or measured values (siren_strands.py)."""
+    if not HANDLE_KEY:
+        raise ToolError("anonymous views are disabled: no handle key")
+    window, series, drops = STRANDS.view(rng)
+    doc = {"version": 1, "evidenceClass": "live-anonymized", "origin": LIVE_ORIGIN, "scope": "provider-cluster",
+           "handleEpoch": handle_epoch(), "view": "strands",
+           "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+           "window": window, "series": series, "drops": drops, "failed": []}
+    assert_public_safe(doc)
+    return doc
+
+
 def cached_view(view, rng, public):
     key = (view, rng, public, None if public else json.dumps(getattr(_REQ, "filters", None)))
     hit = _VIEW_CACHE.get(key)
@@ -1878,7 +1905,10 @@ class Handler(BaseHTTPRequestHandler):
             except AuthError:
                 public = True          # an expired session falls back to the anonymous view
         try:
-            doc = cached_view(view, rng, public)
+            if view == "strands":
+                public, doc = True, strands_view(rng)
+            else:
+                doc = cached_view(view, rng, public)
         except ValueError as e:
             return self._send(400, {"error": str(e)})
         except ToolError:
