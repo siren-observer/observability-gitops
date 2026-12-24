@@ -28,6 +28,7 @@ import json
 import math
 import os
 import random
+import re
 import secrets
 import statistics as st
 import sys
@@ -40,7 +41,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import siren_plugin  # noqa: E402 - ships beside this file
 
-VERSION = "0.7.4"
+VERSION = "0.7.5"
 SIREN_PUBLIC_HOST = "siren.service.re8ch.com"
 SIREN_WEBSITE = "https://srn.observer/?view=live"
 DATASOURCES = {
@@ -1550,7 +1551,8 @@ def provider_request(path, bearer, data=None):
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoBillingRedirect())
         with opener.open(req, timeout=5) as response:
             body = json.loads(response.read(16384))
-            if response.status != 200 or not isinstance(body, dict):
+            expected = 201 if path == "bifurcate/measurements" else 200
+            if response.status != expected or not isinstance(body, dict):
                 raise BillingUnavailable()
             return body
     except (OSError, ValueError, KeyError, http.client.HTTPException, RecursionError):
@@ -1626,7 +1628,8 @@ def record_paid_read(ident, grant, path, args):
     for attempt in range(2):
         if (row.get("id") != measurement or row.get("quota_id") != grant["quota_id"]
                 or row.get("event_id") != event or row.get("evidence_sha256") != evidence
-                or str(row.get("quantity")) not in ("1", "1.0") or str(row.get("charge_atoms")) != "0"):
+                or not re.fullmatch(r"1(?:\.0{1,9})?", str(row.get("quantity")))
+                or str(row.get("charge_atoms")) != "0"):
             raise BillingUnavailable()
         if row.get("state") == "settled":
             return
