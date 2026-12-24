@@ -42,7 +42,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import siren_plugin  # noqa: E402 - ships beside this file
 import siren_strands  # noqa: E402 - ships beside this file
 
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 SIREN_PUBLIC_HOST = "siren.service.re8ch.com"
 SIREN_WEBSITE = "https://srn.observer/?view=live"
 DATASOURCES = {
@@ -1333,6 +1333,18 @@ VIEWS = {
     ],
     "alerts": [
         ("alerts_firing", "analytics", 'count by (alertname, severity) (ALERTS{alertstate="firing"})', "range"),
+    ],
+    # What Penrose decides (a machine is shut or not) and what the default scheduler then does with it.
+    "scheduling": [
+        ("machine_pods", "raw", 'count by (node) (kube_pod_info{node!=""} * on (uid) group_left() (max by (uid) (kube_pod_status_phase{phase="Running"}) == 1))', "range"),
+        ("machine_placed", "raw", 'count by (node) (max by (uid, node) (kube_pod_info{node!=""}) * on (uid) group_left() (max by (uid) (kube_pod_created) > time() - 300))', "range"),
+        ("machine_shut", "raw", 'max by (node) (kube_node_spec_taint{key="scheduling.re8ch.com/capacity-window"})', "range"),
+        ("machine_cordoned", "raw", 'max by (node) (kube_node_spec_unschedulable) == 1', "range"),
+        ("node_ready", "raw", 'max by (node) (kube_node_status_condition{condition="Ready",status="true"})', "range"),
+        ("pods_waiting", "raw", 'label_replace(sum by (queue) (scheduler_pending_pods), "state", "$1", "queue", "(.*)")', "range"),
+        # per minute, whatever the step
+        ("attempts", "raw", 'label_replace(60 * sum by (result) (rate(scheduler_schedule_attempts_total[5m])), "state", "$1", "result", "(.*)")', "range"),
+        ("refused_by", "raw", 'label_replace(sum by (plugin) (scheduler_unschedulable_pods), "state", "$1", "plugin", "(.*)")', "range"),
     ],
 }
 VIEW_RANGES = {"1h": (3600, 60), "6h": (6 * 3600, 300), "24h": (86400, 1200), "7d": (7 * 86400, 3600)}
