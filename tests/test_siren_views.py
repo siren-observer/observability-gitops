@@ -127,3 +127,25 @@ def test_siren_host_root_sends_browsers_to_the_website(lens):
     finally:
         server.shutdown()
         thread.join()
+
+
+def test_public_scheduling_names_no_machine_and_keeps_why(lens):
+    def rng(expr, start, end, step, ds="raw"):
+        points = [(start, 1.0), (end, 2.0)]
+        if "label_replace" in expr:
+            source = "plugin" if "by (plugin)" in expr else "queue" if "by (queue)" in expr else "result"
+            state = {"plugin": "NodeAffinity", "queue": "unschedulable", "result": "scheduled"}[source]
+            return [{"labels": {source: state, "state": state}, "points": points}]
+        return [{"labels": {"node": "r640"}, "points": points}]
+
+    lens.prom_range = rng
+    doc = lens.build_view("scheduling", "1h", public=True, now=NOW)
+    assert not doc["failed"] and "r640" not in json.dumps(doc)
+    assert all(set(s["labels"]) <= lens._ALLOWED_LABELS for s in doc["series"])
+    by = {s["metric"]: s["labels"] for s in doc["series"]}
+    assert by["refused_by"] == {"kind": "cluster", "state": "NodeAffinity"}
+    assert by["pods_waiting"] == {"kind": "cluster", "state": "unschedulable"}
+    machines = {m: v for m, v in by.items() if v["kind"] == "node"}
+    assert set(machines) == {"machine_pods", "machine_placed", "machine_shut", "machine_cordoned", "node_ready"}
+    # one handle for a machine in every metric, or the page could not put them together
+    assert {v["subject"] for v in machines.values()} == {lens.subject_handle("node", "r640", "2026-12")}
