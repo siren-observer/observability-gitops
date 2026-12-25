@@ -10,7 +10,7 @@ IMAGE = (
     "0c7795d9c8ac6ef6ea9a2b73babcf0f235cee2be3d0ccf9dbf2b8be89becb8a1"
 )
 REVOKE_URL = (
-    "http://re8ch-catalog-runtime.tenant-infrastructure.svc.cluster.local:19448"
+    "http://runtime-source-broker.tenant-infrastructure.svc.cluster.local:19451"
     "/internal/source-credentials/revoke"
 )
 
@@ -43,7 +43,10 @@ def test_source_and_generated_release_use_reviewed_worker_and_egress():
                 assert proxy[name] == "http://mihomos-byoc-egress.egress-fabric.svc.cluster.local:17891"
             assert proxy["NO_PROXY"] == proxy["no_proxy"] == "$(KUBERNETES_SERVICE_HOST),localhost,127.0.0.1,.svc,.cluster.local"
         env = {item["name"]: item.get("value") for item in worker["env"]}
+        # Source grants and their revocation move together; Harbor credentials stay.
+        assert env["SOURCE_CREDENTIAL_NAMESPACE"] == "runtime-source-custody"
         assert env["SOURCE_CREDENTIAL_REVOKE_URL"] == REVOKE_URL
+        assert env["CREDENTIAL_NAMESPACE"] == "credential-broker"
         assert (
             env["SOURCE_CREDENTIAL_REVOKE_TOKEN_FILE"]
             == "/var/run/secrets/re8ch-source-cleanup/token"

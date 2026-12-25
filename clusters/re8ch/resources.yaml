@@ -2009,8 +2009,10 @@ spec:
           value: https://auth.re8ch.com/auth/v1/workload-input-decision
         - name: WORKLOAD_INPUT_STORAGE_URL
           value: https://workload-inputs-reader.re8ch.com/v1/workload-inputs/read
+        - name: SOURCE_CREDENTIAL_NAMESPACE
+          value: runtime-source-custody
         - name: SOURCE_CREDENTIAL_REVOKE_URL
-          value: http://re8ch-catalog-runtime.tenant-infrastructure.svc.cluster.local:19448/internal/source-credentials/revoke
+          value: http://runtime-source-broker.tenant-infrastructure.svc.cluster.local:19451/internal/source-credentials/revoke
         - name: SOURCE_CREDENTIAL_REVOKE_TOKEN_FILE
           value: /var/run/secrets/re8ch-source-cleanup/token
         - name: COSIGN_KEY_REF
