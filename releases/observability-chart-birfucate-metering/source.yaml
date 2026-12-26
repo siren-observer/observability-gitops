@@ -15,7 +15,7 @@ spec:
   helmRelease:
     namespace: flux-observability-system
     name: birfucate-metering
-  helmDeclarationDigest: sha256:9180b91f9ec78097a12c6757f167353f4cb910f4a28bb451ccf4906ad5df41a6
+  helmDeclarationDigest: sha256:93b18e7b6de26adc43a155eaafd9db192b09d06503afa439e0a54700ab11cc92
   imagePins:
     registry.k8s.io/pause:3.10.1: registry.k8s.io/pause@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
     ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.153.0: ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator@sha256:71c80734e698e0a38039aeb5a6fad7129ca68eaa31eb262752c1e5015b319a24
@@ -375,7 +375,7 @@ spec:
   - kind: TenantServiceInstance
     name: mcp-catalog-runtime
     reason: platform-bootstrap
-  chartDigest: sha256:92b04d560f6ecc3ea7356c1061fb9488555cea9bf879d6a7dc9b0674b2248523
+  chartDigest: sha256:b5a7bc65fdf230c0271711583256bd063dfe9c20a13b736a1895a55fa559d95a
   valuesFromEvidence:
     configMap: flux-observability-system/tenant-mcp-image
     key: image

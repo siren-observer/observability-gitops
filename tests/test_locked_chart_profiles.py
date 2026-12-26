@@ -61,7 +61,7 @@ def test_admin_adoption_list_is_reviewed_and_locked_without_core_namespaces():
 
 def test_broker_forward_promotion_isolated_and_exact_takeover():
     name='observability-chart-birfucate-metering-agent-federation'
-    image='registry.re8ch.com/image/re8ch-ai-operations@sha256:c6993a400c2cccbe83cdcd850795be4293186bf50811941954d2869ca2ee4e01'
+    image='registry.re8ch.com/image/re8ch-ai-operations@sha256:57fda628aa4d1902e55b18b053d4d53f1cbf93d2d5bb5eee640d50ccb0484f62'
     source=list(yaml.safe_load_all((ROOT/'clusters/re8ch/resources.yaml').read_text()))
     values=next(d for d in source if d and d['kind']=='HelmRelease' and d['metadata']['name']=='birfucate-metering')['spec']['values']['tenantPlatform']
     assert values['agentFederation']['image']==image
@@ -79,13 +79,18 @@ def test_broker_forward_promotion_isolated_and_exact_takeover():
     assert env['GITHUB_COLLABORATION_WEBHOOK_SECRET']['valueFrom']['secretKeyRef']['optional'] is True
     route=next(d for d in docs if d['kind']=='HTTPRoute')
     assert '/hooks/github-app' in json.dumps(route)
+    assert '/hooks/agent-federation/push' in json.dumps(route)
+    sync=deployment['spec']['template']['spec']['containers'][1]
+    assert sync['name']=='push-subscriptions' and sync['image']==image
+    assert 'GITHUB_GOVERNANCE_PRIVATE_KEY' not in env
+    assert 'GITHUB_DELIVERY_PRIVATE_KEY' not in json.dumps(sync)
     for org in ('pillars-infra', 'strata-silica'):
         path = f'/alignment/{org}/mcp'
         rule, = [r for r in route['spec']['rules'] if r['matches'] == [{'path': {'type': 'Exact', 'value': '/agents' + path}}]]
         assert rule['filters'][0]['urlRewrite']['path'] == {'type': 'ReplaceFullPath', 'replaceFullPath': path}
         assert rule['backendRefs'] == [{'name': 'agent-federation-controller', 'port': 80}]
     evidence=yaml.safe_load((release/'source.yaml').read_text())['spec']['imageSourceEvidence']
-    assert evidence==[{'image':image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/51984514586','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'b34a02908c570898ad6b581af1d9184997cac34b'}]
+    assert evidence==[{'image':image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/51990116360','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'800eafc0a76ee99ecf0d8b0bdb360c9f99596fab'}]
     contract=yaml.safe_load((ROOT/'contracts'/f'{name}.yaml').read_text())
     assert set(contract['spec']['authorization']['forceConflictObjects'])=={
         'apps/Deployment/tenant-infrastructure/agent-federation-controller',
