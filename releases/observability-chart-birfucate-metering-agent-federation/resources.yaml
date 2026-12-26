@@ -86,7 +86,7 @@ spec:
           value: http://identity-egress-gitops-headless.egress-fabric.svc.cluster.local:17893
         - name: NO_PROXY
           value: 127.0.0.1,localhost,::1,.svc,.svc.cluster.local,.cluster.local,10.0.0.0/8,100.64.0.0/10,172.16.0.0/12,192.168.0.0/16
-        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:cdc6477b54607f3632c47d4225711952da30a5f41d436e5e27c998b1c2916beb
+        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:c6993a400c2cccbe83cdcd850795be4293186bf50811941954d2869ca2ee4e01
         livenessProbe:
           failureThreshold: 3
           httpGet:

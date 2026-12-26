@@ -26,8 +26,8 @@ postgresql_provider_release='observability-chart-birfucate-metering-postgresql-p
 postgresql_provider_identity='apps/Deployment/tenant-infrastructure/postgresql-provider'
 ai_operations_image='registry.re8ch.com/image/re8ch-ai-operations@sha256:77cff2d86573d72b80051bc6aa46105f8763a99868e204a2a56a938517476625'
 ai_operations_evidence={'image':ai_operations_image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/46981816288','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'200c747eba7cfb9163fbd4d4aa10a0af20438327'}
-agent_federation_image='registry.re8ch.com/image/re8ch-ai-operations@sha256:cdc6477b54607f3632c47d4225711952da30a5f41d436e5e27c998b1c2916beb'
-agent_federation_evidence={'image':agent_federation_image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/51982201687','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'37a04ddfda8824b10fc920dc86cace5730ec15de'}
+agent_federation_image='registry.re8ch.com/image/re8ch-ai-operations@sha256:c6993a400c2cccbe83cdcd850795be4293186bf50811941954d2869ca2ee4e01'
+agent_federation_evidence={'image':agent_federation_image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/51984514586','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'b34a02908c570898ad6b581af1d9184997cac34b'}
 agent_federation_release='observability-chart-birfucate-metering-agent-federation'
 agent_federation_identities={
  'apps/Deployment/tenant-infrastructure/agent-federation-controller',
