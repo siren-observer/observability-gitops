@@ -61,7 +61,7 @@ def test_admin_adoption_list_is_reviewed_and_locked_without_core_namespaces():
 
 def test_broker_forward_promotion_isolated_and_exact_takeover():
     name='observability-chart-birfucate-metering-agent-federation'
-    image='registry.re8ch.com/image/re8ch-ai-operations@sha256:142f560db3c00fc991744134f070dd74d4b8c95e826992e8b41613676c23b67c'
+    image='registry.re8ch.com/image/re8ch-ai-operations@sha256:7b7aa22c8e42b060e8fecd699c8c34e2d8ef3a9074948440ac8e6a478a581a34'
     source=list(yaml.safe_load_all((ROOT/'clusters/re8ch/resources.yaml').read_text()))
     values=next(d for d in source if d and d['kind']=='HelmRelease' and d['metadata']['name']=='birfucate-metering')['spec']['values']['tenantPlatform']
     assert values['agentFederation']['image']==image
@@ -74,12 +74,13 @@ def test_broker_forward_promotion_isolated_and_exact_takeover():
     container=deployment['spec']['template']['spec']['containers'][0]
     assert container['image']==image
     env={e['name']:e for e in container['env']}
+    assert env['ALIGNMENT_DISPATCH']['value'] == 'enabled'
     assert env['AGENT_FEDERATION_DISPATCH_CONCURRENCY']['value'] == '16'
     assert env['GITHUB_COLLABORATION_WEBHOOK_SECRET']['valueFrom']['secretKeyRef']['optional'] is True
     route=next(d for d in docs if d['kind']=='HTTPRoute')
     assert '/hooks/github-app' in json.dumps(route)
     evidence=yaml.safe_load((release/'source.yaml').read_text())['spec']['imageSourceEvidence']
-    assert evidence==[{'image':image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/47825391253','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'e254e827cea401122e767ad7d781bf85583f843a'}]
+    assert evidence==[{'image':image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/51970876741','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'45e5a3173fabf7355869408a021345affa9a9c31'}]
     contract=yaml.safe_load((ROOT/'contracts'/f'{name}.yaml').read_text())
     assert set(contract['spec']['authorization']['forceConflictObjects'])=={
         'apps/Deployment/tenant-infrastructure/agent-federation-controller',
