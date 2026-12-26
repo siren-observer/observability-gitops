@@ -86,7 +86,7 @@ spec:
           value: http://identity-egress-gitops-headless.egress-fabric.svc.cluster.local:17893
         - name: NO_PROXY
           value: 127.0.0.1,localhost,::1,.svc,.svc.cluster.local,.cluster.local,10.0.0.0/8,100.64.0.0/10,172.16.0.0/12,192.168.0.0/16
-        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:c6993a400c2cccbe83cdcd850795be4293186bf50811941954d2869ca2ee4e01
+        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:57fda628aa4d1902e55b18b053d4d53f1cbf93d2d5bb5eee640d50ccb0484f62
         livenessProbe:
           failureThreshold: 3
           httpGet:
@@ -122,6 +122,47 @@ spec:
             path: /healthz
             port: http
           periodSeconds: 2
+      - command:
+        - python
+        - /app/agent_federation_controller.py
+        env:
+        - name: PUSH_HOOK_SYNC
+          value: enabled
+        - name: GITHUB_GOVERNANCE_APP_ID
+          valueFrom:
+            secretKeyRef:
+              key: app-id
+              name: github-enterprise-governance-app
+        - name: GITHUB_GOVERNANCE_PRIVATE_KEY
+          valueFrom:
+            secretKeyRef:
+              key: private-key
+              name: github-enterprise-governance-app
+        - name: GITHUB_COLLABORATION_WEBHOOK_SECRET
+          valueFrom:
+            secretKeyRef:
+              key: secret
+              name: agent-federation-collaboration-webhook
+              optional: true
+        - name: HTTPS_PROXY
+          value: http://identity-egress-gitops-headless.egress-fabric.svc.cluster.local:17893
+        - name: NO_PROXY
+          value: 127.0.0.1,localhost,::1,.svc,.svc.cluster.local,.cluster.local,10.0.0.0/8,100.64.0.0/10,172.16.0.0/12,192.168.0.0/16
+        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:57fda628aa4d1902e55b18b053d4d53f1cbf93d2d5bb5eee640d50ccb0484f62
+        name: push-subscriptions
+        resources:
+          limits:
+            cpu: 500m
+            memory: 256Mi
+          requests:
+            cpu: 25m
+            memory: 64Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+            - ALL
+          readOnlyRootFilesystem: true
       imagePullSecrets:
       - name: harbor-registry-pull
       serviceAccountName: agent-federation-controller
@@ -203,6 +244,19 @@ spec:
     - path:
         type: Exact
         value: /hooks/agent-federation/github-app
+  - backendRefs:
+    - name: agent-federation-controller
+      port: 80
+    filters:
+    - type: URLRewrite
+      urlRewrite:
+        path:
+          replaceFullPath: /hooks/push
+          type: ReplaceFullPath
+    matches:
+    - path:
+        type: Exact
+        value: /hooks/agent-federation/push
   - backendRefs:
     - name: agent-federation-controller
       port: 80

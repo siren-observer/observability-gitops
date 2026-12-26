@@ -64,6 +64,18 @@ spec:
           livenessProbe: {httpGet: {path: /healthz, port: http}, failureThreshold: 3, periodSeconds: 30}
           resources: {requests: {cpu: 25m, memory: 64Mi}, limits: {cpu: 500m, memory: 256Mi}}
           securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+        - name: push-subscriptions
+          image: {{ default .Values.tenantPlatform.provider.image .Values.tenantPlatform.agentFederation.image | quote }}
+          command: [python, /app/agent_federation_controller.py]
+          env:
+            - {name: PUSH_HOOK_SYNC, value: "enabled"}
+            - {name: GITHUB_GOVERNANCE_APP_ID, valueFrom: {secretKeyRef: {name: github-enterprise-governance-app, key: app-id}}}
+            - {name: GITHUB_GOVERNANCE_PRIVATE_KEY, valueFrom: {secretKeyRef: {name: github-enterprise-governance-app, key: private-key}}}
+            - {name: GITHUB_COLLABORATION_WEBHOOK_SECRET, valueFrom: {secretKeyRef: {name: agent-federation-collaboration-webhook, key: secret, optional: true}}}
+            - {name: HTTPS_PROXY, value: "http://identity-egress-gitops-headless.egress-fabric.svc.cluster.local:17893"}
+            - {name: NO_PROXY, value: "127.0.0.1,localhost,::1,.svc,.svc.cluster.local,.cluster.local,10.0.0.0/8,100.64.0.0/10,172.16.0.0/12,192.168.0.0/16"}
+          resources: {requests: {cpu: 25m, memory: 64Mi}, limits: {cpu: 500m, memory: 256Mi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
 ---
 apiVersion: v1
 kind: Service
@@ -86,6 +98,11 @@ spec:
       filters:
         - type: URLRewrite
           urlRewrite: {path: {type: ReplaceFullPath, replaceFullPath: /hooks/github-app}}
+      backendRefs: [{name: agent-federation-controller, port: 80}]
+    - matches: [{path: {type: Exact, value: /hooks/agent-federation/push}}]
+      filters:
+        - type: URLRewrite
+          urlRewrite: {path: {type: ReplaceFullPath, replaceFullPath: /hooks/push}}
       backendRefs: [{name: agent-federation-controller, port: 80}]
     - matches: [{path: {type: Exact, value: /agents/alignment/pillars-infra/mcp}}]
       filters:
