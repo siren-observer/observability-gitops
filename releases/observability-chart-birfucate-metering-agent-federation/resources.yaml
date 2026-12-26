@@ -74,6 +74,8 @@ spec:
               key: secret
               name: agent-federation-collaboration-webhook
               optional: true
+        - name: ALIGNMENT_DISPATCH
+          value: enabled
         - name: AGENT_FEDERATION_REPOSITORIES
           value: re8ch/service-backend
         - name: AGENT_FEDERATION_INTAKE_LABEL
@@ -84,7 +86,7 @@ spec:
           value: http://identity-egress-gitops-headless.egress-fabric.svc.cluster.local:17893
         - name: NO_PROXY
           value: 127.0.0.1,localhost,::1,.svc,.svc.cluster.local,.cluster.local,10.0.0.0/8,100.64.0.0/10,172.16.0.0/12,192.168.0.0/16
-        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:142f560db3c00fc991744134f070dd74d4b8c95e826992e8b41613676c23b67c
+        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:7b7aa22c8e42b060e8fecd699c8c34e2d8ef3a9074948440ac8e6a478a581a34
         livenessProbe:
           failureThreshold: 3
           httpGet:
