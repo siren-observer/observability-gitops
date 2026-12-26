@@ -87,6 +87,16 @@ spec:
         - type: URLRewrite
           urlRewrite: {path: {type: ReplaceFullPath, replaceFullPath: /hooks/github-app}}
       backendRefs: [{name: agent-federation-controller, port: 80}]
+    - matches: [{path: {type: Exact, value: /agents/alignment/pillars-infra/mcp}}]
+      filters:
+        - type: URLRewrite
+          urlRewrite: {path: {type: ReplaceFullPath, replaceFullPath: /alignment/pillars-infra/mcp}}
+      backendRefs: [{name: agent-federation-controller, port: 80}]
+    - matches: [{path: {type: Exact, value: /agents/alignment/strata-silica/mcp}}]
+      filters:
+        - type: URLRewrite
+          urlRewrite: {path: {type: ReplaceFullPath, replaceFullPath: /alignment/strata-silica/mcp}}
+      backendRefs: [{name: agent-federation-controller, port: 80}]
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy

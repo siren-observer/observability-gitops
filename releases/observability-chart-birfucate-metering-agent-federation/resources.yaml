@@ -86,7 +86,7 @@ spec:
           value: http://identity-egress-gitops-headless.egress-fabric.svc.cluster.local:17893
         - name: NO_PROXY
           value: 127.0.0.1,localhost,::1,.svc,.svc.cluster.local,.cluster.local,10.0.0.0/8,100.64.0.0/10,172.16.0.0/12,192.168.0.0/16
-        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:7b7aa22c8e42b060e8fecd699c8c34e2d8ef3a9074948440ac8e6a478a581a34
+        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:577ebd568926e0f5a677919123b054de08cb8cb7d292d022e898bb9f74badb0c
         livenessProbe:
           failureThreshold: 3
           httpGet:
@@ -203,3 +203,29 @@ spec:
     - path:
         type: Exact
         value: /hooks/agent-federation/github-app
+  - backendRefs:
+    - name: agent-federation-controller
+      port: 80
+    filters:
+    - type: URLRewrite
+      urlRewrite:
+        path:
+          replaceFullPath: /alignment/pillars-infra/mcp
+          type: ReplaceFullPath
+    matches:
+    - path:
+        type: Exact
+        value: /agents/alignment/pillars-infra/mcp
+  - backendRefs:
+    - name: agent-federation-controller
+      port: 80
+    filters:
+    - type: URLRewrite
+      urlRewrite:
+        path:
+          replaceFullPath: /alignment/strata-silica/mcp
+          type: ReplaceFullPath
+    matches:
+    - path:
+        type: Exact
+        value: /agents/alignment/strata-silica/mcp
