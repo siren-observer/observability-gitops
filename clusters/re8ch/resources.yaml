@@ -3057,7 +3057,7 @@ spec:
         nodeNames:
         - r640
       agentFederation:
-        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:7b7aa22c8e42b060e8fecd699c8c34e2d8ef3a9074948440ac8e6a478a581a34
+        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:577ebd568926e0f5a677919123b054de08cb8cb7d292d022e898bb9f74badb0c
       provider:
         databaseBindings:
         - database: anysite
