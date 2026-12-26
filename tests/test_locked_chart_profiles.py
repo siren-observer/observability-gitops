@@ -61,7 +61,7 @@ def test_admin_adoption_list_is_reviewed_and_locked_without_core_namespaces():
 
 def test_broker_forward_promotion_isolated_and_exact_takeover():
     name='observability-chart-birfucate-metering-agent-federation'
-    image='registry.re8ch.com/image/re8ch-ai-operations@sha256:577ebd568926e0f5a677919123b054de08cb8cb7d292d022e898bb9f74badb0c'
+    image='registry.re8ch.com/image/re8ch-ai-operations@sha256:cdc6477b54607f3632c47d4225711952da30a5f41d436e5e27c998b1c2916beb'
     source=list(yaml.safe_load_all((ROOT/'clusters/re8ch/resources.yaml').read_text()))
     values=next(d for d in source if d and d['kind']=='HelmRelease' and d['metadata']['name']=='birfucate-metering')['spec']['values']['tenantPlatform']
     assert values['agentFederation']['image']==image
@@ -85,7 +85,7 @@ def test_broker_forward_promotion_isolated_and_exact_takeover():
         assert rule['filters'][0]['urlRewrite']['path'] == {'type': 'ReplaceFullPath', 'replaceFullPath': path}
         assert rule['backendRefs'] == [{'name': 'agent-federation-controller', 'port': 80}]
     evidence=yaml.safe_load((release/'source.yaml').read_text())['spec']['imageSourceEvidence']
-    assert evidence==[{'image':image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/51974654033','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'7a61c51cb70b884427d5d85dea32b9d3e0f18b91'}]
+    assert evidence==[{'image':image,'releaseRun':'https://github.com/re8ch/service-backend/actions/runs/51982201687','sourceRepository':'https://github.com/re8ch/service-backend','sourceRevision':'37a04ddfda8824b10fc920dc86cace5730ec15de'}]
     contract=yaml.safe_load((ROOT/'contracts'/f'{name}.yaml').read_text())
     assert set(contract['spec']['authorization']['forceConflictObjects'])=={
         'apps/Deployment/tenant-infrastructure/agent-federation-controller',
