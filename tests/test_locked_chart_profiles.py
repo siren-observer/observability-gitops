@@ -75,7 +75,7 @@ def test_broker_forward_promotion_isolated_and_exact_takeover():
     assert container['image']==image
     env={e['name']:e for e in container['env']}
     assert env['ALIGNMENT_DISPATCH']['value'] == 'enabled'
-    assert env['AGENT_FEDERATION_DISPATCH_CONCURRENCY']['value'] == '16'
+    assert env['AGENT_FEDERATION_DISPATCH_CONCURRENCY']['value'] == '8'
     assert env['GITHUB_COLLABORATION_WEBHOOK_SECRET']['valueFrom']['secretKeyRef']['optional'] is True
     route=next(d for d in docs if d['kind']=='HTTPRoute')
     assert '/hooks/github-app' in json.dumps(route)

@@ -34,7 +34,7 @@ spec:
         - /app/agent_federation_controller.py
         env:
         - name: AGENT_FEDERATION_DISPATCH_CONCURRENCY
-          value: '16'
+          value: '8'
         - name: IDENTITY_REST_URL
           value: http://supabase-identity-rest.supabase-identity.svc:3000
         - name: IDENTITY_SERVICE_KEY
