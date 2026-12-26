@@ -86,7 +86,7 @@ spec:
           value: http://identity-egress-gitops-headless.egress-fabric.svc.cluster.local:17893
         - name: NO_PROXY
           value: 127.0.0.1,localhost,::1,.svc,.svc.cluster.local,.cluster.local,10.0.0.0/8,100.64.0.0/10,172.16.0.0/12,192.168.0.0/16
-        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:57fda628aa4d1902e55b18b053d4d53f1cbf93d2d5bb5eee640d50ccb0484f62
+        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:35d0380a07d680363d86c4210b7e637f2106a8f7ced41bac903201980516e9b7
         livenessProbe:
           failureThreshold: 3
           httpGet:
@@ -148,7 +148,7 @@ spec:
           value: http://identity-egress-gitops-headless.egress-fabric.svc.cluster.local:17893
         - name: NO_PROXY
           value: 127.0.0.1,localhost,::1,.svc,.svc.cluster.local,.cluster.local,10.0.0.0/8,100.64.0.0/10,172.16.0.0/12,192.168.0.0/16
-        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:57fda628aa4d1902e55b18b053d4d53f1cbf93d2d5bb5eee640d50ccb0484f62
+        image: registry.re8ch.com/image/re8ch-ai-operations@sha256:35d0380a07d680363d86c4210b7e637f2106a8f7ced41bac903201980516e9b7
         name: push-subscriptions
         resources:
           limits:
