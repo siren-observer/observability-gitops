@@ -25,7 +25,7 @@ tenantPlatform:
     nodeNames:
     - r640
   agentFederation:
-    image: registry.re8ch.com/image/re8ch-ai-operations@sha256:577ebd568926e0f5a677919123b054de08cb8cb7d292d022e898bb9f74badb0c
+    image: registry.re8ch.com/image/re8ch-ai-operations@sha256:cdc6477b54607f3632c47d4225711952da30a5f41d436e5e27c998b1c2916beb
   provider:
     databaseBindings:
     - database: anysite
