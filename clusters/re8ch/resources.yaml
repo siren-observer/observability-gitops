@@ -676,19 +676,36 @@ metadata:
 ---
 apiVersion: v1
 data:
-  receivers.json: "{\n  \"incidentrelay-critical\": {\n    \"owner\": \"platform-observability\"\
-    ,\n    \"kind\": \"secretary_and_incidentrelay_webhook\",\n    \"failure_domain\"\
-    : \"multi-path\",\n    \"facts\": [\"attempted\"],\n    \"notes\": \"Receiver\
-    \ invocation is not provider acceptance, device delivery, human attention, or\
-    \ ACK.\"\n  },\n  \"incidentrelay-warning\": {\n    \"owner\": \"platform-observability\"\
-    ,\n    \"kind\": \"secretary_and_incidentrelay_webhook\",\n    \"failure_domain\"\
-    : \"multi-path\",\n    \"facts\": [\"attempted\"],\n    \"notes\": \"Secretary\
-    \ manages the delivery state and leaves unavailable evidence unknown.\"\n  },\n\
-    \  \"incidentrelay-info\": {\n    \"owner\": \"platform-observability\",\n   \
-    \ \"kind\": \"secretary_and_incidentrelay_webhook\",\n    \"failure_domain\":\
-    \ \"multi-path\",\n    \"facts\": [\"attempted\"],\n    \"notes\": \"Informational\
-    \ events are delivered by IncidentRelay; Secretary receives only a side-channel\
-    \ routing observation.\"\n  }\n}\n"
+  receivers.json: |
+    {
+      "incidentrelay-critical": {
+        "owner": "platform-observability",
+        "kind": "secretary_and_incidentrelay_webhook",
+        "failure_domain": "multi-path",
+        "facts": [
+          "attempted"
+        ],
+        "notes": "Receiver invocation is not provider acceptance, device delivery, human attention, or ACK."
+      },
+      "incidentrelay-warning": {
+        "owner": "platform-observability",
+        "kind": "secretary_and_incidentrelay_webhook",
+        "failure_domain": "multi-path",
+        "facts": [
+          "attempted"
+        ],
+        "notes": "Secretary manages the delivery state and leaves unavailable evidence unknown."
+      },
+      "secretary-record-only": {
+        "owner": "platform-observability",
+        "kind": "secretary_webhook",
+        "failure_domain": "observability-alertmanager",
+        "facts": [
+          "attempted"
+        ],
+        "notes": "Record firing and resolved observations without IncidentRelay delivery."
+      }
+    }
 kind: ConfigMap
 metadata:
   labels:
@@ -4791,7 +4808,57 @@ spec:
             app.kubernetes.io/name: vmalertmanager
         topologyKey: kubernetes.io/hostname
   configNamespaceSelector: {}
-  configSecret: re8ch-alertmanager-base
+  configRawYaml: |
+    global:
+      resolve_timeout: 5m
+    route:
+      receiver: incidentrelay-warning
+      group_by: [cluster, namespace, service, alertname]
+      group_wait: 2m
+      group_interval: 10m
+      repeat_interval: 4h
+      routes:
+        - receiver: secretary-record-only
+          matchers: ['alertname=~"Re8chNodeInventoryNotReady|SirenNodeAnomaly|SirenNodeAnomalySevere|SirenNotReadyNodeFilesystemCritical"']
+          repeat_interval: 24h
+        - receiver: incidentrelay-critical
+          matchers: ['severity=~"critical|high"']
+          group_wait: 15s
+          group_interval: 5m
+          repeat_interval: 30m
+        - receiver: secretary-record-only
+          matchers: ['severity="info"']
+          repeat_interval: 24h
+    receivers:
+      - name: incidentrelay-critical
+        webhook_configs:
+          - url: http://secretary-alertmanager-intake.re8ch-secretary.svc.cluster.local/v1/integrations/alertmanager
+            send_resolved: true
+            max_alerts: 100
+          - url: http://incidentrelay.incidentrelay.svc.cluster.local:8080/api/integrations/alertmanager
+            send_resolved: true
+            max_alerts: 100
+            http_config:
+              authorization:
+                type: Bearer
+                credentials_file: /etc/vm/secrets/incidentrelay-alertmanager-tokens/critical
+      - name: incidentrelay-warning
+        webhook_configs:
+          - url: http://secretary-alertmanager-intake.re8ch-secretary.svc.cluster.local/v1/integrations/alertmanager
+            send_resolved: true
+            max_alerts: 100
+          - url: http://incidentrelay.incidentrelay.svc.cluster.local:8080/api/integrations/alertmanager
+            send_resolved: true
+            max_alerts: 100
+            http_config:
+              authorization:
+                type: Bearer
+                credentials_file: /etc/vm/secrets/incidentrelay-alertmanager-tokens/warning
+      - name: secretary-record-only
+        webhook_configs:
+          - url: http://secretary-alertmanager-intake.re8ch-secretary.svc.cluster.local/v1/integrations/alertmanager
+            send_resolved: true
+            max_alerts: 100
   configSelector:
     matchLabels:
       observability.re8ch.com/managed: 'true'
@@ -6289,7 +6356,7 @@ spec:
         owner: platform-observability
         policy_id: platform-default
         service: siren-sensing
-        severity: warning
+        severity: info
         signal_domain: platform
         tier: high
     # Severe pressure always pages: in offline replay this bypass never demoted a real fault.
@@ -6305,7 +6372,7 @@ spec:
         owner: platform-observability
         policy_id: platform-default
         service: siren-sensing
-        severity: critical
+        severity: info
         signal_domain: platform
         tier: high
     - alert: SirenNotReadyNodeFilesystemCritical
@@ -6322,7 +6389,7 @@ spec:
         owner: platform-storage
         policy_id: platform-default
         service: node-filesystem
-        severity: critical
+        severity: info
         signal_domain: storage
         tier: critical
     - alert: SirenTerminatedPodsAccumulating

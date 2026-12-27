@@ -142,7 +142,11 @@ GRAFANA_INVENTORY = (
     "core/ConfigMap/observability-system/re8ch-observability-dashboards",
     "core/ConfigMap/observability-system/re8ch-observability-grafana-alerts",
 )
-PARTIAL_INVENTORIES = {"collection": COLLECTION_INVENTORY, "grafana": GRAFANA_INVENTORY, "siren": SIREN_INVENTORY}
+ROUTING_INVENTORY = (
+    "core/ConfigMap/observability-system/re8ch-notification-receiver-catalog",
+    "operator.victoriametrics.com/VMAlertmanager/observability-system/re8ch-alertmanager",
+)
+PARTIAL_INVENTORIES = {"routing": ROUTING_INVENTORY, "collection": COLLECTION_INVENTORY, "grafana": GRAFANA_INVENTORY, "siren": SIREN_INVENTORY}
 
 
 def compile_bundle(contract: dict, rendered: bytes) -> tuple[bytes, dict]:

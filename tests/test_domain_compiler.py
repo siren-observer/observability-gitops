@@ -133,3 +133,28 @@ def test_cilium_scrape_covers_agent_and_hubble_listeners():
         found[labels['service']] = (labels['__address__'], labels.get('job'))
     # Alerts read up{service="cilium-agent"} and up{job="hubble-metrics"}.
     assert found == {'cilium-agent': ('${1}:9962', None), 'hubble': ('${1}:9965', 'hubble-metrics')}
+
+def test_record_only_routing():
+    import yaml
+    path = ROOT / 'releases/observability-domain-observability-system/resources.yaml'
+    objects = list(yaml.safe_load_all(path.read_text()))
+    manager = next(d['spec'] for d in objects if d['kind'] == 'VMAlertmanager')
+    config = yaml.safe_load(manager['configRawYaml'])
+    guard, urgent, info = config['route']['routes']
+    assert guard['receiver'] == info['receiver'] == 'secretary-record-only'
+    assert info['matchers'] == ['severity="info"']
+    assert urgent['receiver'] == 'incidentrelay-critical'
+    assert config['route']['receiver'] == 'incidentrelay-warning'
+    for r in config['receivers']:
+        hooks = r['webhook_configs']
+        assert 'secretary-alertmanager-intake.' in hooks[0]['url']
+        assert all(h['send_resolved'] for h in hooks)
+        if r['name'] == info['receiver']:
+            assert len(hooks) == 1
+        else:
+            assert 'incidentrelay.' in hooks[1]['url']
+    rules = {r['alert']:r for d in objects if d['kind']=='VMRule' for g in d['spec']['groups'] for r in g['rules'] if 'alert' in r}
+    for name in ('Re8chNodeInventoryNotReady','SirenNodeAnomaly','SirenNodeAnomalySevere','SirenNotReadyNodeFilesystemCritical'):
+        assert name in guard['matchers'][0]
+        assert rules[name]['labels']['severity'] == 'info'
+    assert 'SirenNodeTookServicesDown' not in guard['matchers'][0]

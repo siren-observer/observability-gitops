@@ -27,7 +27,7 @@ from typing import Callable
 
 import yaml
 
-from unified_bundle import COLLECTION_INVENTORY, GRAFANA_INVENTORY, SIREN_INVENTORY, SIREN_RELEASE, canonical, digest, object_identity, validate_schema
+from unified_bundle import ROUTING_INVENTORY, COLLECTION_INVENTORY, GRAFANA_INVENTORY, SIREN_INVENTORY, SIREN_RELEASE, canonical, digest, object_identity, validate_schema
 from existing_objects import bind_existing, ExistingObjectError, resource_version_conflict
 
 PROTECTED_KINDS = {"Namespace", "CustomResourceDefinition", "PersistentVolume", "PersistentVolumeClaim", "StorageClass",
@@ -588,6 +588,10 @@ class Executor:
             if (finalize or operation["releaseId"] != SIREN_RELEASE or requested_force
                     or stages != [{"name": "siren", "inventory": list(SIREN_INVENTORY)}]):
                 raise Rejected("Siren stage requires exact partial execution without takeover")
+        if selected_stages and "routing" in selected_stages:
+            if (finalize or operation["releaseId"] != SIREN_RELEASE or requested_force
+                    or stages != [{"name": "routing", "inventory": list(ROUTING_INVENTORY)}]):
+                raise Rejected("Routing stage requires exact partial execution without takeover")
         if selected_stages and "grafana" in selected_stages:
             if (finalize or operation["releaseId"] != SIREN_RELEASE or requested_force
                     or stages != [{"name": "grafana", "inventory": list(GRAFANA_INVENTORY)}]):

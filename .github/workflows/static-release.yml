@@ -36,6 +36,10 @@ on:
         description: Apply only the signed VLAgent, VMAlert and cilium-agent VMPodScrape without accepting the domain
         type: boolean
         default: false
+      routing_only:
+        description: Apply only the signed Alertmanager and receiver catalog
+        type: boolean
+        default: false
       grafana_only:
         description: Apply only the signed Grafana dashboards and alert provisioning without accepting the domain
         type: boolean
@@ -337,13 +341,14 @@ jobs:
           fi
           python operations/releases/operation_materialize.py "${request_args[@]}"
           stage=
+          [[ '${{ inputs.routing_only }}' != true ]] || stage+=routing
           [[ '${{ inputs.recording_only }}' != true ]] || stage+=custom-resources
           [[ '${{ inputs.siren_only }}' != true ]] || stage+=siren
           [[ '${{ inputs.collection_only }}' != true ]] || stage+=collection
           [[ '${{ inputs.grafana_only }}' != true ]] || stage+=grafana
           if [[ -n "$stage" ]]; then
             # Two selected partial releases concatenate to an unknown name and stop here.
-            [[ "$stage" == custom-resources || "$stage" == siren || "$stage" == collection || "$stage" == grafana ]]
+            [[ "$stage" == routing || "$stage" == custom-resources || "$stage" == siren || "$stage" == collection || "$stage" == grafana ]]
             [[ "$RELEASE_ID" == observability-domain-observability-system && '${{ inputs.mode }}' == publish ]]
             # Only the collection stage may take over a reviewed legacy field.
             [[ "$stage" == collection || '${{ inputs.force_takeover }}' == false ]]
@@ -366,15 +371,28 @@ jobs:
           exit "$executor_status"
           RE8CH_WRITER_BODY
           python operations/releases/shared_writer.py --contract "$CONTRACT" "$RUNNER_TEMP/shared-writer-body.sh" --result "$RUNNER_TEMP/result.json"
+      - name: Verify the live record-only route and operator status
+        if: success() && inputs.routing_only
+        run: |
+          set -euo pipefail
+          kubectl get vmalertmanager re8ch-alertmanager -n observability-system -o json | python -c '
+          import json,sys,yaml
+          live=json.load(sys.stdin)
+          expected=next(d for d in yaml.safe_load_all(open("releases/observability-domain-observability-system/resources.yaml")) if d["kind"]=="VMAlertmanager")
+          assert live["spec"]["configRawYaml"]==expected["spec"]["configRawYaml"]
+          assert live["status"]["updateStatus"]=="operational"
+          print("Record-only routing matches the reviewed configuration")'
       - name: Verify the live recording expression
         if: success() && inputs.recording_only
         run: |
           set -euo pipefail
           kubectl get vmrule re8ch-observability -n observability-system -o json | jq -e '
-            [.spec.groups[].rules[] | select(.record == "instance:node_cpu:ratio") | .expr] as $cpu |
-            ($cpu | length == 1) and ($cpu[0] | contains("container_cpu_usage_seconds_total"))'
+            ([.spec.groups[].rules[] | select(.alert == "Re8chNodeInventoryNotReady" or .alert == "SirenNodeAnomaly" or .alert == "SirenNodeAnomalySevere" or .alert == "SirenNotReadyNodeFilesystemCritical") | .labels.severity] == ["info","info","info","info"]) and
+            ([.spec.groups[].rules[] | select(.alert == "SirenNodeTookServicesDown") | .labels.severity] == ["warning"]) and
+            ([.spec.groups[].rules[] | select(.record == "instance:node_cpu:ratio") | .expr] as $cpu |
+            ($cpu | length == 1) and ($cpu[0] | contains("container_cpu_usage_seconds_total")))'
       - name: Observe runtime health (read-only)
-        if: always() && !inputs.recording_only && !inputs.siren_only && !inputs.collection_only && !inputs.grafana_only
+        if: always() && !inputs.routing_only && !inputs.recording_only && !inputs.siren_only && !inputs.collection_only && !inputs.grafana_only
         run: python operations/releases/observe_runtime.py
       - name: Preserve independent observation
         if: always()
