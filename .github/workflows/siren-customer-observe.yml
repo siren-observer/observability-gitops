@@ -11,6 +11,11 @@ on:
   schedule:
     - cron: '17 */6 * * *'
   workflow_dispatch:
+    inputs:
+      verify_node_routing:
+        description: Check the loaded RE8CH record-only receiver and active node severity
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -99,6 +104,26 @@ jobs:
           path: ${{ runner.temp }}/status/*.json
           retention-days: 7
           if-no-files-found: error
+      - name: Check loaded Alertmanager receivers and active node severity
+        if: inputs.verify_node_routing && matrix.id == 're8ch'
+        working-directory: operations/customers
+        run: |
+          python3 - <<'PYTHON'
+          from collect import LIVE_READ, proxy
+          receivers = {item['name'] for item in proxy(*LIVE_READ['alertmanager'])}
+          if not {'secretary-record-only','incidentrelay-critical','incidentrelay-warning'} <= receivers or 'incidentrelay-info' in receivers:
+              raise SystemExit('Loaded receivers do not match record-only routing')
+          print('Loaded receivers match record-only routing')
+          service, path, _ = LIVE_READ['victoriametrics']
+          def active(selector):
+              response = proxy(service, path, {'query': 'count(ALERTS{alertstate="firing",alertname=~"Re8chNodeInventoryNotReady|SirenNodeAnomaly|SirenNodeAnomalySevere|SirenNotReadyNodeFilesystemCritical",'+selector+'}) or vector(0)'})
+              if response.get('status') != 'success':
+                  raise SystemExit('Unable to verify active alerts')
+              return float(response['data']['result'][0]['value'][1]) > 0
+          if active('severity!="info"'):
+              raise SystemExit('Active node-only alerts have unexpected severity')
+          print('Informational node evidence present' if active('severity="info"') else 'No active node-only event to sample')
+          PYTHON
       - name: Preserve workflow failure evidence
         if: failure()
         run: |
