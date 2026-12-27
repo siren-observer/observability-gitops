@@ -4808,6 +4808,7 @@ spec:
             app.kubernetes.io/name: vmalertmanager
         topologyKey: kubernetes.io/hostname
   configNamespaceSelector: {}
+  configSecret: ''
   configRawYaml: |
     global:
       resolve_timeout: 5m

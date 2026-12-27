@@ -336,8 +336,8 @@ jobs:
               python - "$CONTRACT" <<'PY'
           import sys,yaml
           for value in yaml.safe_load(open(sys.argv[1]))["spec"]["authorization"].get("forceConflictObjects", []):
-              catalog = value == "core/ConfigMap/observability-system/re8ch-notification-receiver-catalog"
-              if catalog == ('${{ inputs.routing_only }}' == 'true'):
+              routing = value in ("core/ConfigMap/observability-system/re8ch-notification-receiver-catalog", "operator.victoriametrics.com/VMAlertmanager/observability-system/re8ch-alertmanager")
+              if routing == ('${{ inputs.routing_only }}' == 'true'):
                   print(value)
           PY
             )
@@ -353,7 +353,7 @@ jobs:
             # Two selected partial releases concatenate to an unknown name and stop here.
             [[ "$stage" == routing || "$stage" == custom-resources || "$stage" == siren || "$stage" == collection || "$stage" == grafana ]]
             [[ "$RELEASE_ID" == observability-domain-observability-system && '${{ inputs.mode }}' == publish ]]
-            # Routing handoff is limited to the receiver catalog.
+            # Routing handoff is limited to the receiver catalog and manager.
             [[ "$stage" == collection || "$stage" == routing || '${{ inputs.force_takeover }}' == false ]]
             python operations/releases/ssa_executor.py --stage "$stage" --partial --contract "$CONTRACT" --operation "$RUNNER_TEMP/operation.json" \
               --bundle "$RUNNER_TEMP/pulled/release.bundle" --state-dir "$root" > "$RUNNER_TEMP/result.json"
@@ -378,10 +378,16 @@ jobs:
         if: success() && inputs.routing_only
         run: |
           set -euo pipefail
+          for attempt in {1..24}; do
+            status=$(kubectl get vmalertmanager re8ch-alertmanager -n observability-system -o jsonpath='{.status.updateStatus}')
+            [[ "$status" != operational ]] || break
+            sleep 5
+          done
           kubectl get vmalertmanager re8ch-alertmanager -n observability-system -o json | python -c '
           import json,sys,yaml
           live=json.load(sys.stdin)
           expected=next(d for d in yaml.safe_load_all(open("releases/observability-domain-observability-system/resources.yaml")) if d["kind"]=="VMAlertmanager")
+          assert not live["spec"].get("configSecret")
           assert live["spec"]["configRawYaml"]==expected["spec"]["configRawYaml"]
           assert live["status"]["updateStatus"]=="operational"
           print("Record-only routing matches the reviewed configuration")'
