@@ -98,6 +98,7 @@ spec:
     allowClusterScoped: false
     requireExisting: true
     forceConflictObjects:
+    - core/ConfigMap/observability-system/re8ch-notification-receiver-catalog
     - operator.victoriametrics.com/VMAlert/observability-system/re8ch
     - operator.victoriametrics.com/VMPodScrape/observability-system/cilium-agent
     - operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-exporter
