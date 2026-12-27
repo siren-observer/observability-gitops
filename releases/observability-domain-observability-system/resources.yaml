@@ -6425,6 +6425,7 @@ spec:
     \ /etc/vm/secrets/incidentrelay-alertmanager-tokens/warning\n  - name: secretary-record-only\n\
     \    webhook_configs:\n      - url: http://secretary-alertmanager-intake.re8ch-secretary.svc.cluster.local/v1/integrations/alertmanager\n\
     \        send_resolved: true\n        max_alerts: 100\n"
+  configSecret: ''
   configSelector:
     matchLabels:
       observability.re8ch.com/managed: 'true'

@@ -588,13 +588,13 @@ class Executor:
             if (finalize or operation["releaseId"] != SIREN_RELEASE or requested_force
                     or stages != [{"name": "siren", "inventory": list(SIREN_INVENTORY)}]):
                 raise Rejected("Siren stage requires exact partial execution without takeover")
-        catalog = "core/ConfigMap/observability-system/re8ch-notification-receiver-catalog"
-        if catalog in requested_force and selected_stages != {"routing"}:
-            raise Rejected("Receiver catalog handoff requires routing-only execution")
+        routing = set(ROUTING_INVENTORY)
+        if routing & requested_force and selected_stages != {"routing"}:
+            raise Rejected("Routing handoff requires routing-only execution")
         if selected_stages and "routing" in selected_stages:
-            if (finalize or operation["releaseId"] != SIREN_RELEASE or requested_force - {catalog}
+            if (finalize or operation["releaseId"] != SIREN_RELEASE or requested_force - routing
                     or stages != [{"name": "routing", "inventory": list(ROUTING_INVENTORY)}]):
-                raise Rejected("Routing stage only permits the receiver catalog handoff")
+                raise Rejected("Routing stage only permits routing objects")
         if selected_stages and "grafana" in selected_stages:
             if (finalize or operation["releaseId"] != SIREN_RELEASE or requested_force
                     or stages != [{"name": "grafana", "inventory": list(GRAFANA_INVENTORY)}]):
