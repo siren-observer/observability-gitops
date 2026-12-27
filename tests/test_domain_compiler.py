@@ -81,6 +81,7 @@ def test_telemetry_takeover_excludes_all_unrelated_objects():
     assert spec['authorization']['requireExisting'] is True
     assert spec['lifecycle']['prune'] is False
     assert spec['authorization']['forceConflictObjects'] == [
+        'core/ConfigMap/observability-system/re8ch-notification-receiver-catalog',
         'operator.victoriametrics.com/VMAlert/observability-system/re8ch',
         'operator.victoriametrics.com/VMPodScrape/observability-system/cilium-agent',
         'operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-exporter',

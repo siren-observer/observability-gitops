@@ -335,7 +335,10 @@ jobs:
             while IFS= read -r object; do request_args+=(--force-object "$object"); done < <(
               python - "$CONTRACT" <<'PY'
           import sys,yaml
-          for value in yaml.safe_load(open(sys.argv[1]))["spec"]["authorization"].get("forceConflictObjects", []): print(value)
+          for value in yaml.safe_load(open(sys.argv[1]))["spec"]["authorization"].get("forceConflictObjects", []):
+              catalog = value == "core/ConfigMap/observability-system/re8ch-notification-receiver-catalog"
+              if catalog == ('${{ inputs.routing_only }}' == 'true'):
+                  print(value)
           PY
             )
           fi
@@ -350,8 +353,8 @@ jobs:
             # Two selected partial releases concatenate to an unknown name and stop here.
             [[ "$stage" == routing || "$stage" == custom-resources || "$stage" == siren || "$stage" == collection || "$stage" == grafana ]]
             [[ "$RELEASE_ID" == observability-domain-observability-system && '${{ inputs.mode }}' == publish ]]
-            # Only the collection stage may take over a reviewed legacy field.
-            [[ "$stage" == collection || '${{ inputs.force_takeover }}' == false ]]
+            # Routing handoff is limited to the receiver catalog.
+            [[ "$stage" == collection || "$stage" == routing || '${{ inputs.force_takeover }}' == false ]]
             python operations/releases/ssa_executor.py --stage "$stage" --partial --contract "$CONTRACT" --operation "$RUNNER_TEMP/operation.json" \
               --bundle "$RUNNER_TEMP/pulled/release.bundle" --state-dir "$root" > "$RUNNER_TEMP/result.json"
             cp "$RUNNER_TEMP/result.json" static-release-result.json
