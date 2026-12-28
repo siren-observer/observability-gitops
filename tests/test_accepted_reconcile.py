@@ -69,7 +69,13 @@ def test_publisher_remains_bound_to_complete_current_contract(tmp_path):
 def test_matrix_and_workflow_have_no_publishing_inputs(monkeypatch):
     monkeypatch.chdir(ROOT)
     matrix=replay_matrix()
-    assert len(matrix)==22
+    # The four handoffs are excluded from all accepted-bundle replay.
+    prefix = 'observability-chart-birfucate-metering'
+    fenced = {prefix + suffix for suffix in ('', '-tenant-infrastructure', '-agent-town-supervisor', '-postgresql-provider')}
+    inventory = {p.stem for p in (ROOT/'contracts').glob('observability-*.yaml')}
+    assert fenced <= inventory
+    assert len(matrix) == 19
+    assert {row['release-id'] for row in matrix} == inventory - fenced
     assert all(p['audience']==REPLAY_AUDIENCE for p in matrix)
     text=(ROOT/'.github/workflows/observability-metering-reconcile.yml').read_text()
     workflow=yaml.safe_load(text)
