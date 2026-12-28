@@ -9,13 +9,14 @@ podSecurityContext:
 scheduler:
   affinity:
     nodeAffinity:
-      requiredDuringSchedulingIgnoredDuringExecution:
-        nodeSelectorTerms:
-        - matchExpressions:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - preference:
+          matchExpressions:
           - key: kubernetes.io/hostname
             operator: NotIn
             values:
             - r640
+        weight: 100
   enabled: true
   extraEnv:
   - name: HTTP_PROXY
@@ -46,13 +47,14 @@ slack:
 telegram:
   affinity:
     nodeAffinity:
-      requiredDuringSchedulingIgnoredDuringExecution:
-        nodeSelectorTerms:
-        - matchExpressions:
+      preferredDuringSchedulingIgnoredDuringExecution:
+      - preference:
+          matchExpressions:
           - key: kubernetes.io/hostname
             operator: NotIn
             values:
             - r640
+        weight: 100
   enabled: true
   extraEnv:
   - name: HTTP_PROXY

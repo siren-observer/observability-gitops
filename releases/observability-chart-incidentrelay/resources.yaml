@@ -29,13 +29,14 @@ spec:
     spec:
       affinity:
         nodeAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            nodeSelectorTerms:
-            - matchExpressions:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - preference:
+              matchExpressions:
               - key: kubernetes.io/hostname
                 operator: NotIn
                 values:
                 - r640
+            weight: 100
       containers:
       - env:
         - name: INCIDENTRELAY_CONFIG_FILE
@@ -116,13 +117,14 @@ spec:
     spec:
       affinity:
         nodeAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            nodeSelectorTerms:
-            - matchExpressions:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - preference:
+              matchExpressions:
               - key: kubernetes.io/hostname
                 operator: NotIn
                 values:
                 - r640
+            weight: 100
       containers:
       - env:
         - name: INCIDENTRELAY_CONFIG_FILE

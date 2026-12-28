@@ -143,11 +143,15 @@ def test_record_only_routing():
     manager = next(d['spec'] for d in objects if d['kind'] == 'VMAlertmanager')
     assert manager['configSecret'] == ''
     config = yaml.safe_load(manager['configRawYaml'])
-    guard, urgent, info = config['route']['routes']
+    guard, info, urgent, action = config['route']['routes']
     assert guard['receiver'] == info['receiver'] == 'secretary-record-only'
     assert info['matchers'] == ['severity="info"']
     assert urgent['receiver'] == 'incidentrelay-critical'
-    assert config['route']['receiver'] == 'incidentrelay-warning'
+    assert config['route']['receiver'] == 'secretary-record-only'
+    assert action['receiver'] == 'incidentrelay-warning'
+    assert 'SirenP0ServiceDown' in urgent['matchers'][0]
+    assert 'SirenErrorBudgetBurnFast' in action['matchers'][0]
+    assert 'alertname' not in action['group_by']
     for r in config['receivers']:
         hooks = r['webhook_configs']
         assert 'secretary-alertmanager-intake.' in hooks[0]['url']

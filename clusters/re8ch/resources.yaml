@@ -3618,13 +3618,14 @@ spec:
     scheduler:
       affinity:
         nodeAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            nodeSelectorTerms:
-            - matchExpressions:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - preference:
+              matchExpressions:
               - key: kubernetes.io/hostname
                 operator: NotIn
                 values:
                 - r640
+            weight: 100
       enabled: true
       extraEnv:
       - name: HTTP_PROXY
@@ -3655,13 +3656,14 @@ spec:
     telegram:
       affinity:
         nodeAffinity:
-          requiredDuringSchedulingIgnoredDuringExecution:
-            nodeSelectorTerms:
-            - matchExpressions:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - preference:
+              matchExpressions:
               - key: kubernetes.io/hostname
                 operator: NotIn
                 values:
                 - r640
+            weight: 100
       enabled: true
       extraEnv:
       - name: HTTP_PROXY
@@ -4813,23 +4815,26 @@ spec:
     global:
       resolve_timeout: 5m
     route:
-      receiver: incidentrelay-warning
+      receiver: secretary-record-only
       group_by: [cluster, namespace, service, alertname]
-      group_wait: 2m
-      group_interval: 10m
-      repeat_interval: 4h
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 24h
       routes:
         - receiver: secretary-record-only
           matchers: ['alertname=~"Re8chNodeInventoryNotReady|SirenNodeAnomaly|SirenNodeAnomalySevere|SirenNotReadyNodeFilesystemCritical"']
-          repeat_interval: 24h
-        - receiver: incidentrelay-critical
-          matchers: ['severity=~"critical|high"']
-          group_wait: 15s
-          group_interval: 5m
-          repeat_interval: 30m
         - receiver: secretary-record-only
           matchers: ['severity="info"']
-          repeat_interval: 24h
+        - receiver: incidentrelay-critical
+          matchers: ['alertname=~"SirenP0ServiceDown|SirenClusterOutputLow|SirenDnsQuorumLost"', 'severity=~"critical|high"']
+          group_by: [cluster, namespace]
+          group_wait: 30s
+          repeat_interval: 4h
+        - receiver: incidentrelay-warning
+          matchers: ['alertname=~"SirenP1ServiceDown|SirenDeliveryUnavailable|SirenErrorBudgetBurnFast|Re8chApplicationHighErrorRatio"', 'severity=~"warning|critical|high"']
+          group_by: [cluster, namespace, service]
+          group_wait: 90s
+          repeat_interval: 12h
     receivers:
       - name: incidentrelay-critical
         webhook_configs:
@@ -5503,6 +5508,130 @@ spec:
           or label_replace(label_replace(kube_statefulset_status_replicas_ready offset 7d > 0, "workload", "$1", "statefulset", "(.+)"), "kind", "StatefulSet", "", "")
           or label_replace(label_replace(kube_daemonset_status_number_ready offset 7d > 0, "workload", "$1", "daemonset", "(.+)"), "kind", "DaemonSet", "", "")
         ) > 0)))
+    - alert: SirenP0ServiceDown
+      annotations:
+        summary: 'P0 · {{ $labels.namespace }}/{{ $labels.service }} has no serving replica'
+        description: 'Check failed rollout and healthy endpoints. Restore the last working revision.'
+        runbook_url: 'https://github.com/siren-observer/observability-gitops/blob/main/verification/SERVICE-HEALTH.md'
+      expr: |-
+        max by (namespace, kind, service) (label_replace(label_replace((label_replace(label_replace(kube_deployment_spec_replicas{exported_namespace=~"payments|auth",deployment=~"commerce-api|auth-postgrest"} > 0, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "") unless on (exported_namespace, kind, workload) count by (exported_namespace, kind, workload) (
+          (max by (exported_namespace, kind, workload, exported_pod, node) (
+          label_replace(label_replace(kube_pod_info{node!="",created_by_kind="ReplicaSet"}, "workload", "$1", "created_by_name", "(.+)-[^-]+"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_pod_info{node!="",created_by_kind=~"StatefulSet|DaemonSet"}, "workload", "$1", "created_by_name", "(.+)"), "kind", "$1", "created_by_kind", "(.+)")
+        ) and on (exported_namespace, exported_pod) max by (exported_namespace, exported_pod) (kube_pod_status_ready{condition="true"} == 1))
+          unless on (node) (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        )
+        )), "namespace", "$1", "exported_namespace", "(.+)"), "service", "$1", "workload", "(.+)"))
+      for: 5m
+      labels:
+        alert_layer: prometheus
+        owner: platform-infra
+        policy_id: platform-default
+        severity: critical
+        signal_domain: service-output
+    - alert: SirenP1ServiceDown
+      annotations:
+        summary: 'P1 · {{ $labels.namespace }}/{{ $labels.service }} unavailable'
+        description: 'Inspect dependencies and restore service after automatic rescheduling failed.'
+        runbook_url: 'https://github.com/siren-observer/observability-gitops/blob/main/verification/SERVICE-HEALTH.md'
+      expr: |-
+        max by (namespace, kind, service) (label_replace(label_replace((label_replace(label_replace(kube_deployment_spec_replicas{exported_namespace=~"llm-gateway|supabase-billing",deployment=~"litellm|billing-invocation-rest"} > 0, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "") unless on (exported_namespace, kind, workload) count by (exported_namespace, kind, workload) (
+          (max by (exported_namespace, kind, workload, exported_pod, node) (
+          label_replace(label_replace(kube_pod_info{node!="",created_by_kind="ReplicaSet"}, "workload", "$1", "created_by_name", "(.+)-[^-]+"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_pod_info{node!="",created_by_kind=~"StatefulSet|DaemonSet"}, "workload", "$1", "created_by_name", "(.+)"), "kind", "$1", "created_by_kind", "(.+)")
+        ) and on (exported_namespace, exported_pod) max by (exported_namespace, exported_pod) (kube_pod_status_ready{condition="true"} == 1))
+          unless on (node) (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        )
+        )), "namespace", "$1", "exported_namespace", "(.+)"), "service", "$1", "workload", "(.+)"))
+      for: 10m
+      labels:
+        alert_layer: prometheus
+        owner: platform-infra
+        policy_id: platform-default
+        severity: warning
+        signal_domain: service-output
+    - alert: SirenDeliveryUnavailable
+      annotations:
+        summary: 'P1 · {{ $labels.service }} cannot process incidents'
+        description: 'Check scheduling and webhook delivery before replaying events.'
+        runbook_url: 'https://github.com/siren-observer/observability-gitops/blob/main/verification/SERVICE-HEALTH.md'
+      expr: |-
+        max by (namespace, kind, service) (label_replace(label_replace((label_replace(label_replace(kube_deployment_spec_replicas{exported_namespace=~"incidentrelay|re8ch-secretary",deployment=~"incidentrelay-.*|secretary-api|secretary-cluster-watcher"} > 0, "workload", "$1", "deployment", "(.+)"), "kind", "Deployment", "", "") unless on (exported_namespace, kind, workload) count by (exported_namespace, kind, workload) (
+          (max by (exported_namespace, kind, workload, exported_pod, node) (
+          label_replace(label_replace(kube_pod_info{node!="",created_by_kind="ReplicaSet"}, "workload", "$1", "created_by_name", "(.+)-[^-]+"), "kind", "Deployment", "", "")
+          or label_replace(label_replace(kube_pod_info{node!="",created_by_kind=~"StatefulSet|DaemonSet"}, "workload", "$1", "created_by_name", "(.+)"), "kind", "$1", "created_by_kind", "(.+)")
+        ) and on (exported_namespace, exported_pod) max by (exported_namespace, exported_pod) (kube_pod_status_ready{condition="true"} == 1))
+          unless on (node) (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        )
+        )), "namespace", "$1", "exported_namespace", "(.+)"), "service", "$1", "workload", "(.+)"))
+      for: 10m
+      labels:
+        alert_layer: prometheus
+        owner: platform-infra
+        policy_id: platform-default
+        severity: warning
+        signal_domain: delivery
+    - alert: SirenDnsQuorumLost
+      annotations:
+        summary: 'P0 · multiple observers cannot resolve through any DNS peer'
+        description: 'Check DNS endpoints and the shared network path.'
+        runbook_url: 'https://github.com/siren-observer/observability-gitops/blob/main/verification/SERVICE-HEALTH.md'
+      expr: |-
+        max(max_over_time(re8ch_dns_peer_query_success[3m])) == 0 and on() count(max by(node) (max_over_time(re8ch_dns_peer_query_success[3m]))) >= 2
+      for: 3m
+      labels:
+        alert_layer: prometheus
+        owner: platform-infra
+        policy_id: platform-default
+        severity: critical
+        signal_domain: network
+    - alert: SirenDiskForecast
+      annotations:
+        summary: 'P2 · {{ $labels.node }} may exhaust {{ $labels.mountpoint }} within two hours'
+        description: 'Check growth and retention. Do not automatically delete data.'
+        runbook_url: 'https://github.com/siren-observer/observability-gitops/blob/main/verification/SERVICE-HEALTH.md'
+      expr: |-
+        predict_linear(node_filesystem_avail_bytes{job="re8ch-node-storage-exporter",fstype=~"ext4|xfs|btrfs"}[6h], 7200) < 0 and predict_linear(node_filesystem_avail_bytes{job="re8ch-node-storage-exporter",fstype=~"ext4|xfs|btrfs"}[1h], 7200) < 0 and node_filesystem_avail_bytes{job="re8ch-node-storage-exporter",fstype=~"ext4|xfs|btrfs"} / node_filesystem_size_bytes{job="re8ch-node-storage-exporter",fstype=~"ext4|xfs|btrfs"} < 0.1 unless on(node) (
+          max by (node) (avg_over_time(kube_node_status_condition{condition="Ready",status="true"}[15m])) < 0.8
+          or (
+            max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) < 0.5
+            and on () (
+              count(max by (node) (avg_over_time(up{job="observability-system/kubelet",node!=""}[15m])) >= 0.5 and on (node) (max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1))
+              > 0.5 * count(max by (node) (kube_node_status_condition{condition="Ready",status="true"}) == 1)
+            )
+          )
+        )
+      for: 20m
+      labels:
+        alert_layer: prometheus
+        owner: platform-infra
+        policy_id: platform-default
+        severity: info
+        signal_domain: storage
     - alert: SirenClusterOutputLow
       annotations:
         summary: 'Only {{ $value | humanizePercentage }} of the services in use still serve'
