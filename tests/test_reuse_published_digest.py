@@ -23,11 +23,14 @@ def test_reuse_shell_uses_fixed_reference_and_never_builds_or_signs(tmp_path,sel
     script='if ! type readarray >/dev/null 2>&1; then readarray() { fields=(); while IFS= read -r line; do fields+=("$line"); done; }; fi\n'+step['run']
     for key,value in {'environment':spec['provenance']['environment'],'domain':spec['authorityDomain'],'signer':spec['provenance']['signer']}.items():
         script=script.replace('${{ needs.validate.outputs.'+key+' }}',value)
-    bins=tmp_path/'bin';bins.mkdir();(bins/'python').symlink_to(sys.executable)
+    bins=tmp_path/'bin';bins.mkdir()
+    # Preserve pyvenv.cfg lookup by invoking the original executable.
+    (bins/'python').write_text('#!/bin/sh\nexec "$TEST_PYTHON" "$@"\n')
+    (bins/'python').chmod(0o755)
     for name in ['kubectl','flux','cosign','git']:
         p=bins/name;p.write_text('#!/bin/sh\nprintf "%s\\n" "'+name+' $*" >> "$CALLS"\n'+('exit 0\n' if name in {'cosign','git'} else 'exit 73\n'));p.chmod(0o755)
     calls=tmp_path/'calls'; output=tmp_path/'output'
-    result=subprocess.run(['bash','-c',script],cwd=tmp_path,capture_output=True,text=True,env={**os.environ,'PATH':str(bins)+os.pathsep+os.environ['PATH'],'CONTRACT':'contracts/current.yaml','REUSE_DIGEST':selected,'REUSE_SOURCE_COMMIT':'b'*40,'RUNNER_TEMP':str(tmp_path),'GITHUB_OUTPUT':str(output),'CALLS':str(calls)})
+    result=subprocess.run(['bash','-c',script],cwd=tmp_path,capture_output=True,text=True,env={**os.environ,'TEST_PYTHON':sys.executable,'PATH':str(bins)+os.pathsep+os.environ['PATH'],'CONTRACT':'contracts/current.yaml','REUSE_DIGEST':selected,'REUSE_SOURCE_COMMIT':'b'*40,'RUNNER_TEMP':str(tmp_path),'GITHUB_OUTPUT':str(output),'CALLS':str(calls)})
     if selected=='sha256:'+'a'*64:
         assert result.returncode==0,result.stderr
         reference=f"ghcr.io/{spec['provenance']['repository']}-release/{contract['metadata']['name']}"
