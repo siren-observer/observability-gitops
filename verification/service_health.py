@@ -143,7 +143,7 @@ def group() -> dict:
         _alert("SirenDeliveryUnavailable", unavailable("incidentrelay|re8ch-secretary", "incidentrelay-.*|secretary-api|secretary-cluster-watcher"), "10m", "warning",
                "P1 · {{ $labels.service }} cannot process incidents",
                "Check scheduling and webhook delivery before replaying events.", "delivery"),
-        _alert("SirenDnsQuorumLost", "count(max by(node) (max_over_time(re8ch_dns_peer_query_success[3m])) == 0) >= 2 and on() max(max_over_time(re8ch_dns_peer_query_success[3m])) == 0", "3m", "critical",
+        _alert("SirenDnsQuorumLost", "max(max_over_time(re8ch_dns_peer_query_success[3m])) == 0 and on() count(max by(node) (max_over_time(re8ch_dns_peer_query_success[3m]))) >= 2", "3m", "critical",
                "P0 · multiple observers cannot resolve through any DNS peer",
                "Check DNS endpoints and the shared network path.", "network"),
         _alert("SirenDiskForecast", FORECAST, "20m", "info",

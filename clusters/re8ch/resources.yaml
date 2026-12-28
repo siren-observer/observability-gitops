@@ -5601,7 +5601,7 @@ spec:
         description: 'Check DNS endpoints and the shared network path.'
         runbook_url: 'https://github.com/siren-observer/observability-gitops/blob/main/verification/SERVICE-HEALTH.md'
       expr: |-
-        count(max by(node) (max_over_time(re8ch_dns_peer_query_success[3m])) == 0) >= 2 and on() max(max_over_time(re8ch_dns_peer_query_success[3m])) == 0
+        max(max_over_time(re8ch_dns_peer_query_success[3m])) == 0 and on() count(max by(node) (max_over_time(re8ch_dns_peer_query_success[3m]))) >= 2
       for: 3m
       labels:
         alert_layer: prometheus
