@@ -115,6 +115,16 @@ def _alert(name, expr, hold, severity, summary, description, domain="service-out
             "annotations": {"summary": summary, "description": description, "runbook_url": RUNBOOK}}
 
 
+def unavailable(namespace, deployment):
+    selected = _workload(f'kube_deployment_spec_replicas{{exported_namespace=~"{namespace}",deployment=~"{deployment}"}} > 0', "deployment", "Deployment")
+    return _named(f"({selected} unless {ON} {SERVING})")
+
+
+DISK = 'node_filesystem_avail_bytes{job="re8ch-node-storage-exporter",fstype=~"ext4|xfs|btrfs"}'
+FORECAST = (f"predict_linear({DISK}[6h], 7200) < 0 and predict_linear({DISK}[1h], 7200) < 0 "
+            f"and {DISK} / {DISK.replace('avail','size')} < 0.1 unless on(node) {BAD_NODE}")
+
+
 def group() -> dict:
     return {"name": "siren.service.health", "interval": "1m", "rules": [
         {"record": "siren:node:healthy",
@@ -124,6 +134,21 @@ def group() -> dict:
         {"record": "siren:service:serving_replicas", "expr": _named(f"({SERVING} or {DESIRED} * 0)")},
         {"record": "siren:service:desired_replicas", "expr": _named(DESIRED)},
         {"record": "siren:cluster:service_output:ratio", "expr": OUTPUT_RATIO},
+        _alert("SirenP0ServiceDown", unavailable("payments|auth", "commerce-api|auth-postgrest"), "5m", "critical",
+               "P0 · {{ $labels.namespace }}/{{ $labels.service }} has no serving replica",
+               "Check failed rollout and healthy endpoints. Restore the last working revision."),
+        _alert("SirenP1ServiceDown", unavailable("llm-gateway|supabase-billing", "litellm|billing-invocation-rest"), "10m", "warning",
+               "P1 · {{ $labels.namespace }}/{{ $labels.service }} unavailable",
+               "Inspect dependencies and restore service after automatic rescheduling failed."),
+        _alert("SirenDeliveryUnavailable", unavailable("incidentrelay|re8ch-secretary", "incidentrelay-.*|secretary-api|secretary-cluster-watcher"), "10m", "warning",
+               "P1 · {{ $labels.service }} cannot process incidents",
+               "Check scheduling and webhook delivery before replaying events.", "delivery"),
+        _alert("SirenDnsQuorumLost", "count(max by(node) (max_over_time(re8ch_dns_peer_query_success[3m])) == 0) >= 2 and on() max(max_over_time(re8ch_dns_peer_query_success[3m])) == 0", "3m", "critical",
+               "P0 · multiple observers cannot resolve through any DNS peer",
+               "Check DNS endpoints and the shared network path.", "network"),
+        _alert("SirenDiskForecast", FORECAST, "20m", "info",
+               "P2 · {{ $labels.node }} may exhaust {{ $labels.mountpoint }} within two hours",
+               "Check growth and retention. Do not automatically delete data.", "storage"),
         _alert("SirenClusterOutputLow", f"{OUTPUT_RATIO} < {MIN_OUTPUT}", "10m", "critical",
                "Only {{ $value | humanizePercentage }} of the services in use still serve",
                "The cluster no longer absorbs its faults. SirenNodeTookServicesDown and SirenServicesDownTogether "

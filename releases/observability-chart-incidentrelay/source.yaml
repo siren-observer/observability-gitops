@@ -9,13 +9,13 @@ spec:
   namespace: incidentrelay
   releaseNamespace: incidentrelay
   values: values.yaml
-  valuesDigest: sha256:8da5ae1d3ab3429b842230f2f5dccbc1a9f1fab120b44d4c2065036ac51cf046
+  valuesDigest: sha256:b265b9ef3b444839c117d662d1010f0bc7c7b43421a126b6cba12e9250caf7ea
   renderedResources: resources.yaml
-  renderedResourcesDigest: sha256:0f0a27939f03ba8c9005ce0fb84c4a56f18583deabfffafaab2e0faa89af91df
+  renderedResourcesDigest: sha256:a7c2967a7c85c3f0dc78feaa54fa8ec25e013b197b01ff10c48029fb6971b480
   helmRelease:
     namespace: flux-observability-system
     name: incidentrelay
-  helmDeclarationDigest: sha256:5147b516d5b07121c0116455114e1c21b0883749dc1b6cb5c047a0df1a492899
+  helmDeclarationDigest: sha256:e4b51982cfaf73155b8d76fff1e743dd9d3aef497da05c7a044e37b603ef8f43
   imagePins:
     registry.k8s.io/pause:3.10.1: registry.k8s.io/pause@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
     ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator:0.153.0: ghcr.io/open-telemetry/opentelemetry-operator/opentelemetry-operator@sha256:71c80734e698e0a38039aeb5a6fad7129ca68eaa31eb262752c1e5015b319a24
