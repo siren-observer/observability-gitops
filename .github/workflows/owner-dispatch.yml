@@ -1,7 +1,6 @@
 name: R640 owner dispatch
 on:
   push:
-    branches: [main]
     paths: ['.github/workflows/owner-dispatch.yml']
   issues:
     types: [opened, reopened]
@@ -11,11 +10,12 @@ on:
 permissions: {}
 env:
   OWNER_PRODUCT: '1'
+  OWNER_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
   PYTHONPATH: ${{ github.workspace }}/.owner-control
 jobs:
   coordinator:
     if: >-
-      github.repository == 'siren-observer/observability-gitops' && github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.repository == 'siren-observer/observability-gitops' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.ref_protected &&
       (github.event_name == 'workflow_dispatch' ||
        github.event_name == 'push' ||
        github.event_name == 'issues' ||
@@ -58,7 +58,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: 8iops/agent-gitops
-          ref: 6d9a2cfc6f7154ab7ce00948b15f4be850ea5a00
+          ref: f6d04915ad109ec45c3d525548fa83fc4adbbf08
           persist-credentials: false
           path: .owner-control
           sparse-checkout: |
@@ -168,7 +168,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: 8iops/agent-gitops
-          ref: 6d9a2cfc6f7154ab7ce00948b15f4be850ea5a00
+          ref: f6d04915ad109ec45c3d525548fa83fc4adbbf08
           persist-credentials: false
           path: .owner-control
           sparse-checkout: |
@@ -209,7 +209,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           repository: 8iops/agent-gitops
-          ref: 6d9a2cfc6f7154ab7ce00948b15f4be850ea5a00
+          ref: f6d04915ad109ec45c3d525548fa83fc4adbbf08
           persist-credentials: false
           path: .owner-control
           sparse-checkout: |
@@ -225,6 +225,18 @@ jobs:
           name: reconcile-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/reconcile.json
           retention-days: 30
+      - name: Preserve workflow failure evidence
+        if: failure()
+        run: 'python -c ''import datetime as dt,json,os; print(json.dumps({"apiVersion":"delivery.re8ch.com/workflow-failure/v1alpha1","outcome":"failed","finishedAt":dt.datetime.now(dt.timezone.utc).isoformat(),"runId":os.environ.get("GITHUB_RUN_ID"),"job":os.environ.get("GITHUB_JOB"),"health":{"status":"unknown","reason":"workflow step failed; inspect this run before trusting older accepted state"}}))'' > "$RUNNER_TEMP/workflow-failure.json"
+
+          '
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: failure()
+        with:
+          name: workflow-failure-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/workflow-failure.json
+          retention-days: 30
+          if-no-files-found: error
 
   verified_receipt:
     needs: publish
@@ -235,3 +247,15 @@ jobs:
     timeout-minutes: 2
     steps:
       - run: echo 'Reviewed and tested commit ready for delivery'
+      - name: Preserve workflow failure evidence
+        if: failure()
+        run: 'python -c ''import datetime as dt,json,os; print(json.dumps({"apiVersion":"delivery.re8ch.com/workflow-failure/v1alpha1","outcome":"failed","finishedAt":dt.datetime.now(dt.timezone.utc).isoformat(),"runId":os.environ.get("GITHUB_RUN_ID"),"job":os.environ.get("GITHUB_JOB"),"health":{"status":"unknown","reason":"workflow step failed; inspect this run before trusting older accepted state"}}))'' > "$RUNNER_TEMP/workflow-failure.json"
+
+          '
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: failure()
+        with:
+          name: workflow-failure-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/workflow-failure.json
+          retention-days: 30
+          if-no-files-found: error
