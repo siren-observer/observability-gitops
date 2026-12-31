@@ -70,6 +70,9 @@ def test_source_and_generated_release_use_reviewed_worker_and_egress():
         assert volumes["tmp"]["emptyDir"]["sizeLimit"] == "4Gi"
         assert {m["mountPath"] for m in worker["volumeMounts"]
                 if m["name"] == "tmp" and not m.get("readOnly")} == {"/tmp", "/var/tmp"}
+        # Cleanup runs after a build, so the cap leaves room for a 10GB build in 20Gi.
+        assert "--oci-worker-gc-keepstorage=2000,0,6000" in buildkit["args"]
+        assert volumes["cache"]["emptyDir"]["sizeLimit"] == "20Gi"
         assert "api-access" in volumes
         assert env["WORKLOAD_INPUT_STORAGE_URL"] == (
             "https://workload-inputs-reader.re8ch.com/v1/workload-inputs/read"
