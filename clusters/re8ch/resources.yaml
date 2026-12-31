@@ -2130,6 +2130,8 @@ spec:
         - '0'
         - --oci-worker-no-process-sandbox
         - --oci-worker-snapshotter=native
+        # Reserved,Free,Maximum in MB. Defaults follow the node disk, not the 20Gi cache volume.
+        - --oci-worker-gc-keepstorage=2000,0,6000
         image: moby/buildkit@sha256:995077ff90af1afff56ff23018699d7511d122b2b111041f2011bd12afd5c0fe
         name: buildkit
         resources:

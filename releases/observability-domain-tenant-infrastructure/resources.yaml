@@ -138,6 +138,7 @@ spec:
         - '0'
         - --oci-worker-no-process-sandbox
         - --oci-worker-snapshotter=native
+        - --oci-worker-gc-keepstorage=2000,0,6000
         env:
         - name: HTTP_PROXY
           value: http://mihomos-byoc-egress.egress-fabric.svc.cluster.local:17891
