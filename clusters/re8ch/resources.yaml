@@ -3574,7 +3574,7 @@ spec:
           name: incidentrelay
           version: v1
       - patch: "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: incidentrelay-web}\n\
-          spec:\n  template:\n    spec:\n      containers:\n        - name: web\n\
+          spec:\n  template:\n    spec:\n      dnsConfig:\n        options:\n          - {name: ndots, value: '2'}\n      containers:\n        - name: web\n\
           \          image: ghcr.io/roxy-wi/incidentrelay@sha256:5d3af4a530dbe38970caf1124133b01d422860893621a7ac8439551afef21b4a"
         target:
           group: apps

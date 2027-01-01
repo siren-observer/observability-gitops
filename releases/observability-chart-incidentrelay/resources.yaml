@@ -289,6 +289,10 @@ spec:
           name: data
         - mountPath: /var/log/incidentrelay
           name: logs
+      dnsConfig:
+        options:
+        - name: ndots
+          value: '2'
       securityContext:
         seccompProfile:
           type: RuntimeDefault
