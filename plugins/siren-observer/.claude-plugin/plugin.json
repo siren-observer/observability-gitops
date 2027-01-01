@@ -6,5 +6,6 @@
   "author": { "name": "Siren Observer", "url": "https://srn.observer" },
   "homepage": "https://srn.observer",
   "repository": "https://github.com/siren-observer/observability-gitops",
+  "license": "Apache-2.0",
   "keywords": ["observability", "on-call", "alerts", "incident"]
 }
