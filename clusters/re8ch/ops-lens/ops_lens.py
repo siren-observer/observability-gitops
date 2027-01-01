@@ -42,7 +42,7 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import siren_plugin  # noqa: E402 - ships beside this file
 import siren_strands  # noqa: E402 - ships beside this file
 
-VERSION = "0.9.0"
+VERSION = "0.10.0"
 SIREN_PUBLIC_HOST = "siren.service.re8ch.com"
 SIREN_WEBSITE = "https://srn.observer/?view=live"
 DATASOURCES = {
@@ -67,6 +67,10 @@ PUBLIC_URL = os.environ.get("OPS_LENS_PUBLIC_URL", "").rstrip("/")
 MEMBERSHIP_URL = os.environ.get(
     "OPS_LENS_MEMBERSHIP_URL",
     "http://supabase-identity-rest-ro.supabase-identity.svc:3000/rpc/my_tenant_runtime_memberships")
+# srn.observer signs people in at bzops.net. That token is opaque: only its issuer can
+# say whose it is, so the same question goes to bzops.net instead of PostgREST.
+BIZIOPS_MEMBERSHIP_URL = os.environ.get(
+    "OPS_LENS_BIZIOPS_MEMBERSHIP_URL", "https://bzops.net/identity/rpc/my_tenant_runtime_memberships")
 AUTH_MODE = os.environ.get("OPS_LENS_AUTH", "required" if CLIENT_ID else "off")
 # Data visibility is owned by the organization that operates this app: each
 # organization maps to "*" (everything) or a list of VictoriaMetrics series
@@ -137,13 +141,18 @@ def resolve_identity(token):
     hit = _SESSIONS.get(key)
     if hit and hit[0] > time.time():
         return hit[1]
-    req = urllib.request.Request(MEMBERSHIP_URL, headers={
-        "Authorization": "Bearer " + token, "Accept": "application/json"})
+    headers = {"Authorization": "Bearer " + token, "Accept": "application/json", "User-Agent": "ops-lens"}
+    # A RE8CH token is a JWT. Each kind goes to its own service, never to the other.
+    if "." in token:
+        req = urllib.request.Request(MEMBERSHIP_URL, headers=headers)
+    else:
+        req = urllib.request.Request(BIZIOPS_MEMBERSHIP_URL, data=b"{}",
+                                     headers={**headers, "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=5) as r:
             rows = json.load(r)
     except urllib.error.HTTPError as e:
-        raise AuthError("Re8ch session rejected (%s)" % e.code)
+        raise AuthError("session rejected (%s)" % e.code)
     except OSError as e:
         raise AuthError("identity service unreachable: %s" % e)
     orgs = sorted({m.get("tenant_ref") for m in rows if m.get("tenant_ref")})

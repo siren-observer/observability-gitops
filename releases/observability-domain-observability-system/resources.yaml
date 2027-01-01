@@ -2132,7 +2132,7 @@ data:
     \ sys\nimport threading\nimport time\nimport urllib.parse\nimport urllib.request\n\
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer\n\nsys.path.append(os.path.dirname(os.path.abspath(__file__)))\n\
     import siren_plugin  # noqa: E402 - ships beside this file\nimport siren_strands\
-    \  # noqa: E402 - ships beside this file\n\nVERSION = \"0.9.0\"\nSIREN_PUBLIC_HOST\
+    \  # noqa: E402 - ships beside this file\n\nVERSION = \"0.10.0\"\nSIREN_PUBLIC_HOST\
     \ = \"siren.service.re8ch.com\"\nSIREN_WEBSITE = \"https://srn.observer/?view=live\"\
     \nDATASOURCES = {\n    \"raw\": os.environ.get(\"OPS_LENS_RAW_URL\",\n       \
     \                   \"http://vmselect-re8ch-metrics.observability-system.svc:8481/select/0/prometheus\"\
@@ -2150,14 +2150,18 @@ data:
     /\")\nCLIENT_ID = os.environ.get(\"OPS_LENS_OAUTH_CLIENT_ID\", \"\")\nPUBLIC_URL\
     \ = os.environ.get(\"OPS_LENS_PUBLIC_URL\", \"\").rstrip(\"/\")\nMEMBERSHIP_URL\
     \ = os.environ.get(\n    \"OPS_LENS_MEMBERSHIP_URL\",\n    \"http://supabase-identity-rest-ro.supabase-identity.svc:3000/rpc/my_tenant_runtime_memberships\"\
-    )\nAUTH_MODE = os.environ.get(\"OPS_LENS_AUTH\", \"required\" if CLIENT_ID else\
-    \ \"off\")\n# Data visibility is owned by the organization that operates this\
-    \ app: each\n# organization maps to \"*\" (everything) or a list of VictoriaMetrics\
-    \ series\n# selectors passed as extra_filters[]. Organizations not listed see\
-    \ nothing.\nORG_SCOPES = json.loads(os.environ.get(\"OPS_LENS_ORG_SCOPES\", '{\"\
-    admin\": \"*\", \"re8ch\": \"*\"}'))\n_SESSIONS = {}\n_SESSION_TTL = 60\n_REQ\
-    \ = threading.local()\n\n\nclass AuthError(Exception):\n    pass\n\n\ndef _jwt_claims(token):\n\
-    \    try:\n        part = token.split(\".\")[1]\n        return json.loads(base64.urlsafe_b64decode(part\
+    )\n# srn.observer signs people in at bzops.net. That token is opaque: only its\
+    \ issuer can\n# say whose it is, so the same question goes to bzops.net instead\
+    \ of PostgREST.\nBIZIOPS_MEMBERSHIP_URL = os.environ.get(\n    \"OPS_LENS_BIZIOPS_MEMBERSHIP_URL\"\
+    , \"https://bzops.net/identity/rpc/my_tenant_runtime_memberships\")\nAUTH_MODE\
+    \ = os.environ.get(\"OPS_LENS_AUTH\", \"required\" if CLIENT_ID else \"off\")\n\
+    # Data visibility is owned by the organization that operates this app: each\n\
+    # organization maps to \"*\" (everything) or a list of VictoriaMetrics series\n\
+    # selectors passed as extra_filters[]. Organizations not listed see nothing.\n\
+    ORG_SCOPES = json.loads(os.environ.get(\"OPS_LENS_ORG_SCOPES\", '{\"admin\": \"\
+    *\", \"re8ch\": \"*\"}'))\n_SESSIONS = {}\n_SESSION_TTL = 60\n_REQ = threading.local()\n\
+    \n\nclass AuthError(Exception):\n    pass\n\n\ndef _jwt_claims(token):\n    try:\n\
+    \        part = token.split(\".\")[1]\n        return json.loads(base64.urlsafe_b64decode(part\
     \ + \"=\" * (-len(part) % 4)))\n    except (IndexError, ValueError):\n       \
     \ return {}\n\n\nINVOCATION_ISSUER = \"https://tools.service.re8ch.com/invocation\"\
     \nSIREN_AUDIENCE = \"https://siren.service.re8ch.com\"\nSIREN_TOOL = \"tool://re8ch/siren-read\"\
@@ -2193,25 +2197,30 @@ data:
     email\",\"orgs\",\"filters\"}; filters None means unrestricted.\"\"\"\n    if\
     \ not token:\n        raise AuthError(\"login required\")\n    key = hashlib.sha256(token.encode()).hexdigest()\n\
     \    hit = _SESSIONS.get(key)\n    if hit and hit[0] > time.time():\n        return\
-    \ hit[1]\n    req = urllib.request.Request(MEMBERSHIP_URL, headers={\n       \
-    \ \"Authorization\": \"Bearer \" + token, \"Accept\": \"application/json\"})\n\
-    \    try:\n        with urllib.request.urlopen(req, timeout=5) as r:\n       \
-    \     rows = json.load(r)\n    except urllib.error.HTTPError as e:\n        raise\
-    \ AuthError(\"Re8ch session rejected (%s)\" % e.code)\n    except OSError as e:\n\
-    \        raise AuthError(\"identity service unreachable: %s\" % e)\n    orgs =\
-    \ sorted({m.get(\"tenant_ref\") for m in rows if m.get(\"tenant_ref\")})\n   \
-    \ filters, unrestricted = [], False\n    for org in orgs:\n        scope = ORG_SCOPES.get(org)\n\
-    \        if scope == \"*\":\n            unrestricted = True\n        elif isinstance(scope,\
-    \ list):\n            filters += [f for f in scope if isinstance(f, str) and f]\n\
-    \    if not unrestricted and not filters:\n        raise AuthError(\"none of your\
-    \ organizations (%s) has access to ops-lens data\" % \", \".join(orgs or [\"none\"\
-    ]))\n    claims = _jwt_claims(token)\n    ident = {\"sub\": claims.get(\"sub\"\
-    ), \"email\": claims.get(\"email\"), \"orgs\": orgs,\n             \"filters\"\
-    : None if unrestricted else sorted(set(filters))}\n    exp = min(time.time() +\
-    \ _SESSION_TTL, float(claims.get(\"exp\") or time.time() + _SESSION_TTL))\n  \
-    \  if len(_SESSIONS) > 2000:\n        _SESSIONS.clear()\n    _SESSIONS[key] =\
-    \ (exp, ident)\n    return ident\n\n\ndef _b64url(b):\n    return base64.urlsafe_b64encode(b).rstrip(b\"\
-    =\").decode()\n\n\nclass ToolError(Exception):\n    pass\n\n\n# -----------------------------------------------------------------\
+    \ hit[1]\n    headers = {\"Authorization\": \"Bearer \" + token, \"Accept\": \"\
+    application/json\", \"User-Agent\": \"ops-lens\"}\n    # A RE8CH token is a JWT.\
+    \ Each kind goes to its own service, never to the other.\n    if \".\" in token:\n\
+    \        req = urllib.request.Request(MEMBERSHIP_URL, headers=headers)\n    else:\n\
+    \        req = urllib.request.Request(BIZIOPS_MEMBERSHIP_URL, data=b\"{}\",\n\
+    \                                     headers={**headers, \"Content-Type\": \"\
+    application/json\"})\n    try:\n        with urllib.request.urlopen(req, timeout=5)\
+    \ as r:\n            rows = json.load(r)\n    except urllib.error.HTTPError as\
+    \ e:\n        raise AuthError(\"session rejected (%s)\" % e.code)\n    except\
+    \ OSError as e:\n        raise AuthError(\"identity service unreachable: %s\"\
+    \ % e)\n    orgs = sorted({m.get(\"tenant_ref\") for m in rows if m.get(\"tenant_ref\"\
+    )})\n    filters, unrestricted = [], False\n    for org in orgs:\n        scope\
+    \ = ORG_SCOPES.get(org)\n        if scope == \"*\":\n            unrestricted\
+    \ = True\n        elif isinstance(scope, list):\n            filters += [f for\
+    \ f in scope if isinstance(f, str) and f]\n    if not unrestricted and not filters:\n\
+    \        raise AuthError(\"none of your organizations (%s) has access to ops-lens\
+    \ data\" % \", \".join(orgs or [\"none\"]))\n    claims = _jwt_claims(token)\n\
+    \    ident = {\"sub\": claims.get(\"sub\"), \"email\": claims.get(\"email\"),\
+    \ \"orgs\": orgs,\n             \"filters\": None if unrestricted else sorted(set(filters))}\n\
+    \    exp = min(time.time() + _SESSION_TTL, float(claims.get(\"exp\") or time.time()\
+    \ + _SESSION_TTL))\n    if len(_SESSIONS) > 2000:\n        _SESSIONS.clear()\n\
+    \    _SESSIONS[key] = (exp, ident)\n    return ident\n\n\ndef _b64url(b):\n  \
+    \  return base64.urlsafe_b64encode(b).rstrip(b\"=\").decode()\n\n\nclass ToolError(Exception):\n\
+    \    pass\n\n\n# -----------------------------------------------------------------\
     \ time utils\ndef parse_duration(s):\n    if isinstance(s, (int, float)):\n  \
     \      return float(s)\n    s = str(s).strip()\n    units = {\"s\": 1, \"m\":\
     \ 60, \"h\": 3600, \"d\": 86400, \"w\": 604800}\n    if s and s[-1] in units:\n\
