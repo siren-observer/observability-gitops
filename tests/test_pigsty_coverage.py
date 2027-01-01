@@ -50,3 +50,13 @@ def test_replica_only_lag_and_current_exporter_metrics():
                for p in panels for t in p['targets'])
     assert len(lag_queries) == 1
     assert all('pg_lag and on (job, instance) pg_is_in_recovery == 1' in q for q in lag_queries)
+
+
+def test_backup_age_alert_uses_the_newest_backup_of_any_type():
+    groups = resource('VMRule', 're8ch-observability')['spec']['groups']
+    rules = {rule.get('alert'): rule for group in groups for rule in group['rules']}
+    stale = rules['Re8chPostgreSQLBackupStale']
+    metric = 'pgbackrest_backup_since_last_completion_seconds{job="pigsty-pg-re8ch-exporters"}'
+    assert stale['expr'] == f'min by (stanza) ({metric}) > {26 * 3600}'
+    assert stale['labels']['severity'] == 'critical'
+    assert rules['Re8chPostgreSQLBackupUnobserved']['expr'] == f'absent({metric})'

@@ -6404,6 +6404,38 @@ spec:
         severity: warning
         signal_domain: stateful
         tier: high
+    - alert: Re8chPostgreSQLBackupStale
+      annotations:
+        description: The newest backup of stanza {{ $labels.stanza }} finished {{ $value | humanizeDuration }} ago.
+        runbook_url: https://github.com/re8ch/service-backend/blob/main/clusters/re8ch/components/pigsty-external/PG-RE8CH-BACKUP.md
+        summary: PostgreSQL has had no successful backup for more than 26 hours
+      expr: >-
+        min by (stanza) (pgbackrest_backup_since_last_completion_seconds{job="pigsty-pg-re8ch-exporters"}) > 93600
+      for: 30m
+      labels:
+        alert_layer: prometheus
+        owner: platform-data
+        policy_id: platform-default
+        service: pigsty-postgresql
+        severity: critical
+        signal_domain: stateful
+        tier: critical
+    - alert: Re8chPostgreSQLBackupUnobserved
+      annotations:
+        description: pgBackRest reports no backup age, so a missing backup would go unnoticed.
+        runbook_url: https://github.com/re8ch/service-backend/blob/main/clusters/re8ch/components/pigsty-external/PG-RE8CH-BACKUP.md
+        summary: PostgreSQL backup metrics are missing
+      expr: >-
+        absent(pgbackrest_backup_since_last_completion_seconds{job="pigsty-pg-re8ch-exporters"})
+      for: 30m
+      labels:
+        alert_layer: prometheus
+        owner: platform-data
+        policy_id: platform-default
+        service: pigsty-postgresql
+        severity: warning
+        signal_domain: stateful
+        tier: high
     - alert: Re8chPostgreSQLReplicationLag
       annotations:
         description: Instance {{ $labels.instance }} replication lag is {{ $value }} seconds.
