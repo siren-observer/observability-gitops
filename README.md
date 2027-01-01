@@ -86,3 +86,8 @@ Current contracts:
 - [Cross-organization context](docs/CROSS-ORGANIZATION-CONTEXT.md)
 - [Dynamic tools](docs/RE8CH-TOOLS.md)
 - [Long-term product build and external integration acceptance criteria](docs/hybrid-acceptance.zh.md) (Simplified Chinese)
+
+## License
+
+[Apache-2.0](LICENSE). Third-party files and brand assets are listed in [NOTICE](NOTICE).
+To run the data service on your own metrics, see [self-hosted](operations/self-hosted/README.md).

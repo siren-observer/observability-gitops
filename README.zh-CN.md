@@ -52,3 +52,8 @@ SSA 结果证明的是交付已执行，而不是服务健康。另有一个只�
 - [跨组织上下文](docs/CROSS-ORGANIZATION-CONTEXT.md)
 - [动态工具](docs/RE8CH-TOOLS.md)
 - [长期产品建设与外部接入验收指标](docs/hybrid-acceptance.zh.md)
+
+## 许可证
+
+[Apache-2.0](LICENSE)。第三方文件和品牌素材见 [NOTICE](NOTICE)。
+想用自己的指标运行数据端，见 [self-hosted](operations/self-hosted/README.md)。

@@ -1,0 +1,17 @@
+Siren observability
+Copyright 2026-2027 The Siren authors
+
+Licensed under the Apache License, Version 2.0, except as listed here.
+
+Third-party files in this repository
+- upstream/pigsty/, and the release files generated from it: Pigsty, Apache-2.0 (upstream/pigsty/LICENSE)
+- clusters/re8ch/ops-lens/lightweight-charts.standalone.production.js, and its copy under releases/:
+  Copyright TradingView, Inc. https://www.tradingview.com/, Apache-2.0
+  (clusters/re8ch/ops-lens/LICENSE.lightweight-charts)
+- Container images, charts and packages that this repository only refers to keep their own licenses.
+
+Not covered by the Apache License
+- The Siren, RE8CH and BiziOps names, logos and product artwork, including
+  plugins/siren-observer/.claude-plugin/icon.png. You may keep them in an unmodified copy. They do
+  not license the names for your own product (section 6 of the License).
+- Customer names and marks. They belong to those customers.
