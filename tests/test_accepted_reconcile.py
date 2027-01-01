@@ -74,7 +74,8 @@ def test_matrix_and_workflow_have_no_publishing_inputs(monkeypatch):
     fenced = {prefix + suffix for suffix in ('', '-tenant-infrastructure', '-agent-town-supervisor', '-postgresql-provider')}
     inventory = {p.stem for p in (ROOT/'contracts').glob('observability-*.yaml')}
     assert fenced <= inventory
-    assert len(matrix) == 19
+    assert 'observability-domain-flux-system' not in inventory
+    assert len(matrix) == 18
     assert {row['release-id'] for row in matrix} == inventory - fenced
     assert all(p['audience']==REPLAY_AUDIENCE for p in matrix)
     text=(ROOT/'.github/workflows/observability-metering-reconcile.yml').read_text()
