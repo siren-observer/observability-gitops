@@ -13,16 +13,16 @@ env:
   OWNER_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
   PYTHONPATH: ${{ github.workspace }}/.owner-control
 jobs:
-  coordinator:
+  # Agents act on the text of an Issue, so only people who can push here may start them.
+  # Asks for the real permission: the event calls members with hidden membership outsiders.
+  # An outsider's Issue gets a label the coordinator skips. To take one on, open an Issue of your own.
+  author:
     if: >-
       github.repository == 'siren-observer/observability-gitops' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.ref_protected &&
       (github.event_name == 'workflow_dispatch' ||
        github.event_name == 'push' ||
-       (github.event_name == 'issues' && (contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) ||
-         github.event.issue.user.type == 'Bot')) ||
+       github.event_name == 'issues' ||
        (github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
-        (contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) ||
-        github.event.issue.user.type == 'Bot') &&
         ((github.event.comment.user.id == 368899384 && github.actor == 'zenith-of-8i[bot]') ||
          (github.event.comment.user.id == 368899288 && github.actor == 'aurora-of-8i[bot]') ||
          (github.event.comment.user.id == 368899328 && github.actor == 'magnetar-of-8i[bot]') ||
@@ -39,6 +39,45 @@ jobs:
          contains(github.event.comment.body, '<!-- 8i-interest-v1:') ||
          contains(github.event.comment.body, '<!-- 8i-solution-v1:') ||
          contains(github.event.comment.body, '<!-- 8i-review-v1:'))))
+    permissions:
+      issues: write
+    outputs:
+      trusted: ${{ steps.check.outputs.trusted }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          AUTHOR: ${{ github.event.issue.user.login }}
+          KIND: ${{ github.event.issue.user.type }}
+        run: |
+          trusted=true
+          if [ -n "$ISSUE" ] && [ "$KIND" != Bot ]; then
+            role=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$AUTHOR/permission" --jq .permission || echo none)
+            case "$role" in
+              admin|write) ;;
+              *) trusted=false
+                 gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$ISSUE/labels" -f 'labels[]=do not automate' --silent ;;
+            esac
+          fi
+          echo "trusted=$trusted" >> "$GITHUB_OUTPUT"
+      - name: Preserve workflow failure evidence
+        if: failure()
+        run: 'python -c ''import datetime as dt,json,os; print(json.dumps({"apiVersion":"delivery.re8ch.com/workflow-failure/v1alpha1","outcome":"failed","finishedAt":dt.datetime.now(dt.timezone.utc).isoformat(),"runId":os.environ.get("GITHUB_RUN_ID"),"job":os.environ.get("GITHUB_JOB"),"health":{"status":"unknown","reason":"workflow step failed; inspect this run before trusting older accepted state"}}))'' > "$RUNNER_TEMP/workflow-failure.json"
+
+          '
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: failure()
+        with:
+          name: workflow-failure-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/workflow-failure.json
+          retention-days: 30
+          if-no-files-found: error
+  coordinator:
+    needs: author
+    if: needs.author.outputs.trusted == 'true'
     env:
       OWNER_PEER: '1'
       OWNER_CENTRAL: '1'
