@@ -189,8 +189,10 @@ def handler(config, verifier, lens):
         def send(self, status, body=None, headers=()):
             data = b"" if body is None else json.dumps(body, ensure_ascii=False).encode()
             self.send_response(status)
-            site = self.headers.get("Origin")
-            if site in config.sites:
+            origin = self.headers.get("Origin")
+            # Answer with the configured name, never with what the caller sent.
+            site = next((s for s in config.sites if s == origin), None)
+            if site:
                 self.send_header("Access-Control-Allow-Origin", site)
                 self.send_header("Access-Control-Expose-Headers", "X-Siren-Mode")
             for k, v in (("Vary", "Origin"), ("Content-Type", "application/json"), ("Content-Length", str(len(data))),
