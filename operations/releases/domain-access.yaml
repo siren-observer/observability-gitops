@@ -2,56 +2,6 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: ssa-state-observability-domain-flux-system
-  namespace: flux-system
-  labels:
-    delivery.re8ch.com/state: accepted
-    delivery.re8ch.com/authority-domain: observability-metering
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: observability-domain-flux-system
-  namespace: flux-system
-rules:
-- apiGroups:
-  - ''
-  resources:
-  - configmaps
-  resourceNames:
-  - ssa-state-observability-domain-flux-system
-  verbs:
-  - get
-  - patch
-  - update
-- apiGroups:
-  - ''
-  resources:
-  - serviceaccounts
-  resourceNames:
-  - retire-legacy-qianwen-grafana
-  verbs:
-  - get
-  - patch
-  - update
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: observability-domain-flux-system
-  namespace: flux-system
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: observability-domain-flux-system
-subjects:
-- apiGroup: rbac.authorization.k8s.io
-  kind: Group
-  name: re8ch:release-executor:observability-metering
----
-apiVersion: v1
-kind: ConfigMap
-metadata:
   name: ssa-state-observability-domain-globalping-system
   namespace: globalping-system
   labels:

@@ -1,13 +1,7 @@
 {
   "domain": "observability-metering",
-  "sourceObjects": 126,
+  "sourceObjects": 122,
   "releases": [
-    {
-      "name": "observability-domain-flux-system",
-      "namespace": "flux-system",
-      "objects": 1,
-      "contract": "contracts/observability-domain-flux-system.yaml"
-    },
     {
       "name": "observability-domain-globalping-system",
       "namespace": "globalping-system",
@@ -69,7 +63,7 @@
       "contract": "contracts/observability-domain-tenant-infrastructure.yaml"
     }
   ],
-  "publishableObjects": 102,
+  "publishableObjects": 101,
   "deferred": [
     {
       "identity": "apps/DaemonSet/observability-system/re8ch-node-storage-exporter",
@@ -86,10 +80,6 @@
     {
       "identity": "apps/Deployment/kube-system/kube-state-metrics",
       "reason": "image-digest-required"
-    },
-    {
-      "identity": "batch/Job/flux-system/retire-legacy-qianwen-grafana-v2",
-      "reason": "one-shot-job-platform-owned"
     },
     {
       "identity": "batch/Job/incidentrelay/incidentrelay-bootstrap-admin-v3",
@@ -124,10 +114,6 @@
       "reason": "platform-owned-rbac"
     },
     {
-      "identity": "rbac.authorization.k8s.io/Role/qianwen-ops/retire-legacy-qianwen-grafana",
-      "reason": "platform-owned-rbac"
-    },
-    {
       "identity": "rbac.authorization.k8s.io/Role/re8ch-default/job-evidence-observer",
       "reason": "platform-owned-rbac"
     },
@@ -137,10 +123,6 @@
     },
     {
       "identity": "rbac.authorization.k8s.io/RoleBinding/credential-broker/harbor-supply-chain-credentials",
-      "reason": "platform-owned-rbac"
-    },
-    {
-      "identity": "rbac.authorization.k8s.io/RoleBinding/qianwen-ops/retire-legacy-qianwen-grafana",
       "reason": "platform-owned-rbac"
     },
     {
