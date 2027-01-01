@@ -18,8 +18,11 @@ jobs:
       github.repository == 'siren-observer/observability-gitops' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.ref_protected &&
       (github.event_name == 'workflow_dispatch' ||
        github.event_name == 'push' ||
-       github.event_name == 'issues' ||
+       (github.event_name == 'issues' && (contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) ||
+         github.event.issue.user.type == 'Bot')) ||
        (github.event_name == 'issue_comment' && !github.event.issue.pull_request &&
+        (contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) ||
+        github.event.issue.user.type == 'Bot') &&
         ((github.event.comment.user.id == 368899384 && github.actor == 'zenith-of-8i[bot]') ||
          (github.event.comment.user.id == 368899288 && github.actor == 'aurora-of-8i[bot]') ||
          (github.event.comment.user.id == 368899328 && github.actor == 'magnetar-of-8i[bot]') ||
