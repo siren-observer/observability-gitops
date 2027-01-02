@@ -18,6 +18,7 @@ configMapGenerator:
       - ops-lens/siren-verify.js
       - ops-lens/lightweight-charts.standalone.production.js
       - ops-lens/LICENSE.lightweight-charts
+      - ops-lens/flow-rules.yaml
 patches:
   # These two-replica services require separate hosts. B1 is the second
   # serving node and carries the explicit storage-coordinator taint; A1 is
