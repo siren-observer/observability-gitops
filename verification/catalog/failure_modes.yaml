@@ -1329,6 +1329,20 @@ modes:
         series: 'kube_pod_status_phase{job="re8ch-kube-state-metrics",namespace="observability-system",pod="ksm-0",exported_namespace="batch",exported_pod="p{i}",phase="Failed"}'
         values: '0x5 1x85'
 
+  - id: postgres-backup-stale
+    title: PostgreSQL 每日全量备份停跑（定时任务静默失败，WAL 归档仍正常）
+    layer: stateful
+    real_incident: '2026-10-13 至 2027-01-02 无全量备份，指标显示 81 天但没有规则读取'
+    signals: [pgbackrest_backup_since_last_completion_seconds]
+    expect_alert: Re8chPostgreSQLBackupStale
+    deadline: 40m
+    status: covered
+    test:
+      onset: 5m
+      series:
+        - series: 'pgbackrest_backup_since_last_completion_seconds{job="pigsty-pg-re8ch-exporters",instance="pg",stanza="pg-re8ch",backup_type="full"}'
+          values: '129300+60x90'
+
   - id: node-cpu-saturated
     title: 节点整机 CPU 长期接近饱和（容器口径看不到 k3s 等宿主进程）
     layer: workload-infra
