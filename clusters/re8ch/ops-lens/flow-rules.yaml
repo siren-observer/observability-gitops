@@ -1,0 +1,34 @@
+# Metrics from the eBPF packet events that advanced-fabric-live-events (Cilium
+# monitor) writes to VictoriaLogs. Evaluated by the flow-recorder sidecar.
+# Only connections that a pod opens are counted: SYN without ACK, seen where the
+# packet leaves the pod. dst is still the Service address at that point.
+# Events the monitor loses are missing here, so read the values as lower bounds;
+# see pillars_network_events_total{kind="loss"}.
+groups:
+  - name: re8ch.pod.flows
+    type: vlogs
+    interval: 1m
+    eval_delay: 30s
+    rules:
+      # Kept to the busiest 2000 flows so that a port scan can't flood the store.
+      - record: re8ch_pod_flow_new_connections
+        expr: >-
+          {k8s.cluster.name="re8ch"} "pillars.kind":=packet "pillars.observationPoint":="from-endpoint"
+          "SYN\":true" "ACK\":false"
+          | unpack_json from _msg fields (node, src, dst, dstPort)
+          | filter dst:ipv4_range(10.0.0.0/8)
+          | rename dstPort as dst_port
+          | stats by (node, src, dst, dst_port) count() as connections
+          | sort by (connections) desc | limit 2000
+      # One series per pod, including targets outside the cluster.
+      - record: re8ch_pod_outbound
+        expr: >-
+          {k8s.cluster.name="re8ch"} "pillars.kind":=packet "pillars.observationPoint":="from-endpoint"
+          "SYN\":true" "ACK\":false"
+          | unpack_json from _msg fields (node, src, dst, dstPort)
+          | stats by (node, src) count() as connections, count_uniq(dst) as hosts, count_uniq(dst, dstPort) as targets
+      - record: re8ch_network_dropped_packets
+        expr: >-
+          {k8s.cluster.name="re8ch"} "pillars.notification":=drop
+          | unpack_json from _msg fields (node, reason)
+          | stats by (node, reason) count() as packets
