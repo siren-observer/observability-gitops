@@ -6778,6 +6778,9 @@ spec:
         / clamp_min(sum by (node) (kube_node_status_allocatable{resource="cpu",unit="core"}),
         0.001), "instance", "$1", "node", "(.*)")
       record: instance:node_cpu:ratio
+    - expr: label_replace(sum by (node) (rate(container_cpu_usage_seconds_total{job="observability-system/kubelet-cadvisor",id="/"}[5m]))
+        / max by (node) (machine_cpu_cores), "instance", "$1", "node", "(.*)")
+      record: siren:node:cpu_busy:ratio
     - expr: label_replace(sum by (node) (container_memory_working_set_bytes{container!="",image!=""})
         / clamp_min(sum by (node) (kube_node_status_allocatable{resource="memory",unit="byte"}),
         1), "instance", "$1", "node", "(.*)")
@@ -8273,6 +8276,23 @@ spec:
         owner: platform-infra
         policy_id: platform-default
         service: kube-state-metrics
+        severity: warning
+        signal_domain: workload-infra
+        tier: high
+    - alert: SirenNodeCpuSaturated
+      annotations:
+        description: Counts every process on the node, including k3s. Compare re8ch:node:pod:cpu_cores:rate5m
+          with siren:node:cpu_busy:ratio to split container and host load.
+        summary: Node {{ $labels.node }} has used {{ $value | humanizePercentage }}
+          of its CPU over six hours
+      expr: sum by (node) (rate(container_cpu_usage_seconds_total{job="observability-system/kubelet-cadvisor",id="/"}[6h]))
+        / max by (node) (machine_cpu_cores) > 0.8
+      for: 30m
+      labels:
+        alert_layer: prometheus
+        owner: platform-infra
+        policy_id: platform-default
+        service: node-cpu
         severity: warning
         signal_domain: workload-infra
         tier: high

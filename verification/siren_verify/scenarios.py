@@ -146,6 +146,18 @@ def scenarios() -> list[Scenario]:
             expr={"expr": "instance:node_cpu:ratio",
                   "exp": [{"labels": '{__name__="instance:node_cpu:ratio",node="n1",instance="n1"}', "value": 0.5}]},
         ),
+        Scenario(
+            "node-cpu-busy-counts-host-processes",
+            "7 cores used on an 8-core node, 3 of them in containers, gives siren:node:cpu_busy:ratio = 0.875.",
+            [{"series": 'container_cpu_usage_seconds_total{job="observability-system/kubelet-cadvisor",node="n1",id="/"}',
+              "values": "0+210x40"},
+             {"series": 'container_cpu_usage_seconds_total{job="observability-system/kubelet-cadvisor",node="n1",id="/x",container="c",image="i",pod="p"}',
+              "values": "0+90x40"},
+             {"series": 'machine_cpu_cores{node="n1"}', "values": "8x40"}],
+            "15m",
+            expr={"expr": "siren:node:cpu_busy:ratio",
+                  "exp": [{"labels": '{__name__="siren:node:cpu_busy:ratio",node="n1",instance="n1"}', "value": 0.875}]},
+        ),
     ]
 
 
