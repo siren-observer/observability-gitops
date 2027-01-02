@@ -1329,6 +1329,22 @@ modes:
         series: 'kube_pod_status_phase{job="re8ch-kube-state-metrics",namespace="observability-system",pod="ksm-0",exported_namespace="batch",exported_pod="p{i}",phase="Failed"}'
         values: '0x5 1x85'
 
+  - id: node-cpu-saturated
+    title: 节点整机 CPU 长期接近饱和（容器口径看不到 k3s 等宿主进程）
+    layer: workload-infra
+    real_incident: '2027-01-02 a1-wsl-zt 整机 87%，容器口径只显示 47%'
+    signals: [container_cpu_usage_seconds_total, machine_cpu_cores]
+    expect_alert: SirenNodeCpuSaturated
+    deadline: 60m
+    status: covered
+    test:
+      onset: 5m
+      series:
+        - series: 'container_cpu_usage_seconds_total{job="observability-system/kubelet-cadvisor",node="n1",id="/"}'
+          values: '0x5 0+420x85'
+        - series: 'machine_cpu_cores{job="observability-system/kubelet-cadvisor",node="n1"}'
+          values: '8x90'
+
   - id: alerting-pipeline-dead
     title: 告警链路整体失效（vmalert/Alertmanager 全挂或投递全失败）
     layer: meta
