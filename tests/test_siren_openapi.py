@@ -118,7 +118,7 @@ def test_offline_verifier_uses_matching_python_base_and_readonly_mount():
     import yaml
     root = Path(__file__).resolve().parents[1]
     spec = next(yaml.safe_load_all((root / "clusters/re8ch/ops-lens.yaml").read_text()))["spec"]["template"]["spec"]
-    runtime, = spec["containers"]
+    runtime, = [c for c in spec["containers"] if c["name"] == "ops-lens"]
     init, = spec["initContainers"]
     assert (root / "operations/ops-lens/Dockerfile").read_text().splitlines()[0] == "FROM " + runtime["image"]
     assert init["image"].startswith("ghcr.io/siren-observer/ops-lens-runtime@sha256:")

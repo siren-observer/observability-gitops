@@ -37,7 +37,7 @@ on:
         type: boolean
         default: false
       gateway_only:
-        description: Apply only the signed cilium-envoy-gateway VMPodScrape without accepting the domain
+        description: Apply only the signed gateway, application and VictoriaMetrics scrapes without accepting the domain
         type: boolean
         default: false
       routing_only:
@@ -341,7 +341,7 @@ jobs:
           import sys,yaml
           for value in yaml.safe_load(open(sys.argv[1]))["spec"]["authorization"].get("forceConflictObjects", []):
               routing = value in ("core/ConfigMap/observability-system/re8ch-notification-receiver-catalog", "operator.victoriametrics.com/VMAlertmanager/observability-system/re8ch-alertmanager")
-              gateway = value.endswith("/cilium-envoy-gateway")
+              gateway = value.endswith(("/cilium-envoy-gateway", "/application-standard", "/victoria-logs"))
               if routing == ('${{ inputs.routing_only }}' == 'true') and gateway == ('${{ inputs.gateway_only }}' == 'true'):
                   print(value)
           PY

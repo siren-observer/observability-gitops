@@ -1359,6 +1359,22 @@ modes:
         - series: 'machine_cpu_cores{job="observability-system/kubelet-cadvisor",node="n1"}'
           values: '8x90'
 
+  - id: gateway-backend-failing
+    title: 网关后的应用大面积 5xx（应用自身不暴露指标，含 Catalog 应用）
+    layer: application
+    real_incident: '2027-01-02 cloudbeaver 缩容到 0 后仍有路由，持续返回 5xx 而无告警'
+    signals: [envoy_cluster_upstream_rq_xx]
+    expect_alert: SirenGatewayBackendFailing
+    deadline: 60m
+    status: covered
+    test:
+      onset: 5m
+      series:
+        - series: 'envoy_cluster_upstream_rq_xx{backend_namespace="tenant-a",backend_service="web",envoy_response_code_class="2"}'
+          values: '0+2x5 10x85'
+        - series: 'envoy_cluster_upstream_rq_xx{backend_namespace="tenant-a",backend_service="web",envoy_response_code_class="5"}'
+          values: '0x5 0+2x85'
+
   - id: probe-rate-high
     title: 健康探测过密（某个探测器用默认 3 秒间隔）
     layer: workload-infra

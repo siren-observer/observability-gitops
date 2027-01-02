@@ -103,8 +103,10 @@ def compile_outputs():
                 'operator.victoriametrics.com/VMAlertmanager/observability-system/re8ch-alertmanager',
                 'operator.victoriametrics.com/VMPodScrape/observability-system/cilium-agent',
                 'operator.victoriametrics.com/VMPodScrape/observability-system/cilium-envoy-gateway',
+                'operator.victoriametrics.com/VMServiceScrape/observability-system/application-standard',
                 'operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-exporter',
                 'operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-kube-state-metrics',
+                'operator.victoriametrics.com/VMServiceScrape/observability-system/victoria-logs',
             }
             auth = contract['spec']['authorization']
             auth['forceConflictObjects'] = sorted(handoff.intersection(auth['forceConflictObjects']))

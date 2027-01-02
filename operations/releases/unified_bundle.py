@@ -140,6 +140,8 @@ COLLECTION_INVENTORY = (
 )
 GATEWAY_INVENTORY = (
     "operator.victoriametrics.com/VMPodScrape/observability-system/cilium-envoy-gateway",
+    "operator.victoriametrics.com/VMServiceScrape/observability-system/application-standard",
+    "operator.victoriametrics.com/VMServiceScrape/observability-system/victoria-logs",
 )
 GRAFANA_INVENTORY = (
     "core/ConfigMap/observability-system/re8ch-observability-dashboards",

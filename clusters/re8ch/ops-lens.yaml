@@ -150,6 +150,35 @@ spec:
           readOnly: true
         - mountPath: /tmp
           name: tmp
+      # Turns eBPF packet events in VictoriaLogs into flow metrics. It lives here
+      # because the release may only update objects that already exist.
+      - name: flow-recorder
+        image: victoriametrics/vmalert:v1.148.0@sha256:268ab5df69360a236e1382db0dbde44d5c32362b85501f761d61fc25c76f05ce
+        args:
+        - -rule=/rules/flow-rules.yaml
+        - -datasource.url=http://vlsingle-re8ch-logs.observability-system.svc:9428
+        - -remoteWrite.url=http://vmagent-re8ch.observability-system.svc:8429
+        - -notifier.blackhole
+        - -httpListenAddr=:8880
+        ports:
+        - containerPort: 8880
+          name: recorder
+        resources:
+          requests: {cpu: 10m, memory: 32Mi}
+          limits: {cpu: 200m, memory: 128Mi}
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop: [ALL]
+          readOnlyRootFilesystem: true
+          runAsNonRoot: true
+          runAsUser: 65532
+          seccompProfile:
+            type: RuntimeDefault
+        volumeMounts:
+        - mountPath: /rules
+          name: code
+          readOnly: true
       nodeSelector:
         kubernetes.io/hostname: r640
       volumes:
