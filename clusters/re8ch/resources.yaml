@@ -4864,12 +4864,27 @@ spec:
   - interval: 30s
     metricRelabelConfigs:
     - action: keep
-      regex: envoy_(http_downstream_(cx_(rx|tx)_bytes_total|rq_(total|completed|[1-5]xx))|tcp_.+_downstream_cx_(rx|tx)_bytes_total|listener_downstream_cx_(rx_bytes_total|total|active)|server_(live|uptime))
+      regex: envoy_(cluster_upstream_(rq_(xx|timeout|time_(bucket|sum|count))|cx_connect_fail)|http_downstream_(cx_(rx|tx)_bytes_total|rq_(total|completed|xx))|tcp_.+_downstream_cx_(rx|tx)_bytes_total|listener_downstream_cx_(rx_bytes_total|total|active)|server_(live|uptime))
       sourceLabels:
       - __name__
+    - regex: kube-system/cilium-gateway-([^/]+)/([^_/]+)_([^_/]+)_([0-9]+)
+      replacement: ${1}
+      sourceLabels:
+      - envoy_cluster_name
+      targetLabel: gateway
+    - regex: kube-system/cilium-gateway-([^/]+)/([^_/]+)_([^_/]+)_([0-9]+)
+      replacement: ${2}
+      sourceLabels:
+      - envoy_cluster_name
+      targetLabel: backend_namespace
+    - regex: kube-system/cilium-gateway-([^/]+)/([^_/]+)_([^_/]+)_([0-9]+)
+      replacement: ${3}
+      sourceLabels:
+      - envoy_cluster_name
+      targetLabel: backend_service
     params:
       filter:
-      - '^(server[.](uptime|live)|(http|tcp)[.].*[.]downstream_cx_(rx|tx)_bytes_total|http[.].*[.]downstream_rq_(total|completed|[1-5]xx)|listener[.][0-9a-fA-F.:_\[\]-]+[.]downstream_cx_(rx_bytes_total|total|active))$'
+      - '^(server[.](uptime|live)|cluster[.][^.]*cilium-gateway[^.]*[.]upstream_(rq_([1-5]xx|time|timeout)|cx_connect_fail)|(http|tcp)[.].*[.]downstream_cx_(rx|tx)_bytes_total|http[.].*[.]downstream_rq_(total|completed|[1-5]xx)|listener[.][0-9a-fA-F.:_\[\]-]+[.]downstream_cx_(rx_bytes_total|total|active))$'
     path: /metrics
     port: health
     relabelConfigs:

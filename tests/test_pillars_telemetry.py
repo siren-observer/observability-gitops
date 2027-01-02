@@ -35,13 +35,20 @@ def test_discover_embedded_envoy_once_per_agent():
     assert labels["node"]["sourceLabels"] == ["__meta_kubernetes_pod_node_name"]
     assert labels["service"]["replacement"] == "cilium-envoy-gateway"
     assert labels["signal_domain"]["replacement"] == "network"
-    keep, = endpoint["metricRelabelConfigs"]
+    keep, *backend = endpoint["metricRelabelConfigs"]
     assert keep["action"] == "keep" and keep["sourceLabels"] == ["__name__"]
     for metric in ("http_downstream_cx_rx_bytes_total", "tcp_proxy_downstream_cx_rx_bytes_total",
                    "listener_downstream_cx_rx_bytes_total", "http_downstream_rq_total",
                    "server_uptime"):
         assert re.fullmatch(keep["regex"], "envoy_" + metric)
-    assert not re.fullmatch(keep["regex"], "envoy_cluster_upstream_rq_time_bucket")
+    for metric in ("cluster_upstream_rq_xx", "cluster_upstream_rq_time_bucket", "http_downstream_rq_xx"):
+        assert re.fullmatch(keep["regex"], "envoy_" + metric)
+    for metric in ("cluster_internal_upstream_rq_xx", "cluster_upstream_cx_length_ms_bucket"):
+        assert not re.fullmatch(keep["regex"], "envoy_" + metric)
+    cluster = "kube-system/cilium-gateway-re8ch-gateway-canary/advfab-system_advfab-public-api_80"
+    found = {r["targetLabel"]: re.fullmatch(r["regex"], cluster)[int(r["replacement"][2])] for r in backend}
+    assert found == {"gateway": "re8ch-gateway-canary", "backend_namespace": "advfab-system",
+                     "backend_service": "advfab-public-api"}
 
 
 def test_envoy_filters_raw_stats_before_transfer():
@@ -53,9 +60,12 @@ def test_envoy_filters_raw_stats_before_transfer():
                  "http.ingress.downstream_cx_rx_bytes_total",
                  "tcp.example.org.downstream_cx_tx_bytes_total",
                  "listener.192.0.2.1_443.downstream_cx_total",
-                 "listener.[::1]_443.downstream_cx_active"):
+                 "listener.[::1]_443.downstream_cx_active",
+                 "cluster.kube-system/cilium-gateway-g/ns_svc_80.upstream_rq_5xx",
+                 "cluster.kube-system/cilium-gateway-g/ns_svc_80.upstream_rq_time"):
         assert re.search(pattern, name)
     for name in ("cluster.backend.upstream_rq_time",
+                 "cluster.kube-system/cilium-gateway-g/ns_svc_80.internal.upstream_rq_5xx",
                  "listener.192.0.2.1_443.worker_1.downstream_cx_total",
                  "http.ingress.downstream_rq_time", "server.memory_allocated"):
         assert not re.search(pattern, name)

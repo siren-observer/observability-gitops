@@ -85,6 +85,7 @@ def test_telemetry_takeover_excludes_all_unrelated_objects():
         'operator.victoriametrics.com/VMAlert/observability-system/re8ch',
         'operator.victoriametrics.com/VMAlertmanager/observability-system/re8ch-alertmanager',
         'operator.victoriametrics.com/VMPodScrape/observability-system/cilium-agent',
+        'operator.victoriametrics.com/VMPodScrape/observability-system/cilium-envoy-gateway',
         'operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-exporter',
         'operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-kube-state-metrics',
     ]
@@ -100,11 +101,12 @@ def test_recording_stage_excludes_other_resources():
 def test_partial_stages_preserve_full_inventory():
     import subprocess
     import yaml
-    from unified_bundle import compile_bundle, COLLECTION_INVENTORY, GRAFANA_INVENTORY, SIREN_RELEASE, SIREN_INVENTORY
+    from unified_bundle import compile_bundle, COLLECTION_INVENTORY, GATEWAY_INVENTORY, GRAFANA_INVENTORY, SIREN_RELEASE, SIREN_INVENTORY
     contract = yaml.safe_load((ROOT / 'contracts' / (SIREN_RELEASE + '.yaml')).read_text())
     rendered = subprocess.check_output(['kubectl', 'kustomize', str(ROOT / 'releases' / SIREN_RELEASE)])
     _, manifest = compile_bundle(contract, rendered)
-    assert manifest['stages'][-3:] == [
+    assert manifest['stages'][-4:] == [
+        {'name': 'gateway', 'inventory': list(GATEWAY_INVENTORY)},
         {'name': 'collection', 'inventory': list(COLLECTION_INVENTORY)},
         {'name': 'grafana', 'inventory': list(GRAFANA_INVENTORY)},
         {'name': 'siren', 'inventory': list(SIREN_INVENTORY)},

@@ -138,6 +138,9 @@ COLLECTION_INVENTORY = (
     "operator.victoriametrics.com/VMAlert/observability-system/re8ch",
     "operator.victoriametrics.com/VMPodScrape/observability-system/cilium-agent",
 )
+GATEWAY_INVENTORY = (
+    "operator.victoriametrics.com/VMPodScrape/observability-system/cilium-envoy-gateway",
+)
 GRAFANA_INVENTORY = (
     "core/ConfigMap/observability-system/re8ch-observability-dashboards",
     "core/ConfigMap/observability-system/re8ch-observability-grafana-alerts",
@@ -146,7 +149,7 @@ ROUTING_INVENTORY = (
     "core/ConfigMap/observability-system/re8ch-notification-receiver-catalog",
     "operator.victoriametrics.com/VMAlertmanager/observability-system/re8ch-alertmanager",
 )
-PARTIAL_INVENTORIES = {"routing": ROUTING_INVENTORY, "collection": COLLECTION_INVENTORY, "grafana": GRAFANA_INVENTORY, "siren": SIREN_INVENTORY}
+PARTIAL_INVENTORIES = {"routing": ROUTING_INVENTORY, "gateway": GATEWAY_INVENTORY, "collection": COLLECTION_INVENTORY, "grafana": GRAFANA_INVENTORY, "siren": SIREN_INVENTORY}
 
 
 def compile_bundle(contract: dict, rendered: bytes) -> tuple[bytes, dict]:
