@@ -1341,7 +1341,7 @@ modes:
       onset: 5m
       series:
         - series: 'container_cpu_usage_seconds_total{job="observability-system/kubelet-cadvisor",node="n1",id="/"}'
-          values: '0x5 0+420x85'
+          values: '0x5 0+480x85'
         - series: 'machine_cpu_cores{job="observability-system/kubelet-cadvisor",node="n1"}'
           values: '8x90'
 
