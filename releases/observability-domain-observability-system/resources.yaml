@@ -6943,6 +6943,34 @@ spec:
     - expr: histogram_quantile(0.95, sum by (cluster, namespace, service, app, owner,
         tier, le) (rate(re8ch_http_server_request_duration_seconds_bucket[5m])))
       record: re8ch:service:http_latency:p95_5m
+    - expr: "sum by (cluster, namespace, service, status_class) (label_replace(label_replace(label_replace(sum\
+        \ by (cluster, backend_namespace, backend_service, envoy_response_code_class)\
+        \ (rate(envoy_cluster_upstream_rq_xx{backend_service!=\"\"}[5m])),\n     \
+        \     \"namespace\", \"$1\", \"backend_namespace\", \"(.+)\"), \"service\"\
+        , \"$1\", \"backend_service\", \"(.+)\"),\n  \"status_class\", \"${1}xx\"\
+        , \"envoy_response_code_class\", \"(.+)\"))\nunless on (cluster, namespace,\
+        \ service) re8ch_toolchain_http_requests_total"
+      labels:
+        component: gateway
+      record: re8ch:service:http_requests:rate5m
+    - expr: "sum by (cluster, namespace, service) (label_replace(label_replace(sum\
+        \ by (cluster, backend_namespace, backend_service) (rate(envoy_cluster_upstream_rq_xx{backend_service!=\"\
+        \",envoy_response_code_class=\"5\"}[5m])) / sum by (cluster, backend_namespace,\
+        \ backend_service) (rate(envoy_cluster_upstream_rq_xx{backend_service!=\"\"\
+        }[5m])),\n          \"namespace\", \"$1\", \"backend_namespace\", \"(.+)\"\
+        ), \"service\", \"$1\", \"backend_service\", \"(.+)\"))\nunless on (cluster,\
+        \ namespace, service) re8ch_toolchain_http_requests_total"
+      labels:
+        component: gateway
+      record: re8ch:service:http_errors:ratio5m
+    - expr: "sum by (cluster, namespace, service) (label_replace(label_replace(histogram_quantile(0.95,\
+        \ sum by (cluster, backend_namespace, backend_service, le) (rate(envoy_cluster_upstream_rq_time_bucket{backend_service!=\"\
+        \"}[5m]))),\n          \"namespace\", \"$1\", \"backend_namespace\", \"(.+)\"\
+        ), \"service\", \"$1\", \"backend_service\", \"(.+)\")) / 1000\nunless on\
+        \ (cluster, namespace, service) re8ch_http_server_request_duration_seconds_bucket"
+      labels:
+        component: gateway
+      record: re8ch:service:http_latency:p95_5m
     - expr: max by (cluster, namespace, service, app, owner, tier, resource) (max_over_time(re8ch_service_saturation_ratio[5m]))
       record: re8ch:service:saturation:max5m
     - expr: histogram_quantile(0.95, sum by (service_name, service_namespace, span_name,
@@ -8439,6 +8467,29 @@ spec:
         severity: warning
         signal_domain: workload-infra
         tier: high
+    - alert: SirenGatewayBackendFailing
+      annotations:
+        description: The gateway gets 5xx for most requests to this Service. Health
+          probes count, so an app with no visitors is covered too. Check its endpoints,
+          or remove the route if the app is retired.
+        summary: '{{ $labels.namespace }}/{{ $labels.service }} fails {{ $value |
+          humanizePercentage }} of its gateway requests'
+      expr: "sum by (cluster, namespace, service) (label_replace(label_replace(sum\
+        \ by (cluster, backend_namespace, backend_service) (increase(envoy_cluster_upstream_rq_xx{backend_service!=\"\
+        \",envoy_response_code_class=\"5\"}[30m])) / sum by (cluster, backend_namespace,\
+        \ backend_service) (increase(envoy_cluster_upstream_rq_xx{backend_service!=\"\
+        \"}[30m])) > 0.5 and sum by (cluster, backend_namespace, backend_service)\
+        \ (increase(envoy_cluster_upstream_rq_xx{backend_service!=\"\",envoy_response_code_class=\"\
+        5\"}[30m])) >= 10,\n  \"namespace\", \"$1\", \"backend_namespace\", \"(.+)\"\
+        ), \"service\", \"$1\", \"backend_service\", \"(.+)\"))"
+      for: 15m
+      labels:
+        alert_layer: prometheus
+        owner: platform-products
+        policy_id: platform-default
+        severity: info
+        signal_domain: slo
+        tier: standard
     - alert: SirenErrorBudgetBurnFast
       annotations:
         description: Both long and short windows indicate rapid consumption of a 99.9%
@@ -8776,6 +8827,11 @@ spec:
     path: /metrics
     port: metrics
     relabelConfigs:
+    - action: keep
+      regex: true;(high|standard|best-effort)
+      sourceLabels:
+      - __meta_kubernetes_service_label_observability_re8ch_com_scrape
+      - __meta_kubernetes_service_label_observability_re8ch_com_tier
     - sourceLabels:
       - __meta_kubernetes_namespace
       targetLabel: namespace
@@ -8804,20 +8860,139 @@ spec:
       - __meta_kubernetes_service_label_observability_re8ch_com_tier
       targetLabel: tier
     scrapeTimeout: 10s
+  - honorLabels: false
+    interval: 1m
+    metricRelabelConfigs:
+    - action: drop
+      regex: go_.+|(certwatcher|controller_runtime|rest_client|workqueue)_.+|.+_bucket
+      sourceLabels:
+      - __name__
+    path: /metrics
+    port: http-metrics
+    relabelConfigs:
+    - action: keep
+      regex: cert-manager;cert-manager(-cainjector)?
+      sourceLabels:
+      - __meta_kubernetes_namespace
+      - __meta_kubernetes_service_name
+    - sourceLabels:
+      - __meta_kubernetes_endpointslice_endpoint_node_name
+      targetLabel: node
+    - replacement: platform-observability
+      targetLabel: owner
+    - replacement: standard
+      targetLabel: tier
+    - replacement: https://github.com/siren-observer/observability-gitops/blob/main/docs/source-coverage.md
+      targetLabel: metrics_doc
+    scrapeTimeout: 10s
+  - honorLabels: false
+    interval: 1m
+    metricRelabelConfigs:
+    - action: drop
+      regex: go_.+|(certwatcher|controller_runtime|rest_client|workqueue)_.+|.+_bucket
+      sourceLabels:
+      - __name__
+    path: /metrics
+    port: metrics
+    relabelConfigs:
+    - action: keep
+      regex: cert-manager;cert-manager-webhook
+      sourceLabels:
+      - __meta_kubernetes_namespace
+      - __meta_kubernetes_service_name
+    - sourceLabels:
+      - __meta_kubernetes_endpointslice_endpoint_node_name
+      targetLabel: node
+    - replacement: platform-observability
+      targetLabel: owner
+    - replacement: standard
+      targetLabel: tier
+    - replacement: https://github.com/siren-observer/observability-gitops/blob/main/docs/source-coverage.md
+      targetLabel: metrics_doc
+    scrapeTimeout: 10s
+  - honorLabels: false
+    interval: 1m
+    metricRelabelConfigs:
+    - action: drop
+      regex: go_.+|(certwatcher|controller_runtime|rest_client|workqueue)_.+|.+_bucket
+      sourceLabels:
+      - __name__
+    path: /metrics
+    port: monitoring
+    relabelConfigs:
+    - action: keep
+      regex: observability-system;re8ch-.+-collector-monitoring
+      sourceLabels:
+      - __meta_kubernetes_namespace
+      - __meta_kubernetes_service_name
+    - sourceLabels:
+      - __meta_kubernetes_endpointslice_endpoint_node_name
+      targetLabel: node
+    - replacement: platform-observability
+      targetLabel: owner
+    - replacement: standard
+      targetLabel: tier
+    - replacement: https://github.com/siren-observer/observability-gitops/blob/main/docs/source-coverage.md
+      targetLabel: metrics_doc
+    scrapeTimeout: 10s
+  - honorLabels: false
+    interval: 1m
+    metricRelabelConfigs:
+    - action: drop
+      regex: go_.+|(certwatcher|controller_runtime|rest_client|workqueue)_.+|.+_bucket
+      sourceLabels:
+      - __name__
+    path: /metrics
+    port: http
+    relabelConfigs:
+    - action: keep
+      regex: mcp-registry;mcp-registry|harbor;trivy-adapter
+      sourceLabels:
+      - __meta_kubernetes_namespace
+      - __meta_kubernetes_service_name
+    - sourceLabels:
+      - __meta_kubernetes_endpointslice_endpoint_node_name
+      targetLabel: node
+    - replacement: platform-observability
+      targetLabel: owner
+    - replacement: standard
+      targetLabel: tier
+    - replacement: https://github.com/siren-observer/observability-gitops/blob/main/docs/source-coverage.md
+      targetLabel: metrics_doc
+    scrapeTimeout: 10s
+  - honorLabels: false
+    interval: 1m
+    metricRelabelConfigs:
+    - action: drop
+      regex: go_.+|(certwatcher|controller_runtime|rest_client|workqueue)_.+|.+_bucket
+      sourceLabels:
+      - __name__
+    path: /metrics
+    port: admin
+    relabelConfigs:
+    - action: keep
+      regex: auth;auth-postgrest|ledger;ledger-postgrest-rw
+      sourceLabels:
+      - __meta_kubernetes_namespace
+      - __meta_kubernetes_service_name
+    - sourceLabels:
+      - __meta_kubernetes_endpointslice_endpoint_node_name
+      targetLabel: node
+    - replacement: platform-observability
+      targetLabel: owner
+    - replacement: standard
+      targetLabel: tier
+    - replacement: https://github.com/siren-observer/observability-gitops/blob/main/docs/source-coverage.md
+      targetLabel: metrics_doc
+    scrapeTimeout: 10s
   namespaceSelector:
     any: true
   selector:
     matchExpressions:
     - key: observability.re8ch.com/scrape
-      operator: In
+      operator: NotIn
       values:
-      - 'true'
-    - key: observability.re8ch.com/tier
-      operator: In
-      values:
-      - high
-      - standard
-      - best-effort
+      - 'false'
 ---
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMServiceScrape
@@ -9342,6 +9517,11 @@ metadata:
 spec:
   endpoints:
   - interval: 30s
+    metricRelabelConfigs:
+    - action: drop
+      regex: (certwatcher|controller_runtime|rest_client|workqueue)_.+
+      sourceLabels:
+      - __name__
     port: http
     relabelConfigs:
     - replacement: observability
@@ -9359,6 +9539,16 @@ spec:
       values:
       - vlsingle
       - vlagent
+      - vmagent
+      - vmauth
+      - vminsert
+      - vmselect
+      - vmsingle
+      - vmstorage
+      - vtinsert
+      - vtselect
+      - vtstorage
+      - victoria-metrics-operator
 ---
 apiVersion: operator.victoriametrics.com/v1beta1
 kind: VMSingle
