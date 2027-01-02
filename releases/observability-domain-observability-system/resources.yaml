@@ -8376,6 +8376,108 @@ spec:
         signal_domain: platform
         tier: high
   - interval: 1m
+    name: siren.scan.rate
+    rules:
+    - expr: quantile(0.5, sum by (backend_namespace, backend_service) (rate(envoy_cluster_upstream_rq_xx{backend_service!=""}[5m]))
+        > 0)
+      record: siren:gateway:backend_requests:median_rate5m
+    - expr: sum by (resource) (rate(apiserver_request_total{verb=~"POST|PUT|PATCH|DELETE",resource!~"leases|events|.*reviews"}[5m]))
+      record: siren:apiserver:writes:rate5m
+    - expr: sum by (resource, verb) (rate(apiserver_request_total{code=~"4.."}[5m]))
+      record: siren:apiserver:rejected:rate5m
+    - expr: sum by (namespace, service, component) (rate(re8ch_toolchain_http_requests_total{status_class="4xx"}[5m]))
+      record: siren:service:rejected_calls:rate5m
+    - expr: sum by (container) (rate(container_cpu_usage_seconds_total{job="observability-system/kubelet-cadvisor",namespace="kube-system",image!="",container=~"hubble-relay|publisher|live-events|monitor-source"}[5m]))
+      record: siren:packet_tracing:cpu_cores:rate5m
+    - alert: SirenProbeRateHigh
+      annotations:
+        description: Budget is 0.4 per second for each backend. Look for a public-edge-manager
+          that runs on the default 3 second interval.
+        summary: The median gateway backend gets {{ $value | humanize }} requests
+          per second, mostly health probes
+      expr: quantile(0.5, sum by (backend_namespace, backend_service) (rate(envoy_cluster_upstream_rq_xx{backend_service!=""}[1h]))
+        > 0) > 0.4
+      for: 30m
+      labels:
+        alert_layer: prometheus
+        owner: platform-infra
+        policy_id: platform-default
+        service: public-edge-manager
+        severity: warning
+        signal_domain: network
+        tier: high
+    - alert: SirenControllerWriteLoop
+      annotations:
+        description: Budget is 5 per second for each resource over an hour. Leases,
+          events and access reviews are not counted. Check whether a controller rewrites
+          objects that did not change.
+        summary: Controllers write {{ $labels.resource }} {{ $value | humanize }}
+          times per second
+      expr: sum by (resource) (rate(apiserver_request_total{verb=~"POST|PUT|PATCH|DELETE",resource!~"leases|events|.*reviews"}[1h]))
+        > 5
+      for: 30m
+      labels:
+        alert_layer: prometheus
+        owner: platform-infra
+        policy_id: platform-default
+        service: kube-apiserver
+        severity: warning
+        signal_domain: workload-infra
+        tier: high
+    - alert: SirenApiRejectedLoop
+      annotations:
+        description: Budget is 0.5 rejected Kubernetes API calls per second for each
+          verb and resource over an hour.
+        summary: '{{ $labels.verb }} {{ $labels.resource }} is rejected {{ $value
+          | humanize }} times per second'
+      expr: sum by (resource, verb) (rate(apiserver_request_total{code=~"4.."}[1h]))
+        > 0.5
+      for: 30m
+      labels:
+        alert_layer: prometheus
+        owner: platform-infra
+        policy_id: platform-default
+        service: kube-apiserver
+        severity: warning
+        signal_domain: workload-infra
+        tier: high
+    - alert: SirenRejectedCallLoop
+      annotations:
+        description: More than half of the calls were answered 4xx for an hour, at
+          more than 0.05 per second. A client is probably repeating a call that cannot
+          succeed.
+        summary: '{{ $labels.namespace }}/{{ $labels.service }} rejects {{ $value
+          | humanizePercentage }} of its calls'
+      expr: "(\n  sum by (namespace, service, component) (rate(re8ch_toolchain_http_requests_total{status_class=\"\
+        4xx\"}[1h]))\n  / sum by (namespace, service, component) (rate(re8ch_toolchain_http_requests_total[1h]))\
+        \ > 0.5\n)\nand on (namespace, service, component)\nsum by (namespace, service,\
+        \ component) (rate(re8ch_toolchain_http_requests_total{status_class=\"4xx\"\
+        }[1h])) > 0.05\n"
+      for: 30m
+      labels:
+        alert_layer: prometheus
+        owner: platform-products
+        policy_id: platform-default
+        severity: warning
+        signal_domain: slo
+        tier: high
+    - alert: SirenPacketTracingCpuHigh
+      annotations:
+        description: Budget is 1.5 cores for hubble-relay, live-packets and live-events
+          together. Cilium itself is not counted.
+        summary: Packet tracing tools use {{ $value | humanize }} CPU cores
+      expr: sum(rate(container_cpu_usage_seconds_total{job="observability-system/kubelet-cadvisor",namespace="kube-system",image!="",container=~"hubble-relay|publisher|live-events|monitor-source"}[1h]))
+        > 1.5
+      for: 30m
+      labels:
+        alert_layer: prometheus
+        owner: platform-infra
+        policy_id: platform-default
+        service: packet-tracing
+        severity: warning
+        signal_domain: network
+        tier: high
+  - interval: 1m
     name: re8ch.meta.alerts
     rules:
     - alert: Re8chVmalertRemoteWriteFailing
