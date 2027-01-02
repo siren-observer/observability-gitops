@@ -1375,6 +1375,84 @@ modes:
         - series: 'envoy_cluster_upstream_rq_xx{backend_namespace="tenant-a",backend_service="web",envoy_response_code_class="5"}'
           values: '0x5 0+2x85'
 
+  - id: probe-rate-high
+    title: 健康探测过密（某个探测器用默认 3 秒间隔）
+    layer: workload-infra
+    real_incident: '2027-01-02 每个后端约 0.8 次/秒，绝大部分是探测'
+    signals: [envoy_cluster_upstream_rq_xx]
+    expect_alert: SirenProbeRateHigh
+    deadline: 120m
+    status: covered
+    test:
+      onset: 5m
+      series:
+        - series: 'envoy_cluster_upstream_rq_xx{backend_namespace="n",backend_service="s1",envoy_response_code_class="2"}'
+          values: '0+15x5 75+48x145'
+        - series: 'envoy_cluster_upstream_rq_xx{backend_namespace="n",backend_service="s2",envoy_response_code_class="2"}'
+          values: '0+15x5 75+48x145'
+        - series: 'envoy_cluster_upstream_rq_xx{backend_namespace="n",backend_service="s3",envoy_response_code_class="2"}'
+          values: '0+15x5 75+48x145'
+
+  - id: controller-write-loop
+    title: 控制器反复重写没有变化的对象
+    layer: workload-infra
+    real_incident: '2027-01-02 EndpointSlice 9.0 次/秒、PolicyReport 8.4 次/秒、Service 5.8 次/秒'
+    signals: [apiserver_request_total]
+    expect_alert: SirenControllerWriteLoop
+    deadline: 120m
+    status: covered
+    test:
+      onset: 5m
+      series:
+        - series: 'apiserver_request_total{job="observability-system/kubelet",verb="PATCH",resource="endpointslices",code="200"}'
+          values: '0+6x5 30+540x145'
+
+  - id: api-rejected-loop
+    title: 客户端反复请求不存在的 Kubernetes 对象
+    layer: workload-infra
+    real_incident: '2027-01-02 services GET 404 每秒 1.0 次'
+    signals: [apiserver_request_total]
+    expect_alert: SirenApiRejectedLoop
+    deadline: 120m
+    status: covered
+    test:
+      onset: 5m
+      series:
+        - series: 'apiserver_request_total{job="observability-system/kubelet",verb="GET",resource="services",code="404"}'
+          values: '0x5 0+60x145'
+
+  - id: rejected-call-loop
+    title: 客户端反复重试注定失败的调用
+    layer: workload-infra
+    real_incident: '2027-01-02 credential-broker 每周约 9.8 万次凭据撤销被拒'
+    signals: [re8ch_toolchain_http_requests_total]
+    expect_alert: SirenRejectedCallLoop
+    deadline: 120m
+    status: covered
+    test:
+      onset: 5m
+      series:
+        - series: 're8ch_toolchain_http_requests_total{namespace="credential-broker",service="broker",component="among-broker",status_class="2xx"}'
+          values: '0+2x150'
+        - series: 're8ch_toolchain_http_requests_total{namespace="credential-broker",service="broker",component="among-broker",status_class="4xx"}'
+          values: '0x5 0+10x145'
+
+  - id: packet-tracing-cpu-high
+    title: 发包追踪工具占用过多 CPU（同一批事件被两套工具重复读取）
+    layer: workload-infra
+    real_incident: '2027-01-02 合计 2.3 核，不含 Cilium'
+    signals: [container_cpu_usage_seconds_total]
+    expect_alert: SirenPacketTracingCpuHigh
+    deadline: 120m
+    status: covered
+    test:
+      onset: 5m
+      series:
+        - series: 'container_cpu_usage_seconds_total{job="observability-system/kubelet-cadvisor",namespace="kube-system",image="x",node="n1",pod="hubble-relay-1",container="hubble-relay"}'
+          values: '0+6x5 30+70x145'
+        - series: 'container_cpu_usage_seconds_total{job="observability-system/kubelet-cadvisor",namespace="kube-system",image="x",node="n1",pod="live-events-1",container="live-events"}'
+          values: '0+6x5 30+70x145'
+
   - id: alerting-pipeline-dead
     title: 告警链路整体失效（vmalert/Alertmanager 全挂或投递全失败）
     layer: meta
