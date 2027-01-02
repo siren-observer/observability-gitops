@@ -6156,6 +6156,24 @@ spec:
         severity: warning
         signal_domain: stateful
         tier: critical
+    - alert: Re8chPostgreSQLBackupStale
+      annotations:
+        description: The daily timer re8ch-postgres-backup runs on r640 at 01:00 UTC. Check its journal and pgbackrest info.
+        runbook_url: https://github.com/re8ch/service-backend/blob/main/clusters/re8ch/components/storage-fabric/README.md
+        summary: The last full backup of {{ $labels.stanza }} is missing or older than 36 hours
+      expr: >-
+        pgbackrest_backup_since_last_completion_seconds{backup_type="full"} > 129600 or
+        (up{job="pigsty-pg-re8ch-exporters",endpoint="pgbackrest"} == 1
+        unless on (job, instance) pgbackrest_backup_since_last_completion_seconds{backup_type="full"})
+      for: 30m
+      labels:
+        alert_layer: prometheus
+        owner: platform-data
+        policy_id: platform-default
+        service: pigsty-postgresql
+        severity: warning
+        signal_domain: stateful
+        tier: critical
   - interval: 30s
     name: re8ch.stateless.alerts
     rules:
