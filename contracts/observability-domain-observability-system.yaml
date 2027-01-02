@@ -103,8 +103,10 @@ spec:
     - operator.victoriametrics.com/VMAlertmanager/observability-system/re8ch-alertmanager
     - operator.victoriametrics.com/VMPodScrape/observability-system/cilium-agent
     - operator.victoriametrics.com/VMPodScrape/observability-system/cilium-envoy-gateway
+    - operator.victoriametrics.com/VMServiceScrape/observability-system/application-standard
     - operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-exporter
     - operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-kube-state-metrics
+    - operator.victoriametrics.com/VMServiceScrape/observability-system/victoria-logs
   inventory:
     digest: sha256:c598e77d7e0e96a44f9d806f5b47db3b88cab006107663f8fe36aa882eb4e98d
   lifecycle:
