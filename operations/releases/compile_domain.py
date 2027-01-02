@@ -102,6 +102,7 @@ def compile_outputs():
                 'operator.victoriametrics.com/VMAlert/observability-system/re8ch',
                 'operator.victoriametrics.com/VMAlertmanager/observability-system/re8ch-alertmanager',
                 'operator.victoriametrics.com/VMPodScrape/observability-system/cilium-agent',
+                'operator.victoriametrics.com/VMPodScrape/observability-system/cilium-envoy-gateway',
                 'operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-exporter',
                 'operator.victoriametrics.com/VMServiceScrape/observability-system/opencost-kube-state-metrics',
             }

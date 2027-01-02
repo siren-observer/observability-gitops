@@ -36,6 +36,10 @@ on:
         description: Apply only the signed VLAgent, VMAlert and cilium-agent VMPodScrape without accepting the domain
         type: boolean
         default: false
+      gateway_only:
+        description: Apply only the signed cilium-envoy-gateway VMPodScrape without accepting the domain
+        type: boolean
+        default: false
       routing_only:
         description: Apply only the signed Alertmanager and receiver catalog
         type: boolean
@@ -337,7 +341,8 @@ jobs:
           import sys,yaml
           for value in yaml.safe_load(open(sys.argv[1]))["spec"]["authorization"].get("forceConflictObjects", []):
               routing = value in ("core/ConfigMap/observability-system/re8ch-notification-receiver-catalog", "operator.victoriametrics.com/VMAlertmanager/observability-system/re8ch-alertmanager")
-              if routing == ('${{ inputs.routing_only }}' == 'true'):
+              gateway = value.endswith("/cilium-envoy-gateway")
+              if routing == ('${{ inputs.routing_only }}' == 'true') and gateway == ('${{ inputs.gateway_only }}' == 'true'):
                   print(value)
           PY
             )
@@ -348,13 +353,14 @@ jobs:
           [[ '${{ inputs.recording_only }}' != true ]] || stage+=custom-resources
           [[ '${{ inputs.siren_only }}' != true ]] || stage+=siren
           [[ '${{ inputs.collection_only }}' != true ]] || stage+=collection
+          [[ '${{ inputs.gateway_only }}' != true ]] || stage+=gateway
           [[ '${{ inputs.grafana_only }}' != true ]] || stage+=grafana
           if [[ -n "$stage" ]]; then
             # Two selected partial releases concatenate to an unknown name and stop here.
-            [[ "$stage" == routing || "$stage" == custom-resources || "$stage" == siren || "$stage" == collection || "$stage" == grafana ]]
+            [[ "$stage" == routing || "$stage" == custom-resources || "$stage" == siren || "$stage" == collection || "$stage" == gateway || "$stage" == grafana ]]
             [[ "$RELEASE_ID" == observability-domain-observability-system && '${{ inputs.mode }}' == publish ]]
             # Routing handoff is limited to the receiver catalog and manager.
-            [[ "$stage" == collection || "$stage" == routing || '${{ inputs.force_takeover }}' == false ]]
+            [[ "$stage" == collection || "$stage" == gateway || "$stage" == routing || '${{ inputs.force_takeover }}' == false ]]
             python operations/releases/ssa_executor.py --stage "$stage" --partial --contract "$CONTRACT" --operation "$RUNNER_TEMP/operation.json" \
               --bundle "$RUNNER_TEMP/pulled/release.bundle" --state-dir "$root" > "$RUNNER_TEMP/result.json"
             cp "$RUNNER_TEMP/result.json" static-release-result.json
@@ -401,7 +407,7 @@ jobs:
             ([.spec.groups[].rules[] | select(.record == "instance:node_cpu:ratio") | .expr] as $cpu |
             ($cpu | length == 1) and ($cpu[0] | contains("container_cpu_usage_seconds_total")))'
       - name: Observe runtime health (read-only)
-        if: always() && !inputs.routing_only && !inputs.recording_only && !inputs.siren_only && !inputs.collection_only && !inputs.grafana_only
+        if: always() && !inputs.routing_only && !inputs.recording_only && !inputs.siren_only && !inputs.collection_only && !inputs.gateway_only && !inputs.grafana_only
         run: python operations/releases/observe_runtime.py
       - name: Preserve independent observation
         if: always()
